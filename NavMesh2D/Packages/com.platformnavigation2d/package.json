@@ -1,0 +1,28 @@
+{
+  "name": "com.platformnavigation2d",
+  "version": "0.1.0-preview.1",
+  "displayName": "Platform Navigation 2D",
+  "description": "Production-oriented surface-based 2D navigation package for Unity 6 platformers: deterministic contour extraction, directed surface graphs, orientation-aware pathfinding, and controller-independent traversal.",
+  "unity": "6000.3",
+  "keywords": [
+    "2d",
+    "navigation",
+    "pathfinding",
+    "platformer",
+    "navmesh",
+    "surface-graph",
+    "astar",
+    "unity6"
+  ],
+  "author": {
+    "name": "Tony",
+    "url": "https://github.com/TonyZub"
+  },
+  "license": "MIT",
+  "licensesUrl": "https://github.com/TonyZub/NavMesh2D/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/TonyZub/NavMesh2D/blob/main/README.md",
+  "changelogUrl": "https://github.com/TonyZub/NavMesh2D/blob/main/CHANGELOG.md",
+  "dependencies": {
+    "com.unity.modules.physics2d": "1.0.0"
+  }
+}

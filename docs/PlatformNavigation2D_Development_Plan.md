@@ -1,9 +1,9 @@
 # Platform Navigation 2D — Technical Design & Development Roadmap
 
-**Версия документа:** 0.1 (initial architecture proposal)  
-**Дата:** 20 ноября 2026  
-**Статус:** проектное ТЗ, решения требуют проверки прототипами  
-**Аудитория:** разработчик проекта, Codex, Claude Code, технические ревьюеры
+**Версия документа:** 0.2 (M0 architecture baseline: package id, assembly layout, CodingStandards, Example Showcase, ADR-001..003)  
+**Дата:** 16 декабря 2026  
+**Статус:** актуальная архитектурная спецификация (изменения публичных контрактов — через ADR)  
+**Аудитория:** разработчик проекта, команда ролей ai-crew, технические ревьюеры
 
 > Этот документ — рабочий источник требований, а не утверждение, что все решения уже подтверждены. Изменения фиксируются через ADR. Начать с M0/M1, не реализовывать весь roadmap за один проход.
 
@@ -33,19 +33,35 @@ Definition of Done для релиза: demo с произвольными ко�
 
 Независимость от контроллера: навигация возвращает семантические действия и точки/условия завершения, а не напрямую вызывает Rigidbody2D.AddForce. Базовый sample controller допустим только как пример.
 
-## 4. Пакеты и структура репозитория
+## 4. Пакеты, структура репозитория и Example Showcase
 
-Рекомендуемый UPM layout:
-Packages/com.example.platform-navigation-2d/Runtime/Core/{Geometry,Graph,Search,Profiles,Traversal,Serialization}/
-Packages/com.example.platform-navigation-2d/Runtime/Unity/{Components,Adapters,World}/
-Packages/com.example.platform-navigation-2d/Editor/{Inspectors,Windows,Debug,Baking}/
-Packages/com.example.platform-navigation-2d/Tests/{EditMode,PlayMode,Performance}/
-Packages/com.example.platform-navigation-2d/Samples~/
-Packages/com.example.platform-navigation-2d/Documentation~/
-Packages/com.example.platform-navigation-2d/package.json
-Benchmarks/ ; docs/architecture/ ; docs/adr/ ; .github/workflows/ ; README.md ; CHANGELOG.md ; LICENSE.
+Утверждённый UPM Package ID: **`com.platformnavigation2d`**, корневой namespace библиотеки: **`PlatformNavigation2D`**, базовая версия Unity: **`6000.3.10f1`** (`"unity": "6000.3"`). Полная схема `.asmdef` и правил изоляции зафиксирована в [docs/architecture/AssemblyLayout.md](architecture/AssemblyLayout.md), единый стандарт C# — в [docs/architecture/CodingStandards.md](architecture/CodingStandards.md).
 
-Assembly definitions: Core, Unity, Editor, Tests. Отдельные зависимости Unity.Mathematics/Collections/Burst — только после решения ADR. Название и package id уточнить до публикации.
+Структура репозитория и embedded UPM-пакета:
+- `NavMesh2D/Packages/com.platformnavigation2d/package.json`
+- `NavMesh2D/Packages/com.platformnavigation2d/Runtime/Core/{Geometry,Graph,Search,Profiles,Traversal,Serialization}/` (`PlatformNavigation2D.Core.asmdef`)
+- `NavMesh2D/Packages/com.platformnavigation2d/Runtime/Unity/{Components,Adapters,World}/` (`PlatformNavigation2D.Unity.asmdef`)
+- `NavMesh2D/Packages/com.platformnavigation2d/Editor/{Inspectors,Windows,Debug,Baking}/` (`PlatformNavigation2D.Editor.asmdef`)
+- `NavMesh2D/Packages/com.platformnavigation2d/Tests/{EditMode,PlayMode,Performance}/` (`PlatformNavigation2D.Tests.EditMode.asmdef`, `PlatformNavigation2D.Tests.PlayMode.asmdef`)
+- `NavMesh2D/Packages/com.platformnavigation2d/Samples~/` (экспортируемая UPM-версия примеров)
+- `NavMesh2D/Packages/com.platformnavigation2d/Documentation~/`
+- `NavMesh2D/Assets/Scenes/Golden/` (5 эталонных регрессионных сцен Спринта 1)
+- `NavMesh2D/Assets/Samples/PlatformNavigation2D/` (`PlatformNavigation2D.Samples.asmdef` — живая рабочая копия Example Showcase)
+- `Benchmarks/` ; `docs/architecture/` ; `docs/adr/` ; `.github/workflows/` ; `README.md` ; `CHANGELOG.md` ; `LICENSE`.
+
+Отдельные зависимости (`Unity.Mathematics`, `Unity.Collections`, `Unity.Burst`) не подключаются до отдельного ADR, подтверждённого замерами.
+
+### 4.1. Изолированный блок Example / Interactive Showcase (`PlatformNavigation2D.Samples`)
+
+Помимо самой библиотеки навигации проект включает наглядный демонстрационный геймплейный блок (**Interactive Showcase**), предназначенный для живой демонстрации возможностей пакета и проверки эргономики публичного API:
+- **Контроллер игрока (`SamplePlayerController2D`):** отзывчивое управление по платформам (движение, прыжок, спуск/падение), позволяющее игроку свободно перемещаться по уровню и служить динамической целью для NPC.
+- **Четыре разнотипных NPC с лёгким демонстрационным AI (`PlatformNavigation2D.Samples.AI`):**
+  1. *Ground Walker* — базовый наземный агент (ходьба по уклонам и ступеням);
+  2. *Agile Jumper* — мобильный агент, использующий `Jump` / `Drop` переходы и односторонние спрыгивания;
+  3. *Heavy Brute* — крупногабаритный агент, демонстрирующий фильтрацию по clearance (обход узких проходов);
+  4. *Wall / Ceiling Crawler* — агент с режимом движения по стенам и потолку (`90°`/`180°` по ADR-003 с компенсацией гравитации в sample-адаптере движения).
+- **Строгая изоляция от библиотеки:** весь код Showcase живёт в отдельной сборке `PlatformNavigation2D.Samples.asmdef` и namespace `PlatformNavigation2D.Samples.*`, обращается к библиотеке **исключительно через публичный API** (без `InternalsVisibleTo`) и имеет строго одностороннюю зависимость (`Samples → Unity/Core`). Сборки библиотеки ничего не знают о Showcase; полноценный reusable NPC AI (perception/behavior tree) по-прежнему относится к отдельной вехе M6.
+- **Сроки:** каркас сборки `PlatformNavigation2D.Samples` создаётся в Спринте 1 (M0/P1), полноценная интерактивная сцена и NPC собираются итеративно по готовности базового A* (M2) и Traversal API (M3), затем экспортируются в `Samples~/InteractiveShowcase/`.
 
 ## 5. Геометрия: извлечение и нормализация
 
@@ -166,9 +182,9 @@ Sprint DoD: открывается в выбранной Unity 6 версии, �
 
 ## 18. Открытые вопросы для ADR
 
-1) Baseline: конкретная версия Unity 6 LTS и поддерживаемые минорные версии.
-2) Что означает «поверхность» для EdgeCollider2D и PlatformEffector2D?
-3) Нужна ли произвольная локальная гравитация в v1 или только глобальная?
+1) ~~Baseline: конкретная версия Unity 6 LTS и поддерживаемые минорные версии.~~ **Решено (M0):** baseline `6000.3.10f1` (`"unity": "6000.3"` в `package.json`, см. [AssemblyLayout.md](architecture/AssemblyLayout.md)).
+2) ~~Что означает «поверхность» для EdgeCollider2D и PlatformEffector2D?~~ **Решено:** см. [ADR-001](adr/ADR-001-coordinate-spaces.md).
+3) ~~Нужна ли произвольная локальная гравитация в v1 или только глобальная?~~ **Решено:** только глобальная гравитация в v1, см. [ADR-003](adr/ADR-003-agent-orientation-and-gravity.md).
 4) Профили агентов запекаются отдельно или общий граф + clearance?
 5) Jump reachability: физическая модель reference controller или ручные links по умолчанию?
 6) Динамические коллайдеры: bake локальных островов в Editor и runtime transform; где граница поддержки runtime topology changes?
