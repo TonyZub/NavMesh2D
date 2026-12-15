@@ -1,0 +1,14 @@
+{
+    "name": "PlatformNavigation2D.Core",
+    "rootNamespace": "PlatformNavigation2D.Core",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
