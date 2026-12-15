@@ -27,7 +27,7 @@ Production-oriented UPM-пакет для Unity 6 (`6000.3.10f1`), обеспе�
 |---|---|---|---|
 | `manager` | Менеджер проекта | нужна задача или приоритет; вопрос о любой области (спросит лида); `[DONE]` и `[BLOCKED]`; приёмка | `docs/tasks/` |
 | `harness` | Инженер харнеса | новая роль; зона, хук, `crew` или `coffice` мешают работе; правка `CLAUDE.md` или файла роли; CI | `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.agents/`, `.codex/`, `.gitignore`, `.gitattributes`, `.github/` |
-| `architect` | Архитектор пакета | ADR, публичный API, границы модулей, формат bake, зависимости `package.json`/`manifest.json`, документация | `docs/adr/`, `docs/architecture/`, `docs/PlatformNavigation2D_Development_Plan.md`, `README.md`, `CHANGELOG.md`, `NavMesh2D/Packages/manifest.json`, `NavMesh2D/Packages/com.platformnavigation2d/package.json`, `.../Documentation~/` |
+| `architect` | Архитектор пакета | ADR, публичный API, границы модулей, формат bake, зависимости `package.json`/`manifest.json`, документация | `docs/adr/`, `docs/architecture/`, `docs/PlatformNavigation2D_Development_Plan.md`, `README.md`, `CHANGELOG.md`, `NavMesh2D/Packages/manifest.json`, `NavMesh2D/Packages/packages-lock.json`, `NavMesh2D/Packages/com.platformnavigation2d/package.json`, `.../Documentation~/` |
 | `core` | Инженер алгоритмического ядра | извлечение/нормализация геометрии, Surface Graph, статический и динамический Bake, A*, clearance, сериализация, оптимизация | `NavMesh2D/Packages/com.platformnavigation2d/Runtime/Core/` |
 | `unity` | Инженер Unity-интеграции | MonoBehaviour-компоненты (`NavigationSurface2D`, `NavigationAgent2D`, `NavigationLink2D`), Traversal State Machine, адаптеры, сэмплы, golden/demo-сцены | `NavMesh2D/Packages/com.platformnavigation2d/Runtime/Unity/`, `.../Samples~/`, `NavMesh2D/Assets/`, `NavMesh2D/ProjectSettings/` |
 | `editor` | Инженер Editor UX | Custom Inspectors, окно `Navigation 2D`, Scene Gizmos, визуальная диагностика, валидация, Undo/Redo, Prefab Mode | `NavMesh2D/Packages/com.platformnavigation2d/Editor/` |
@@ -38,6 +38,7 @@ Production-oriented UPM-пакет для Unity 6 (`6000.3.10f1`), обеспе�
 - Читать можно всё. Писать в чужую зону нельзя — ни через Edit/Write, ни через оболочку, ни через `unityMCP`. Нужна правка в чужой зоне — `[ASK]` владельцу.
 - Хук `.claude/crew/hooks/pretool.py` блокирует нарушения зон и броней. Отказ хука — не ошибка: прочитай причину и действуй по ней.
 - Инженерные ограничения плана (разд. 16): не добавлять сторонние runtime-зависимости без ADR (`architect`); не использовать reflection в hot path; не смешивать `Editor` и `Runtime`; не допускать GC-аллокаций в `Update` после warmup без измеренной причины; не выдавать код за проверенный без прогона компиляции и тестов в Unity.
+- Код-стайл и документация C#: все пишущие C#-код роли (`core`, `unity`, `editor`, `qa`) обязаны строго соблюдать проектный стандарт `docs/architecture/CodingStandards.md` — человекочитаемый код, вынос сложной логики в отдельные методы, запрет сырой логики в `Update`, комментарии только в действительно сложных местах, XML-комментарии для публичного API и краткая шапка файла.
 
 ## Сообщения между сессиями
 - **Antigravity (`agy`)** (основной клиент проекта): шина `crew` — инструменты MCP `list_roles` / `send_message` / `read_inbox` или CLI `crew agents` / `crew send <роль> "<текст>"` / `crew inbox`; ждать ответа в простое — `crew wait`.
@@ -50,10 +51,10 @@ Production-oriented UPM-пакет для Unity 6 (`6000.3.10f1`), обеспе�
 ## Задачи
 - Доска — GitHub Projects (`.claude/crew/board.json`), задачи — issues. Работа с ней — `crew board` (`ready`, `mine`, `take`,
   `move`, `comment`, `new`), под капотом `gh`.
-- Статусы: **Backlog** (идеи) → **Ready** (пользователь перевёл в работу) → **In progress** → **In review** → **Done**.
+- Статусы: **Backlog** (идеи) → **Ready** (в работе / готово к взятию) → **In progress** → **In review** → **Done**.
   В Ready и Done переводит пользователь (подзадачи, которые нарезал `manager`, — сразу Ready). Роль с правом `set_ready`
-  тоже переводит в Ready задачу из Backlog — свою или ничью (`crew board move <N> Ready`). Остальные двигают задачу только
-  между In progress и In review.
+  переводит в Ready задачу из Backlog — свою или ничью (`crew board move <N> Ready`), с правом `set_done` — в Done из In review
+  (`crew board move <N> Done`). Остальные двигают задачу только между In progress и In review.
 - **Кто делает — назначенный (Assignees, ник GitHub).** Ник этой машины — `github` в `local.json`. Берётся только Ready,
   назначенная на своего разработчика, или ничья (`crew board take <N> <роль>` назначает своего). Задачи, назначенные на
   другого разработчика, не трогать никогда. Поле **Role** — роль-исполнитель; статусы и поля меняет `manager`.

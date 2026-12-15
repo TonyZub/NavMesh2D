@@ -53,7 +53,7 @@
       "zones": ["docs/tasks"],
       "mcp": [],
       "prompt": [".claude/crew/roles/manager.md"],
-      "powers": ["release_any_lock"],
+      "powers": ["release_any_lock", "set_ready", "set_done"],
       "effort": "medium"
     },
     "harness": {
@@ -80,6 +80,7 @@
         "README.md",
         "CHANGELOG.md",
         "NavMesh2D/Packages/manifest.json",
+        "NavMesh2D/Packages/packages-lock.json",
         "NavMesh2D/Packages/com.platformnavigation2d/package.json",
         "NavMesh2D/Packages/com.platformnavigation2d/package.json.meta",
         "NavMesh2D/Packages/com.platformnavigation2d/Documentation~"
