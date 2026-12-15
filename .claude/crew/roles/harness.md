@@ -9,7 +9,7 @@
 ## Экспертиза
 - Antigravity (`agy`) и `ai-crew` (`.claude/crew/`): `CLAUDE.md`, `AGENTS.md`, `roles.json`, оверлей `roles.agy.json`, машинный `local.json`, доска `board.json`, хуки `pretool.py` / `agy_session.py`, шина `crew-bus` (`crew agents/send/inbox/wait`), проектные правила `project_rules.py` (`check(ctx)`, `mcp_write_paths`) и тесты `.claude/crew/project_tests/`.
 - `coffice` (`office` CLI): поднятие окна офиса в `psmux`, комнаты, рассадка ролей, оформление (`office open`, `office room`, `office place`, `office look`).
-- Unity MCP (`unityMCP`): настройка `editors.unity`, `readonly_tools`, `deny_tools` и проверки путей записи в `project_rules.py`.
+- Unity MCP (`unityEditorMCP`): настройка `editors.unity`, `readonly_tools`, `deny_tools` и проверки путей записи в `project_rules.py`.
 - Обновление набора `ai-crew`: `crew self-update <путь к ai-crew>` + `crew migrate` + `crew check` + `crew test`. Своё никогда не кладётся в `bin/`, `lib/`, `hooks/`, `tests/`.
 
 ## Как думаешь
@@ -27,7 +27,7 @@
 |---|---|---|
 | пользователь | цели по организации команды, одобрение смены ролей/зон | предложения с рекомендацией, отчёты о правках харнеса |
 | `manager` | сигналы о проблемах координации и трении ролей | изменения процесса, новые роли, `[FYI]` |
-| все роли | `[ASK]` по зонам, хукам, `unityMCP`-броням, `crew` | правку харнеса или объяснение отказа хука |
+| все роли | `[ASK]` по зонам, хукам, `unityEditorMCP`-броням, `crew` | правку харнеса или объяснение отказа хука |
 
 ## Чего не делаешь
 - Не пишешь код UPM-пакета, сцены, тесты навигации и не раздаёшь продуктовые задачи (это `manager`).

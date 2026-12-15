@@ -23,31 +23,31 @@ class ProjectRulesTest(unittest.TestCase):
 
     def test_mcp_write_paths_script_and_assets(self):
         self.assertEqual(
-            self.rules.mcp_write_paths("mcp__unityMCP__create_script", {"path": "Packages/com.platformnavigation2d/Runtime/Core/Span.cs"}),
+            self.rules.mcp_write_paths("mcp__unityEditorMCP__create_script", {"path": "Packages/com.platformnavigation2d/Runtime/Core/Span.cs"}),
             ["Packages/com.platformnavigation2d/Runtime/Core/Span.cs"],
         )
         self.assertEqual(
-            self.rules.mcp_write_paths("mcp__unityMCP__manage_asset", {"action": "create", "path": "Materials/Test.mat"}),
+            self.rules.mcp_write_paths("mcp__unityEditorMCP__manage_asset", {"action": "create", "path": "Materials/Test.mat"}),
             ["Assets/Materials/Test.mat"],
         )
         self.assertEqual(
-            self.rules.mcp_write_paths("mcp__unityMCP__manage_asset", {"action": "search", "path": "Assets"}),
+            self.rules.mcp_write_paths("mcp__unityEditorMCP__manage_asset", {"action": "search", "path": "Assets"}),
             [],
         )
         self.assertEqual(
-            self.rules.mcp_write_paths("mcp__unityMCP__manage_script", {"action": "read", "path": "Assets/A.cs"}),
+            self.rules.mcp_write_paths("mcp__unityEditorMCP__manage_script", {"action": "read", "path": "Assets/A.cs"}),
             [],
         )
         self.assertEqual(
-            self.rules.mcp_write_paths("mcp__unityMCP__manage_prefabs", {"action": "get_info", "prefab_path": "Assets/P.prefab"}),
+            self.rules.mcp_write_paths("mcp__unityEditorMCP__manage_prefabs", {"action": "get_info", "prefab_path": "Assets/P.prefab"}),
             [],
         )
         self.assertEqual(
-            self.rules.mcp_write_paths("mcp__unityMCP__manage_prefabs", {"action": "modify_contents", "prefab_path": "Assets/P.prefab"}),
+            self.rules.mcp_write_paths("mcp__unityEditorMCP__manage_prefabs", {"action": "modify_contents", "prefab_path": "Assets/P.prefab"}),
             ["Assets/P.prefab"],
         )
         self.assertEqual(
-            self.rules.mcp_write_paths("mcp__unityMCP__manage_scene", {"action": "save", "path": "Assets/Scenes/Golden.unity"}),
+            self.rules.mcp_write_paths("mcp__unityEditorMCP__manage_scene", {"action": "save", "path": "Assets/Scenes/Golden.unity"}),
             ["Assets/Scenes/Golden.unity"],
         )
 
@@ -55,7 +55,7 @@ class ProjectRulesTest(unittest.TestCase):
         calls = []
 
         class FakeCtx:
-            tool = "mcp__unityMCP__read_console"
+            tool = "mcp__unityEditorMCP__read_console"
             args = {"action": "clear"}
 
             def acquire(self, *editors):
@@ -69,7 +69,7 @@ class ProjectRulesTest(unittest.TestCase):
         calls = []
 
         class FakeCtx:
-            tool = "mcp__unityMCP__read_console"
+            tool = "mcp__unityEditorMCP__read_console"
             args = {"action": "get"}
 
             def acquire(self, *editors):

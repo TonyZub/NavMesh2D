@@ -37,7 +37,7 @@
 - Не оставляешь редактор Unity с ошибками компиляции и незакрытой бронью `unity` (`crew release unity`).
 
 ## Готово
-- Код в `Runtime/Core/` компилируется в Unity без ошибок и предупреждений (проверено через `unityMCP` `refresh_unity` + `read_console`), EditMode-тесты зелёные (`run_tests`), нет новых GC-аллокаций в hot path, бронь `unity` снята (`crew release unity`). Если Unity Editor недоступен — явно зафиксировать это в отчёте.
+- Код в `Runtime/Core/` компилируется в Unity без ошибок и предупреждений (проверено через `unityEditorMCP` `refresh_unity` + `read_console`), EditMode-тесты зелёные (`run_tests`), нет новых GC-аллокаций в hot path, бронь `unity` снята (`crew release unity`). Если Unity Editor недоступен — явно зафиксировать это в отчёте.
 - Сдача: `crew board comment <N> <файл>` → `crew commit <N> "…"` → `[DONE] #<N>` для `manager`.
 
 ## Образец

@@ -22,7 +22,7 @@
   "plans": "docs/plans",
   "editors": {
     "unity": {
-      "mcp_prefix": "unityMCP",
+      "mcp_prefix": "unityEditorMCP",
       "project_path": "NavMesh2D",
       "readonly_tools": [
         "read_console",
@@ -40,13 +40,13 @@
     }
   },
   "deny_tools": {
-    "mcp__unityMCP__manage_packages": [],
-    "mcp__unityMCP__blender_bridge": [],
-    "mcp__unityMCP__generate_audio": [],
-    "mcp__unityMCP__generate_image": [],
-    "mcp__unityMCP__generate_model": [],
-    "mcp__unityMCP__import_model": [],
-    "mcp__unityMCP__import_model_file": []
+    "mcp__unityEditorMCP__manage_packages": [],
+    "mcp__unityEditorMCP__blender_bridge": [],
+    "mcp__unityEditorMCP__generate_audio": [],
+    "mcp__unityEditorMCP__generate_image": [],
+    "mcp__unityEditorMCP__generate_model": [],
+    "mcp__unityEditorMCP__import_model": [],
+    "mcp__unityEditorMCP__import_model_file": []
   },
   "roles": {
     "manager": {
@@ -93,7 +93,7 @@
       "zones": [
         "NavMesh2D/Packages/com.platformnavigation2d/Runtime/Core"
       ],
-      "mcp": ["unityMCP"],
+      "mcp": ["unityEditorMCP"],
       "prompt": [".claude/crew/roles/core.md"],
       "effort": "high"
     },
@@ -104,7 +104,7 @@
         "NavMesh2D/Assets",
         "NavMesh2D/ProjectSettings"
       ],
-      "mcp": ["unityMCP"],
+      "mcp": ["unityEditorMCP"],
       "prompt": [".claude/crew/roles/unity.md"],
       "effort": "high"
     },
@@ -112,7 +112,7 @@
       "zones": [
         "NavMesh2D/Packages/com.platformnavigation2d/Editor"
       ],
-      "mcp": ["unityMCP"],
+      "mcp": ["unityEditorMCP"],
       "prompt": [".claude/crew/roles/editor.md"],
       "effort": "high"
     },
@@ -122,7 +122,7 @@
         "Benchmarks",
         "docs/qa"
       ],
-      "mcp": ["unityMCP"],
+      "mcp": ["unityEditorMCP"],
       "prompt": [".claude/crew/roles/qa.md"],
       "effort": "high"
     }

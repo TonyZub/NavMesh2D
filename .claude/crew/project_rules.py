@@ -1,7 +1,7 @@
 """Проектные правила хука crew для Platform Navigation 2D (Unity MCP).
 
 - Очистка консоли Unity (`read_console` с `action="clear"`) меняет состояние редактора — требует бронь `unity`.
-- Вызовы `unityMCP`, пишущие файлы (скрипты, ассеты, сцены, префабы, ScriptableObjects), проверяются по зонам ролей.
+- Вызовы `unityEditorMCP`, пишущие файлы (скрипты, ассеты, сцены, префабы, ScriptableObjects), проверяются по зонам ролей.
 """
 
 _ASSET_WRITE_ACTIONS = {"import", "create", "modify", "delete", "duplicate", "move", "rename", "create_folder"}
@@ -18,12 +18,12 @@ def _norm_unity_path(raw: str) -> str | None:
         return p
     if p in ("Assets", "Packages", "ProjectSettings"):
         return p
-    # В unityMCP относительные пути без префикса относятся к Assets/
+    # В unityEditorMCP относительные пути без префикса относятся к Assets/
     return f"Assets/{p}"
 
 
 def check(ctx):
-    if ctx.tool == "mcp__unityMCP__read_console":
+    if ctx.tool == "mcp__unityEditorMCP__read_console":
         action = str(ctx.args.get("action") or "").casefold()
         if action == "clear" or ctx.args.get("clear"):
             return ctx.acquire("unity")
@@ -31,7 +31,7 @@ def check(ctx):
 
 
 def mcp_write_paths(tool: str, args: dict) -> list[str]:
-    if not tool.startswith("mcp__unityMCP__"):
+    if not tool.startswith("mcp__unityEditorMCP__"):
         return []
     short = tool.split("__", 2)[2]
     action = str(args.get("action") or "").casefold()

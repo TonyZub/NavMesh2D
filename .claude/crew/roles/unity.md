@@ -10,7 +10,7 @@
 - Unity 6 (`6000.3.10f1`), Physics2D (`PolygonCollider2D`, `BoxCollider2D`, `EdgeCollider2D`, `CompositeCollider2D`, `PlatformEffector2D`, Tilemap), URP 2D, Input System, `ScriptableObject` (`NavigationSettings2D`, `NavigationAgentType2D`, `NavigationAreaCatalog2D`, `NavigationBakeAsset2D`).
 - Компоненты API (разд. 11 плана): `NavigationSurface2D`, `NavigationAgent2D` (`SetDestination`, `TryGetPath`, `Stop`, `Resume`, `CancelTraversal`, repath/debounce policy), `NavigationLink2D`, `NavigationModifier2D`, `NavigationObstacle2D`, `NavigationWorld2D`.
 - Lifecycle Unity: `Awake`/`OnEnable`/`OnDisable`/`OnDestroy`, additive scenes, domain reload disabled, prefab overrides, агенты без `Rigidbody2D`, Traversal State Machine (`Pending -> Approaching -> Executing -> Completed/Failed/Cancelled/TimedOut`).
-- Работа с Unity Editor через `unityMCP` под бронью `unity` (проверка API через `unity_reflect`/`unity_docs`, сохранение сцен, выход из PlayMode).
+- Работа с Unity Editor через `unityEditorMCP` под бронью `unity` (проверка API через `unity_reflect`/`unity_docs`, сохранение сцен, выход из PlayMode).
 
 ## Как думаешь
 - Навигация возвращает семантические действия и условия завершения, а не вызывает `Rigidbody2D.AddForce` напрямую; reference-контроллер живёт только в `Samples~/`.
