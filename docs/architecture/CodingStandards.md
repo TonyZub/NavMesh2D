@@ -70,7 +70,7 @@ using System;
 - **Кодировка и переводы строк:** UTF-8 без BOM, окончания строк `LF`.
 - **Длина строки:** целевая до 100 символов, жёсткий предел — 120 символов.
 - **Один файл — один основной тип:** имя файла точно совпадает с именем типа (`DirectedSurfaceSpan.cs` → `DirectedSurfaceSpan`). Не складывать несколько несвязанных классов/структур в один файл.
-- **Пространство имён:** соответствует структуре папок относительно `rootNamespace` сборки (см. [AssemblyLayout.md](AssemblyLayout.md)). Предпочитать file-scoped namespace (`namespace PlatformNavigation2D.Core.Geometry;`) либо классический блочный — главное, единообразно внутри файла; file-scoped рекомендуется как основной стиль Unity 6 / C# 9+.
+- **Пространство имён и версия C#:** соответствует структуре папок относительно `rootNamespace` сборки (см. [AssemblyLayout.md](AssemblyLayout.md)). Использовать **классический блочный `namespace`** (`namespace PlatformNavigation2D.Core.Geometry { ... }` в стиле Allman). Unity `6000.3.10f1` компилирует сборки с `-langversion:9.0`, поэтому синтаксис C# 10+ (в частности, file-scoped `namespace Foo;` → `CS8773`, `global using`, `record struct`, `required`) **запрещён**.
 - **Явные модификаторы доступа:** всегда указывать `public`, `internal`, `protected` или `private` явно для типов и всех их членов.
 - **Использование `var`:** только когда тип однозначно виден в правой части (`var spans = new List<DirectedSurfaceSpan>(capacity);`). Для числовых типов, результатов методов и неочевидных выражений писать тип явно.
 - **Директивы `using`:** в начале файла вне `namespace`, отсортированы группами (`System.*`, `UnityEngine.*` / `UnityEditor.*`, `PlatformNavigation2D.*`), без неиспользуемых импортов.
