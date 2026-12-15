@@ -1,0 +1,17 @@
+{
+    "name": "PlatformNavigation2D.Samples",
+    "rootNamespace": "PlatformNavigation2D.Samples",
+    "references": [
+        "PlatformNavigation2D.Core",
+        "PlatformNavigation2D.Unity"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
