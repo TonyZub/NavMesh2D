@@ -1,0 +1,129 @@
+{
+  "schema": 2,
+  "project": "Platform Navigation 2D",
+  "lang": "ru",
+  "cli": "agy",
+  "session": "navmesh2d",
+  "ttl_seconds": 600,
+  "companion_suffix": ".meta",
+  "always_denied_dirs": [
+    "NavMesh2D/Library",
+    "NavMesh2D/Temp",
+    "NavMesh2D/Logs",
+    "NavMesh2D/UserSettings",
+    "NavMesh2D/Obj",
+    "NavMesh2D/Builds",
+    "NavMesh2D/Build",
+    "NavMesh2D/.utmp"
+  ],
+  "denied_suffixes": [".sln", ".csproj", ".user"],
+  "shared_paths": ["docs/inbox", ".superpowers"],
+  "sandbox": "sandbox",
+  "plans": "docs/plans",
+  "editors": {
+    "unity": {
+      "mcp_prefix": "unityMCP",
+      "project_path": "NavMesh2D",
+      "readonly_tools": [
+        "read_console",
+        "find_gameobjects",
+        "find_in_file",
+        "get_sha",
+        "get_test_job",
+        "unity_docs",
+        "unity_reflect",
+        "validate_script",
+        "debug_request_context",
+        "manage_script_capabilities"
+      ],
+      "ignore_dirs": ["Library", "Temp", "Logs", "UserSettings", "Obj", "Builds", "Build", ".utmp"]
+    }
+  },
+  "deny_tools": {
+    "mcp__unityMCP__manage_packages": [],
+    "mcp__unityMCP__blender_bridge": [],
+    "mcp__unityMCP__generate_audio": [],
+    "mcp__unityMCP__generate_image": [],
+    "mcp__unityMCP__generate_model": [],
+    "mcp__unityMCP__import_model": [],
+    "mcp__unityMCP__import_model_file": []
+  },
+  "roles": {
+    "manager": {
+      "zones": ["docs/tasks"],
+      "mcp": [],
+      "prompt": [".claude/crew/roles/manager.md"],
+      "powers": ["release_any_lock"],
+      "effort": "medium"
+    },
+    "harness": {
+      "zones": [
+        "CLAUDE.md",
+        "AGENTS.md",
+        ".claude",
+        ".agents",
+        ".codex",
+        ".gitignore",
+        ".gitattributes",
+        ".github"
+      ],
+      "mcp": [],
+      "prompt": [".claude/crew/roles/harness.md"],
+      "powers": ["auto_memory"],
+      "effort": "high"
+    },
+    "architect": {
+      "zones": [
+        "docs/adr",
+        "docs/architecture",
+        "docs/PlatformNavigation2D_Development_Plan.md",
+        "README.md",
+        "CHANGELOG.md",
+        "NavMesh2D/Packages/manifest.json",
+        "NavMesh2D/Packages/com.platformnavigation2d/package.json",
+        "NavMesh2D/Packages/com.platformnavigation2d/package.json.meta",
+        "NavMesh2D/Packages/com.platformnavigation2d/Documentation~"
+      ],
+      "mcp": [],
+      "prompt": [".claude/crew/roles/architect.md"],
+      "effort": "xhigh"
+    },
+    "core": {
+      "zones": [
+        "NavMesh2D/Packages/com.platformnavigation2d/Runtime/Core"
+      ],
+      "mcp": ["unityMCP"],
+      "prompt": [".claude/crew/roles/core.md"],
+      "effort": "high"
+    },
+    "unity": {
+      "zones": [
+        "NavMesh2D/Packages/com.platformnavigation2d/Runtime/Unity",
+        "NavMesh2D/Packages/com.platformnavigation2d/Samples~",
+        "NavMesh2D/Assets",
+        "NavMesh2D/ProjectSettings"
+      ],
+      "mcp": ["unityMCP"],
+      "prompt": [".claude/crew/roles/unity.md"],
+      "effort": "high"
+    },
+    "editor": {
+      "zones": [
+        "NavMesh2D/Packages/com.platformnavigation2d/Editor"
+      ],
+      "mcp": ["unityMCP"],
+      "prompt": [".claude/crew/roles/editor.md"],
+      "effort": "high"
+    },
+    "qa": {
+      "zones": [
+        "NavMesh2D/Packages/com.platformnavigation2d/Tests",
+        "Benchmarks",
+        "docs/qa"
+      ],
+      "mcp": ["unityMCP"],
+      "prompt": [".claude/crew/roles/qa.md"],
+      "effort": "high"
+    }
+  }
+}

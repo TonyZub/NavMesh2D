@@ -1,0 +1,11 @@
+{
+  "roles": {
+    "manager": {"model": "gemini-4-carbon-medium", "effort": "medium"},
+    "harness": {"model": "gemini-4-neon-high", "effort": "high"},
+    "architect": {"model": "gemini-4-neon-xhigh", "effort": "xhigh"},
+    "core": {"model": "gemini-4-neon-high", "effort": "high"},
+    "unity": {"model": "gemini-4-neon-high", "effort": "high"},
+    "editor": {"model": "gemini-4-neon-high", "effort": "high"},
+    "qa": {"model": "gemini-4-neon-high", "effort": "high"}
+  }
+}

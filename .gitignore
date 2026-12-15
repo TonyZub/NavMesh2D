@@ -6,22 +6,32 @@
 # See: https://github.com/github/gitignore/tree/main/Global
 #
 .utmp/
+NavMesh2D/.utmp/
 /[Ll]ibrary/
+/NavMesh2D/[Ll]ibrary/
 /[Tt]emp/
+/NavMesh2D/[Tt]emp/
 /[Oo]bj/
+/NavMesh2D/[Oo]bj/
 /[Bb]uild/
+/NavMesh2D/[Bb]uild/
 /[Bb]uilds/
+/NavMesh2D/[Bb]uilds/
 /[Ll]ogs/
+/NavMesh2D/[Ll]ogs/
 /[Uu]ser[Ss]ettings/
+/NavMesh2D/[Uu]ser[Ss]ettings/
 *.log
 
 # Memory Profiler generated files
 # MemoryCaptures can get excessive in size
 # They also could contain extremely sensitive data
 /[Mm]emory[Cc]aptures/
+/NavMesh2D/[Mm]emory[Cc]aptures/
 
 # Recordings can get excessive in size
 /[Rr]ecordings/
+/NavMesh2D/[Rr]ecordings/
 
 # Uncomment this line if you wish to ignore the asset store tools plugin
 # /[Aa]ssets/AssetStoreTools*
@@ -133,6 +143,33 @@ crashlytics-build.properties
 
 # UI Toolkit auto generated files
 /UIElementsSchema/
+/NavMesh2D/UIElementsSchema/
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+/NavMesh2D/[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Test Framework generated files (nested Unity project)
+/NavMesh2D/[Aa]ssets/Resources/PerformanceTestRunInfo.json
+/NavMesh2D/[Aa]ssets/Resources/PerformanceTestRunInfo.json.meta
+/NavMesh2D/[Aa]ssets/Resources/PerformanceTestRunSettings.json
+/NavMesh2D/[Aa]ssets/Resources/PerformanceTestRunSettings.json.meta
+/NavMesh2D/[Aa]ssets/InitTestScene*.unity
+/NavMesh2D/[Aa]ssets/InitTestScene*.unity.meta
+/NavMesh2D/[Aa]ssets/_Recovery/
+/NavMesh2D/[Aa]ssets/_Recovery.meta
+/NavMesh2D/[Aa]ssets/Plugins/Editor/JetBrains*
+
+# ai-crew machine-local & runtime state
+.claude/crew/local.json
+.claude/crew/local.agy.json
+.claude/crew/local.codex.json
+.claude/crew/state/
+.claude/crew/locks/
+.agents/hooks.json
+.agents/mcp_config.json
+.codex/hooks.json
+.codex/config.toml
+__pycache__/
+*.pyc
+

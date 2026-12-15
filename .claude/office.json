@@ -1,0 +1,73 @@
+{
+  "agents": {
+    "architect": {
+      "room": "Управление",
+      "hat": "wizard",
+      "item": "orb"
+    },
+    "core": {
+      "room": "Разработка",
+      "hat": "bulb",
+      "item": "chip"
+    },
+    "editor": {
+      "room": "Инструменты_и_QA",
+      "hat": "beret",
+      "item": "window"
+    },
+    "harness": {
+      "room": "Управление",
+      "hat": "hardhat",
+      "item": "gear"
+    },
+    "manager": {
+      "room": "Управление",
+      "hat": "crown",
+      "item": "plan"
+    },
+    "qa": {
+      "room": "Инструменты_и_QA",
+      "hat": "detective",
+      "item": "magnify"
+    },
+    "unity": {
+      "room": "Разработка",
+      "hat": "visor",
+      "item": "cube"
+    }
+  },
+  "harness": "harness",
+  "rooms": [
+    {
+      "decor": [
+        "meeting",
+        "whiteboard",
+        "coffee",
+        "bookshelf"
+      ],
+      "floor": "blue",
+      "name": "Управление"
+    },
+    {
+      "decor": [
+        "server",
+        "duck",
+        "coffee",
+        "cat"
+      ],
+      "floor": "wood",
+      "name": "Разработка"
+    },
+    {
+      "decor": [
+        "bugboard",
+        "whiteboard",
+        "bonsai",
+        "gamecorner"
+      ],
+      "floor": "violet",
+      "name": "Инструменты_и_QA"
+    }
+  ],
+  "version": 1
+}
