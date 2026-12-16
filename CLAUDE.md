@@ -32,6 +32,7 @@ Production-oriented UPM-пакет для Unity 6 (`6000.3.10f1`), обеспе�
 | `unity` | Инженер Unity-интеграции | MonoBehaviour-компоненты (`NavigationSurface2D`, `NavigationAgent2D`, `NavigationLink2D`), Traversal State Machine, адаптеры, сэмплы, golden/demo-сцены | `NavMesh2D/Packages/com.platformnavigation2d/Runtime/Unity/`, `.../Samples~/`, `NavMesh2D/Assets/`, `NavMesh2D/ProjectSettings/` |
 | `editor` | Инженер Editor UX | Custom Inspectors, окно `Navigation 2D`, Scene Gizmos, визуальная диагностика, валидация, Undo/Redo, Prefab Mode | `NavMesh2D/Packages/com.platformnavigation2d/Editor/` |
 | `qa` | Инженер тестирования и бенчмарков | EditMode/PlayMode/Performance тесты, property-based/fuzz, Dijkstra-оракул, проверка инвариантов и GC/latency бенчмарков | `NavMesh2D/Packages/com.platformnavigation2d/Tests/`, `Benchmarks/`, `docs/qa/` |
+| `art` | 2D-художник и техарт витрины | Ori-style (HD painterly, не пиксель-арт, `128 PPU`) MIT 2D-арт для `InteractiveShowcase`: спрайты, персонажи/палитры, тайлы, лестницы, импорт и нарезка (`image-generator` + `art_preview.py`) | `NavMesh2D/Assets/Samples/PlatformNavigation2D/Art/`, `NavMesh2D/Packages/com.platformnavigation2d/Samples~/InteractiveShowcase/Art/`, `docs/art/` |
 
 - В начале сессии прочитай `docs/inbox/<твоя роль>/` — там то, что пришло, пока тебя не было.
 - Каждая роль ещё пишет в свою песочницу `sandbox/<роль>/`, свою папку планов `docs/plans/<роль>/` и в `docs/inbox/`.
@@ -76,10 +77,10 @@ Production-oriented UPM-пакет для Unity 6 (`6000.3.10f1`), обеспе�
   убедиться по `read_console`, что нет ошибок компиляции — иначе следующая роль получит твои ошибки.
 
 ## Процесс
-- `manager` и `harness` проходят процессные скиллы (brainstorming, writing-plans) **с пользователем**: их планы одобряет он.
+- `manager`, `art` и `harness` проходят процессные скиллы (brainstorming, writing-plans) и согласование стиля/проб **с пользователем**: их планы и визуальные пробы одобряет он.
 - Остальные роли проходят процесс сами. **Задача от `manager` — уже одобренная спецификация**: исполнитель работает inline,
   прямо в основной ветке, без веток и worktree. Не хватает данных — `[ASK]` автору задачи.
-- **В окне роли нет человека** (у `manager` и `harness` — есть, когда пользователь с ними работает). Вопрос — `[ASK]`, а не в
+- **В окне роли нет человека** (у `manager`, `art` и `harness` — есть, когда пользователь с ними работает). Вопрос — `[ASK]`, а не в
   своём окне. Ждёшь дольше одного хода — `[BLOCKED] #<N>` для `manager`.
 - Ясная мелкая правка — сразу; новая фича или 3+ файлов — brainstorm → plan → execute → verify. Решение — минимального
   размера, лишнее не строить. Проверка перед «готово» — обязательна: компиляция Unity, EditMode/PlayMode тесты, вывод своими глазами. Если Unity Editor недоступен — явно указать это в отчёте и не называть код проверенным.

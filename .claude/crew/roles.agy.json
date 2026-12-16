@@ -6,6 +6,7 @@
     "core": {"model": "gemini-4-neon-high", "effort": "high"},
     "unity": {"model": "gemini-4-neon-high", "effort": "high"},
     "editor": {"model": "gemini-4-neon-high", "effort": "high"},
-    "qa": {"model": "gemini-4-neon-high", "effort": "high"}
+    "qa": {"model": "gemini-4-neon-high", "effort": "high"},
+    "art": {"model": "gemini-4-neon-high", "effort": "high"}
   }
 }

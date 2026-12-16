@@ -29,6 +29,8 @@ from typing import Dict, List, Set, Tuple
 PACKAGE_REL = Path("NavMesh2D/Packages/com.platformnavigation2d")
 SAMPLES_ASSETS_REL = Path("NavMesh2D/Assets/Samples/PlatformNavigation2D")
 SAMPLES_TILDE_REL = PACKAGE_REL / "Samples~/InteractiveShowcase"
+MAX_PNG_BYTES = 2 * 1024 * 1024  # 2 MiB hard ceiling for individual PNGs in package/Samples
+TEXT_ART_EXTS = {".meta", ".mat", ".asset", ".anim", ".controller", ".shader", ".shadergraph", ".txt", ".md", ".json"}
 
 CORE_FORBIDDEN_SYMBOLS = (
     "MonoBehaviour",
@@ -471,6 +473,77 @@ def check_samples_sync(root: Path) -> Tuple[List[str], str]:
     return errors, f"{len(common)} synced Samples files (.cs/.asmdef)"
 
 
+def check_art_sync_and_png_limits(root: Path) -> Tuple[List[str], str]:
+    errors: List[str] = []
+    pkg_dir = root / PACKAGE_REL
+    assets_samples_dir = root / SAMPLES_ASSETS_REL
+    assets_art = assets_samples_dir / "Art"
+    tilde_art = root / SAMPLES_TILDE_REL / "Art"
+
+    # 1. PNG size limit across package and Samples
+    png_files = sorted(
+        list(pkg_dir.rglob("*.png"))
+        + (list(assets_samples_dir.rglob("*.png")) if assets_samples_dir.is_dir() else [])
+    )
+    for png in png_files:
+        size = png.stat().st_size
+        if size > MAX_PNG_BYTES:
+            errors.append(
+                f"{rel_posix(png, root)}: PNG size {size / (1024 * 1024):.2f} MiB exceeds "
+                f"limit {MAX_PNG_BYTES // (1024 * 1024)} MiB (optimize with .claude/crew/tools/art_preview.py optimize)"
+            )
+
+    # 2. Synchronization of Assets/Samples/.../Art and Samples~/InteractiveShowcase/Art
+    has_assets_art = assets_art.is_dir()
+    has_tilde_art = tilde_art.is_dir()
+    if not has_assets_art and not has_tilde_art:
+        return errors, f"{len(png_files)} PNG(s) checked (<= 2 MiB), Art/ not yet created"
+
+    if has_assets_art != has_tilde_art:
+        missing_side = tilde_art if has_assets_art else assets_art
+        errors.append(
+            f"Art sync mismatch: '{rel_posix(missing_side, root)}' is missing while its counterpart Art/ exists"
+        )
+        return errors, f"{len(png_files)} PNG(s) checked, Art/ directory mismatch"
+
+    def collect_art_files(base: Path) -> Dict[str, Path]:
+        out: Dict[str, Path] = {}
+        for p in sorted(base.rglob("*")):
+            if not p.is_file():
+                continue
+            rel_parts = p.relative_to(base).parts
+            if any(part.startswith(".") for part in rel_parts):
+                continue
+            out[p.relative_to(base).as_posix()] = p
+        return out
+
+    a_files = collect_art_files(assets_art)
+    t_files = collect_art_files(tilde_art)
+
+    for rel in sorted(set(a_files) - set(t_files)):
+        errors.append(f"Art sync mismatch: 'Art/{rel}' exists in Assets/Samples but missing in Samples~/InteractiveShowcase")
+    for rel in sorted(set(t_files) - set(a_files)):
+        errors.append(f"Art sync mismatch: 'Art/{rel}' exists in Samples~/InteractiveShowcase but missing in Assets/Samples")
+
+    common = sorted(set(a_files) & set(t_files))
+    for rel in common:
+        a_path = a_files[rel]
+        t_path = t_files[rel]
+        if a_path.suffix.casefold() in TEXT_ART_EXTS:
+            a_norm = a_path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+            t_norm = t_path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+            same = a_norm == t_norm
+        else:
+            same = a_path.read_bytes() == t_path.read_bytes()
+        if not same:
+            errors.append(
+                f"Art sync drift: 'Art/{rel}' differs between Assets/Samples/PlatformNavigation2D/Art "
+                f"and Packages/com.platformnavigation2d/Samples~/InteractiveShowcase/Art"
+            )
+
+    return errors, f"{len(png_files)} PNG(s) checked (<= 2 MiB), {len(common)} synced Art/ file(s)"
+
+
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Verify Platform Navigation 2D UPM package and standards.")
     parser.add_argument(
@@ -488,6 +561,7 @@ def main(argv: List[str] | None = None) -> int:
         ("C# CodingStandards & Layer Boundaries", check_csharp_standards),
         ("Unity .meta Integrity & GUID Uniqueness", check_meta_integrity),
         ("Samples Synchronization", check_samples_sync),
+        ("Art Synchronization & PNG Size Limits", check_art_sync_and_png_limits),
     ]
 
     total_errors: List[str] = []

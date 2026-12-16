@@ -125,6 +125,16 @@
       "mcp": ["unityEditorMCP"],
       "prompt": [".claude/crew/roles/qa.md"],
       "effort": "high"
+    },
+    "art": {
+      "zones": [
+        "NavMesh2D/Assets/Samples/PlatformNavigation2D/Art",
+        "NavMesh2D/Packages/com.platformnavigation2d/Samples~/InteractiveShowcase/Art",
+        "docs/art"
+      ],
+      "mcp": ["unityEditorMCP"],
+      "prompt": [".claude/crew/roles/art.md"],
+      "effort": "high"
     }
   }
 }

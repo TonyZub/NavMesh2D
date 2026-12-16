@@ -5,6 +5,11 @@
       "hat": "wizard",
       "item": "orb"
     },
+    "art": {
+      "room": "Арт",
+      "hat": "beret",
+      "item": "brush"
+    },
     "core": {
       "room": "Разработка",
       "hat": "bulb",
@@ -67,6 +72,13 @@
       ],
       "floor": "violet",
       "name": "Инструменты_и_QA"
+    },
+    {
+      "decor": [
+        "easel"
+      ],
+      "floor": "green",
+      "name": "Арт"
     }
   ],
   "version": 1

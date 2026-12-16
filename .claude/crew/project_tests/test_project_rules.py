@@ -1,6 +1,7 @@
-"""Тесты проектных правил .claude/crew/project_rules.py."""
+"""Тесты проектных правил .claude/crew/project_rules.py и зон ролей."""
 import importlib.util
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -50,6 +51,18 @@ class ProjectRulesTest(unittest.TestCase):
             self.rules.mcp_write_paths("mcp__unityEditorMCP__manage_scene", {"action": "save", "path": "Assets/Scenes/Golden.unity"}),
             ["Assets/Scenes/Golden.unity"],
         )
+        self.assertEqual(
+            self.rules.mcp_write_paths("mcp__unityEditorMCP__manage_texture", {"action": "modify", "path": "Samples/PlatformNavigation2D/Art/Hero.png"}),
+            ["Assets/Samples/PlatformNavigation2D/Art/Hero.png"],
+        )
+        self.assertEqual(
+            self.rules.mcp_write_paths("mcp__unityEditorMCP__manage_texture", {"action": "get_info", "path": "Samples/PlatformNavigation2D/Art/Hero.png"}),
+            [],
+        )
+        self.assertEqual(
+            self.rules.mcp_write_paths("mcp__unityEditorMCP__manage_material", {"action": "create", "material_path": "Assets/Samples/PlatformNavigation2D/Art/Glow.mat"}),
+            ["Assets/Samples/PlatformNavigation2D/Art/Glow.mat"],
+        )
 
     def test_read_console_clear_acquires_unity_lock(self):
         calls = []
@@ -78,6 +91,53 @@ class ProjectRulesTest(unittest.TestCase):
 
         self.assertIsNone(self.rules.check(FakeCtx()))
         self.assertEqual(calls, [])
+
+    def test_large_image_read_blocked_for_24mb_media_guard(self):
+        with tempfile.TemporaryDirectory() as td:
+            big_png = Path(td) / "raw_generated.png"
+            big_png.write_bytes(b"\x89PNG" + b"\x00" * (400 * 1024))
+            small_jpg = Path(td) / "preview.jpg"
+            small_jpg.write_bytes(b"\xff\xd8" + b"\x00" * (80 * 1024))
+            big_cs = Path(td) / "Large.cs"
+            big_cs.write_bytes(b"/" * (500 * 1024))
+
+            class FakeReadCtx:
+                def __init__(self, tool, path):
+                    self.tool = tool
+                    self.args = {"Path": str(path)}
+                    self.root = ROOT
+                    self.cwd = Path(td)
+
+            err = self.rules.check(FakeReadCtx("read_file", big_png))
+            self.assertIsNotNone(err)
+            self.assertIn("24 MiB", err)
+            self.assertIn("art_preview.py", err)
+
+            self.assertIsNone(self.rules.check(FakeReadCtx("read_file", small_jpg)))
+            self.assertIsNone(self.rules.check(FakeReadCtx("read_file", big_cs)))
+
+    def test_art_vs_unity_zone_ownership(self):
+        cfg = crewlib.load_config(ROOT)
+        self.assertEqual(
+            crewlib.zone_owner(ROOT / "NavMesh2D/Assets/Samples/PlatformNavigation2D/Art/Hero.png", cfg, ROOT),
+            "art",
+        )
+        self.assertEqual(
+            crewlib.zone_owner(ROOT / "NavMesh2D/Packages/com.platformnavigation2d/Samples~/InteractiveShowcase/Art/Hero.png", cfg, ROOT),
+            "art",
+        )
+        self.assertEqual(
+            crewlib.zone_owner(ROOT / "docs/art/STYLE.md", cfg, ROOT),
+            "art",
+        )
+        self.assertEqual(
+            crewlib.zone_owner(ROOT / "NavMesh2D/Assets/Samples/PlatformNavigation2D/Prefabs/Player.prefab", cfg, ROOT),
+            "unity",
+        )
+        self.assertEqual(
+            crewlib.zone_owner(ROOT / "NavMesh2D/Assets/Samples/PlatformNavigation2D/Scenes/InteractiveShowcase.unity", cfg, ROOT),
+            "unity",
+        )
 
     def test_rules_call_style_is_ctx(self):
         self.assertEqual(crewlib.rules_call_style(self.rules.check), "ctx")
