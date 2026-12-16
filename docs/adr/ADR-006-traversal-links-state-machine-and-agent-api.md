@@ -154,7 +154,7 @@
                              │
                 ┌────────────┴────────────┐
                 ▼ (dist > arrivalRadius)  ▼ (dist <= arrivalRadius)
-           Approaching ──(arrived)──► Executing (allocates ExecutionToken = ++_nextToken)
+           Approaching ──(arrived)──► Executing (allocates monotonic ExecutionToken)
                 │                         │
                 │ (Cancel)     ┌──────────┼──────────┬──────────┐
                 ▼              ▼          ▼          ▼          ▼
