@@ -25,10 +25,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Added isolated **Interactive Example Showcase** (`PlatformNavigation2D.Samples`: `SamplePlayerController2D`, 4 NPC archetypes with `SampleNpcBrain2D`, sample jump/crawler adapters, HUD, and `InteractiveShowcase.unity`), exported to `Samples~/InteractiveShowcase/` and registered under `"samples"` in `package.json`.
   - Added M3 Editor UX: `NavigationLink2DEditor` (Scene View anchor `Handles`, snap preview, `Undo`), `NavigationAgent2DEditor` (live PlayMode diagnostics and controls), and `SurfaceDebugDisplayMode.Links` / `Runtime` zero-GC Scene View Gizmos.
   - Added UPM package documentation in `NavMesh2D/Packages/com.platformnavigation2d/Documentation~/` (`index.md`, `InteractiveShowcase.md`) and updated root `README.md`.
+- **M4 Architecture — Dynamic World (`ADR-007`):**
+  - Recorded `ADR-007` (`docs/adr/ADR-007-dynamic-world-islands-obstacles-and-invalidation.md`): locally baked rigid islands (`SurfaceMobility.DynamicIsland`, `NavigationIsland`, `IslandTransform2D`, rotation-vs-gravity handling, single-island `RebuildIsland`), `DynamicBridgeBuilder` / `DynamicBridgeEdge`, `ObstacleBlocker2D` / `NavigationObstacle2D` (`0 B GC` door toggling & mid-subspan blocking), composite `DynamicNavigationWorld` & multi-island zero-GC A* (admissible heuristic + `(IslandId, LocalPosition)` path following), and batched `FlushDynamicUpdates` + ring-buffered `WorldChangeSet` / `IsRemainingPathAffected` selective invalidation. Updated `docs/PlatformNavigation2D_Development_Plan.md` (resolved Q6 and dynamic portion of Q8).
 
 ### Planned
-- Sprint 3 / M3 QA Gate (`#30`): `DijkstraOracle` extension for `OffMeshLink2D`, `TraversalStateMachine` & `NavigationAgent2D` tests, `0 B GC/frame` steady-state verification, and `InteractiveShowcase.unity` PlayMode test.
-- Milestone M4: Dynamic World (`NavigationIsland` runtime transforms, dynamic links, incremental invalidation).
+- Sprint 4 / M4: Dynamic World core (`#32`, `#33`), Unity components + `Golden_08_DynamicPlatformsAndDoors` + dynamic `InteractiveShowcase` (`#34`), M4 Editor UX (`#35`), M4 documentation (`#36`), and M4 QA Gate (`#37`).
 - Milestone M5: Profiling, optional Jobs/Burst (via ADR), player-build benchmarks, and `0.1.0` release candidate.
 
 ## [0.1.0-preview.1] - 2026-12-16
