@@ -27,6 +27,9 @@ namespace PlatformNavigation2D.Samples.Player
         private const float GroundCastOriginOffsetY = 0.08f;
         private const float GroundCastDistance = 0.18f;
         private const float GroundedGraceSeconds = 0.08f;
+        private const float JumpUngroundedSeconds = 0.08f;
+        private const float MaxLandingNormalVelocity = 1.2f;
+        private const float MaxSlopeCrestNormalVelocity = 4.5f;
         private const float MinGroundNormalY = 0.38f;
         private const float LadderCenterAlignSpeed = 10.0f;
         private const float InputDeadzone = 0.05f;
@@ -80,6 +83,7 @@ namespace PlatformNavigation2D.Samples.Player
         private float _horizontalInput;
         private float _verticalInput;
         private float _groundedGraceRemaining;
+        private float _jumpUngroundedRemaining;
         private Vector2 _groundNormal = Vector2.up;
         private bool _jumpQueued;
         private bool _holdingDown;
@@ -360,6 +364,7 @@ namespace PlatformNavigation2D.Samples.Player
                 jumpVel.y = _jumpVelocity * 0.85f;
                 _body.linearVelocity = jumpVel;
                 _groundedGraceRemaining = 0f;
+                _jumpUngroundedRemaining = JumpUngroundedSeconds;
                 _jumpQueued = false;
                 return;
             }
@@ -488,10 +493,12 @@ namespace PlatformNavigation2D.Samples.Player
                 _groundHitBuffer,
                 GroundCastDistance);
 
+            _jumpUngroundedRemaining = Mathf.Max(0f, _jumpUngroundedRemaining - fixedDeltaTime);
             bool foundGround = false;
             Vector2 bestNormal = Vector2.up;
             float bestDistance = float.MaxValue;
-            float verticalVel = _body != null ? _body.linearVelocity.y : 0f;
+            Vector2 velocity = _body != null ? _body.linearVelocity : Vector2.zero;
+            float verticalVel = velocity.y;
 
             for (int i = 0; i < hitCount; i++)
             {
@@ -521,7 +528,14 @@ namespace PlatformNavigation2D.Samples.Player
                 }
             }
 
-            if (foundGround && verticalVel <= 1.2f)
+            // Evaluate velocity along the surface normal so uphill slope-tangent motion stays grounded,
+            // while jumping upward (high positive normal velocity) detaches cleanly.
+            float normalVel = Vector2.Dot(velocity, bestNormal);
+            float maxAllowedNormalVel = _isGrounded
+                ? MaxSlopeCrestNormalVelocity
+                : MaxLandingNormalVelocity;
+
+            if (foundGround && _jumpUngroundedRemaining <= 0f && normalVel <= maxAllowedNormalVel)
             {
                 _isGrounded = true;
                 _groundNormal = bestNormal;
@@ -551,6 +565,7 @@ namespace PlatformNavigation2D.Samples.Player
                 _body.linearVelocity = new Vector2(_horizontalInput * _moveSpeed, _jumpVelocity);
                 _isGrounded = false;
                 _groundedGraceRemaining = 0f;
+                _jumpUngroundedRemaining = JumpUngroundedSeconds;
                 _jumpQueued = false;
                 return;
             }
@@ -577,7 +592,7 @@ namespace PlatformNavigation2D.Samples.Player
                 }
 
                 Vector2 slopeVelocity = tangent * (_horizontalInput * _moveSpeed);
-                slopeVelocity.y -= 0.45f;
+                slopeVelocity -= _groundNormal * 0.65f;
                 _body.linearVelocity = slopeVelocity;
                 return;
             }
