@@ -415,13 +415,22 @@ namespace PlatformNavigation2D.Unity.Components
         }
 
         /// <summary>
-        /// Atomically cancels any active off-mesh traversal, notifies the movement adapter, and raises
-        /// <see cref="TraversalFinished"/> with <see cref="TraversalOutcome.Cancelled"/>.
+        /// Atomically cancels any active off-mesh traversal, clears the interrupted path so the
+        /// cancelled maneuver does not immediately re-trigger on the next frame, notifies the
+        /// movement adapter, and raises <see cref="TraversalFinished"/> with
+        /// <see cref="TraversalOutcome.Cancelled"/>.
         /// </summary>
         public void CancelTraversal()
         {
             EnsureInitialized();
-            CancelActiveTraversalInternal(notifyEvent: true);
+            if (_pathFollower.ClearPath(out ActiveTraversalInfo cancelled))
+            {
+                _movementAdapter?.CancelTraversal(cancelled.ExecutionToken);
+                TraversalFinished?.Invoke(this, cancelled, TraversalOutcome.Cancelled);
+            }
+
+            _currentPath.Clear();
+            _movementAdapter?.StopMovement();
         }
 
         /// <summary>
@@ -577,15 +586,7 @@ namespace PlatformNavigation2D.Unity.Components
                     break;
 
                 case SurfaceFollowCommandKind.StartTraversal:
-                    TraversalStarted?.Invoke(this, command.Traversal);
-                    if (_movementAdapter != null)
-                    {
-                        _movementAdapter.BeginTraversal(command.Traversal, _onAdapterCompleted, _onAdapterFailed);
-                    }
-                    else
-                    {
-                        HandleAdapterTraversalFailed(command.Traversal.ExecutionToken);
-                    }
+                    HandleStartTraversal(command.Traversal);
                     break;
 
                 case SurfaceFollowCommandKind.ContinueTraversal:
@@ -595,7 +596,7 @@ namespace PlatformNavigation2D.Unity.Components
                 case SurfaceFollowCommandKind.CancelTraversal:
                     _movementAdapter?.CancelTraversal(command.Traversal.ExecutionToken);
                     TraversalFinished?.Invoke(this, command.Traversal, TraversalOutcome.TimedOut);
-                    if (_failurePolicy != TraversalFailurePolicy.StopOnFailure)
+                    if (!_isStopped && _failurePolicy != TraversalFailurePolicy.StopOnFailure)
                     {
                         _repathScheduler.RequestFailureReplan();
                     }
@@ -609,6 +610,39 @@ namespace PlatformNavigation2D.Unity.Components
                     _repathScheduler.ForceRepath();
                     break;
             }
+        }
+
+        private void HandleStartTraversal(in ActiveTraversalInfo traversal)
+        {
+            TraversalStarted?.Invoke(this, traversal);
+
+            // Guard against re-entrant CancelTraversal, Stop, ReportTraversalFailed,
+            // SetDestination, or component disabling inside a TraversalStarted subscriber.
+            if (_isStopped || !isActiveAndEnabled || !IsExecutionTokenActive(traversal.ExecutionToken))
+            {
+                return;
+            }
+
+            if (_movementAdapter != null)
+            {
+                _movementAdapter.BeginTraversal(traversal, _onAdapterCompleted, _onAdapterFailed);
+            }
+            else
+            {
+                HandleAdapterTraversalFailed(traversal.ExecutionToken);
+            }
+        }
+
+        private bool IsExecutionTokenActive(int executionToken)
+        {
+            if (_pathFollower == null || executionToken == 0)
+            {
+                return false;
+            }
+
+            ActiveTraversalInfo current = _pathFollower.CurrentTraversal;
+            return current.State == TraversalState.Executing
+                && current.ExecutionToken == executionToken;
         }
 
         private void HandleAdapterTraversalCompleted(int executionToken)
@@ -631,7 +665,7 @@ namespace PlatformNavigation2D.Unity.Components
             _movementAdapter?.CancelTraversal(executionToken);
             TraversalFinished?.Invoke(this, failed, TraversalOutcome.Failed);
 
-            if (_failurePolicy != TraversalFailurePolicy.StopOnFailure)
+            if (!_isStopped && _failurePolicy != TraversalFailurePolicy.StopOnFailure)
             {
                 _repathScheduler.RequestFailureReplan();
             }
