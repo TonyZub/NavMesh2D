@@ -97,6 +97,7 @@ namespace PlatformNavigation2D.Unity.Components
         private bool _hasTrackedGraphVersion;
         private int _trackedTopologyVersion;
         private int _trackedBakeRevision;
+        private DynamicNavigationWorld _cachedDynamicWorld;
 
         /// <summary>
         /// Raised whenever a pathfinding query completes with its resulting <see cref="PathStatus"/>.
@@ -140,6 +141,7 @@ namespace PlatformNavigation2D.Unity.Components
 
                 _agentType = value;
                 _hasTrackedGraphVersion = false;
+                _cachedDynamicWorld = null;
                 if (_isInitialized && _repathScheduler.HasDestination)
                 {
                     _repathScheduler.ForceRepath();
@@ -157,6 +159,7 @@ namespace PlatformNavigation2D.Unity.Components
             {
                 _world = value;
                 _hasTrackedGraphVersion = false;
+                _cachedDynamicWorld = null;
             }
         }
 
@@ -200,6 +203,11 @@ namespace PlatformNavigation2D.Unity.Components
         /// </summary>
         public Vector2 Destination =>
             _repathScheduler != null ? _repathScheduler.RequestedDestination : Vector2.zero;
+
+        /// <summary>
+        /// Most recently resolved <see cref="DynamicNavigationWorld"/> backing this agent's profile, or <c>null</c>.
+        /// </summary>
+        public DynamicNavigationWorld ActiveDynamicWorld => _cachedDynamicWorld;
 
         /// <summary>
         /// Read-only view of this agent's internal path buffer.
@@ -489,18 +497,31 @@ namespace PlatformNavigation2D.Unity.Components
 
         private void CheckGraphInvalidation()
         {
-            if (!_hasTrackedGraphVersion || !_currentPath.HasPath)
-            {
-                return;
-            }
-
             NavigationWorld2D world = World;
             if (world == null)
             {
                 return;
             }
 
-            if (!world.TryGetGraphTopologyVersion(_agentType, out int topologyVersion, out int bakeRevision))
+            // Lazily flush dynamic island and obstacle batches at most once per frame (0 B GC).
+            world.EnsureDynamicStateFlushedForCurrentFrame();
+
+            if (!_hasTrackedGraphVersion)
+            {
+                return;
+            }
+
+            bool hasUsablePath = _currentPath.HasPath;
+            bool waitingForUnblock = !hasUsablePath
+                && _repathScheduler.HasDestination
+                && (_currentPath.Status == PathStatus.Unreachable || _currentPath.Status == PathStatus.Partial);
+
+            if (!hasUsablePath && !waitingForUnblock)
+            {
+                return;
+            }
+
+            if (!world.TryGetWorldTopologyVersion(_agentType, out int topologyVersion, out int bakeRevision))
             {
                 return;
             }
@@ -510,8 +531,27 @@ namespace PlatformNavigation2D.Unity.Components
                 return;
             }
 
+            int previousTopologyVersion = _trackedTopologyVersion;
+            bool bakeRevisionChanged = bakeRevision != _trackedBakeRevision;
             _trackedTopologyVersion = topologyVersion;
             _trackedBakeRevision = bakeRevision;
+
+            world.TryGetDynamicWorld(_agentType, out DynamicNavigationWorld dynamicWorld);
+            _cachedDynamicWorld = dynamicWorld;
+
+            bool isAffected = bakeRevisionChanged
+                || dynamicWorld == null
+                || _pathFollower.IsRemainingPathAffected(
+                    dynamicWorld,
+                    previousTopologyVersion,
+                    _currentPath.Status,
+                    _repathScheduler.RequestedDestination);
+
+            if (!isAffected)
+            {
+                return;
+            }
+
             PathInvalidated?.Invoke(this);
 
             if (_repathScheduler.HasDestination)
@@ -557,15 +597,29 @@ namespace PlatformNavigation2D.Unity.Components
                 _allowPartialPath,
                 _maxProjectionDistance);
 
-            world.TryGetGraph(profile, out SurfaceGraph graph);
-            if (world.TryGetGraphTopologyVersion(_agentType, out int topologyVersion, out int bakeRevision))
+            world.TryGetDynamicWorld(profile, out DynamicNavigationWorld dynamicWorld);
+            _cachedDynamicWorld = dynamicWorld;
+
+            if (world.TryGetWorldTopologyVersion(_agentType, out int topologyVersion, out int bakeRevision))
             {
                 _hasTrackedGraphVersion = true;
                 _trackedTopologyVersion = topologyVersion;
                 _trackedBakeRevision = bakeRevision;
             }
 
-            if (_pathFollower.SetPath(_currentPath.CoreResult, graph, out ActiveTraversalInfo cancelled))
+            bool cancelledExecuting;
+            ActiveTraversalInfo cancelled;
+            if (dynamicWorld != null)
+            {
+                cancelledExecuting = _pathFollower.SetPath(_currentPath.CoreResult, dynamicWorld, out cancelled);
+            }
+            else
+            {
+                world.TryGetGraph(profile, out SurfaceGraph graph);
+                cancelledExecuting = _pathFollower.SetPath(_currentPath.CoreResult, graph, out cancelled);
+            }
+
+            if (cancelledExecuting)
             {
                 NotifyAdapterCancelled(cancelled);
             }
@@ -577,7 +631,8 @@ namespace PlatformNavigation2D.Unity.Components
         private void StepPathFollowing(float deltaTime)
         {
             Vector2 actorPosition = GetCurrentActorPosition();
-            SurfaceFollowCommand command = _pathFollower.Tick(actorPosition, deltaTime);
+            IIslandTransformProvider transformProvider = ResolveTransformProvider();
+            SurfaceFollowCommand command = _pathFollower.Tick(actorPosition, deltaTime, transformProvider);
 
             switch (command.Kind)
             {
@@ -607,9 +662,33 @@ namespace PlatformNavigation2D.Unity.Components
                     break;
 
                 case SurfaceFollowCommandKind.RequestReplan:
+                    if (command.Traversal.ExecutionToken != 0
+                        && command.Traversal.State == TraversalState.Cancelled)
+                    {
+                        NotifyAdapterCancelled(command.Traversal);
+                    }
+
+                    _movementAdapter?.StopMovement();
                     _repathScheduler.ForceRepath();
                     break;
             }
+        }
+
+        private IIslandTransformProvider ResolveTransformProvider()
+        {
+            if (_cachedDynamicWorld != null)
+            {
+                return _cachedDynamicWorld;
+            }
+
+            NavigationWorld2D world = World;
+            if (world != null && world.TryGetDynamicWorld(_agentType, out DynamicNavigationWorld dynamicWorld))
+            {
+                _cachedDynamicWorld = dynamicWorld;
+                return dynamicWorld;
+            }
+
+            return null;
         }
 
         private void HandleStartTraversal(in ActiveTraversalInfo traversal)

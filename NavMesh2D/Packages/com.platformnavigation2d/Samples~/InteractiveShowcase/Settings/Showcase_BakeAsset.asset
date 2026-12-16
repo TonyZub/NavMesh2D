@@ -16,11 +16,11 @@ MonoBehaviour:
     _header:
       _formatVersion: 1
       _sourceInputHash:
-        _low: 902790485629797086
-        _high: 8938830869324558434
+        _low: 12182513912754855396
+        _high: 7698124113576834113
       _contentHash:
-        _low: 17246190009493016856
-        _high: 15580875867991309241
+        _low: 13822378517236775968
+        _high: 16820124533758913164
       _gravityDirection: {x: 0, y: -1}
       _normalizationOptions:
         _vertexMergeEpsilon: 0.0001
@@ -28,9 +28,9 @@ MonoBehaviour:
         _minContourArea: 0.000001
         _maxCollinearDeviation: 0.005
         _detectSelfIntersections: 1
-      _sourceCount: 7
-      _contourCount: 7
-      _spanCount: 29
+      _sourceCount: 9
+      _contourCount: 9
+      _spanCount: 37
       _diagnosticCount: 0
       _worldBounds:
         serializedVersion: 2
@@ -38,9 +38,10 @@ MonoBehaviour:
         y: -5
         width: 30
         height: 11.2
+      _isLocalSpace: 0
     _spans:
     - _id: 0
-      _sourceId: -93612
+      _sourceId: 107300
       _contourIndex: 0
       _segmentIndex: 0
       _start: {x: -15, y: -5}
@@ -56,7 +57,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 1
-      _sourceId: -93612
+      _sourceId: 107300
       _contourIndex: 0
       _segmentIndex: 1
       _start: {x: 15, y: -5}
@@ -72,7 +73,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 2
-      _sourceId: -93612
+      _sourceId: 107300
       _contourIndex: 0
       _segmentIndex: 2
       _start: {x: 15, y: -4}
@@ -88,7 +89,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 3
-      _sourceId: -93612
+      _sourceId: 107300
       _contourIndex: 0
       _segmentIndex: 3
       _start: {x: -15, y: -4}
@@ -104,7 +105,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 4
-      _sourceId: -93686
+      _sourceId: 107422
       _contourIndex: 1
       _segmentIndex: 0
       _start: {x: -14.3, y: 3.3}
@@ -120,7 +121,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 5
-      _sourceId: -93686
+      _sourceId: 107422
       _contourIndex: 1
       _segmentIndex: 1
       _start: {x: -13.5, y: 2.5}
@@ -136,7 +137,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 6
-      _sourceId: -93686
+      _sourceId: 107422
       _contourIndex: 1
       _segmentIndex: 2
       _start: {x: -9.5, y: 2.5}
@@ -152,7 +153,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 7
-      _sourceId: -93686
+      _sourceId: 107422
       _contourIndex: 1
       _segmentIndex: 3
       _start: {x: -8.7, y: 3.3}
@@ -168,7 +169,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 8
-      _sourceId: -93686
+      _sourceId: 107422
       _contourIndex: 1
       _segmentIndex: 4
       _start: {x: -8.7, y: 5.4}
@@ -184,7 +185,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 9
-      _sourceId: -93686
+      _sourceId: 107422
       _contourIndex: 1
       _segmentIndex: 5
       _start: {x: -9.5, y: 6.2}
@@ -200,7 +201,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 10
-      _sourceId: -93686
+      _sourceId: 107422
       _contourIndex: 1
       _segmentIndex: 6
       _start: {x: -13.5, y: 6.2}
@@ -216,7 +217,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 11
-      _sourceId: -93686
+      _sourceId: 107422
       _contourIndex: 1
       _segmentIndex: 7
       _start: {x: -14.3, y: 5.4}
@@ -232,7 +233,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 12
-      _sourceId: -93672
+      _sourceId: 107272
       _contourIndex: 2
       _segmentIndex: 0
       _start: {x: -8.6, y: -1.375}
@@ -248,7 +249,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 4
     - _id: 13
-      _sourceId: -93636
+      _sourceId: 107500
       _contourIndex: 3
       _segmentIndex: 0
       _start: {x: -8.5, y: 1}
@@ -264,7 +265,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 14
-      _sourceId: -93636
+      _sourceId: 107500
       _contourIndex: 3
       _segmentIndex: 1
       _start: {x: -3.5, y: 1}
@@ -280,7 +281,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 15
-      _sourceId: -93636
+      _sourceId: 107500
       _contourIndex: 3
       _segmentIndex: 2
       _start: {x: -3.5, y: 1.8}
@@ -296,7 +297,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 16
-      _sourceId: -93636
+      _sourceId: 107500
       _contourIndex: 3
       _segmentIndex: 3
       _start: {x: -8.5, y: 1.8}
@@ -312,7 +313,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 17
-      _sourceId: -93624
+      _sourceId: 107336
       _contourIndex: 4
       _segmentIndex: 0
       _start: {x: -4, y: -3}
@@ -328,7 +329,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 18
-      _sourceId: -93624
+      _sourceId: 107336
       _contourIndex: 4
       _segmentIndex: 1
       _start: {x: 2, y: -3}
@@ -344,7 +345,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 19
-      _sourceId: -93624
+      _sourceId: 107336
       _contourIndex: 4
       _segmentIndex: 2
       _start: {x: 2, y: -2}
@@ -360,7 +361,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 20
-      _sourceId: -93624
+      _sourceId: 107336
       _contourIndex: 4
       _segmentIndex: 3
       _start: {x: -4, y: -2}
@@ -376,7 +377,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 21
-      _sourceId: -93648
+      _sourceId: 107476
       _contourIndex: 5
       _segmentIndex: 0
       _start: {x: -1.5, y: 2}
@@ -392,7 +393,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 22
-      _sourceId: -93648
+      _sourceId: 107476
       _contourIndex: 5
       _segmentIndex: 1
       _start: {x: 3.5, y: 2}
@@ -408,7 +409,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 23
-      _sourceId: -93648
+      _sourceId: 107476
       _contourIndex: 5
       _segmentIndex: 2
       _start: {x: 3.5, y: 2.8000002}
@@ -424,7 +425,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 24
-      _sourceId: -93648
+      _sourceId: 107476
       _contourIndex: 5
       _segmentIndex: 3
       _start: {x: -1.5, y: 2.8000002}
@@ -440,8 +441,72 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 25
-      _sourceId: -93660
+      _sourceId: -120574
       _contourIndex: 6
+      _segmentIndex: 0
+      _start: {x: 1.5, y: -0.7}
+      _end: {x: 4, y: -0.7}
+      _outwardNormal: {x: 0, y: -1}
+      _length: 2.5
+      _bounds:
+        serializedVersion: 2
+        x: 1.5
+        y: -0.7
+        width: 2.5
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 26
+      _sourceId: -120574
+      _contourIndex: 6
+      _segmentIndex: 1
+      _start: {x: 4, y: -0.7}
+      _end: {x: 4, y: -0.19999999}
+      _outwardNormal: {x: 1, y: 0}
+      _length: 0.5
+      _bounds:
+        serializedVersion: 2
+        x: 4
+        y: -0.7
+        width: 0
+        height: 0.5
+      _areaId: 0
+      _flags: 0
+    - _id: 27
+      _sourceId: -120574
+      _contourIndex: 6
+      _segmentIndex: 2
+      _start: {x: 4, y: -0.19999999}
+      _end: {x: 1.5, y: -0.19999999}
+      _outwardNormal: {x: 0, y: 1}
+      _length: 2.5
+      _bounds:
+        serializedVersion: 2
+        x: 1.5
+        y: -0.19999999
+        width: 2.5
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 28
+      _sourceId: -120574
+      _contourIndex: 6
+      _segmentIndex: 3
+      _start: {x: 1.5, y: -0.19999999}
+      _end: {x: 1.5, y: -0.7}
+      _outwardNormal: {x: -1, y: 0}
+      _length: 0.5
+      _bounds:
+        serializedVersion: 2
+        x: 1.5
+        y: -0.7
+        width: 0
+        height: 0.5
+      _areaId: 0
+      _flags: 0
+    - _id: 29
+      _sourceId: 107294
+      _contourIndex: 7
       _segmentIndex: 0
       _start: {x: 6, y: 3}
       _end: {x: 11, y: 3}
@@ -455,9 +520,9 @@ MonoBehaviour:
         height: 0
       _areaId: 0
       _flags: 0
-    - _id: 26
-      _sourceId: -93660
-      _contourIndex: 6
+    - _id: 30
+      _sourceId: 107294
+      _contourIndex: 7
       _segmentIndex: 1
       _start: {x: 11, y: 3}
       _end: {x: 11, y: 3.8000002}
@@ -471,9 +536,9 @@ MonoBehaviour:
         height: 0.8000002
       _areaId: 0
       _flags: 0
-    - _id: 27
-      _sourceId: -93660
-      _contourIndex: 6
+    - _id: 31
+      _sourceId: 107294
+      _contourIndex: 7
       _segmentIndex: 2
       _start: {x: 11, y: 3.8000002}
       _end: {x: 6, y: 3.8000002}
@@ -487,9 +552,9 @@ MonoBehaviour:
         height: 0
       _areaId: 0
       _flags: 0
-    - _id: 28
-      _sourceId: -93660
-      _contourIndex: 6
+    - _id: 32
+      _sourceId: 107294
+      _contourIndex: 7
       _segmentIndex: 3
       _start: {x: 6, y: 3.8000002}
       _end: {x: 6, y: 3}
@@ -503,8 +568,72 @@ MonoBehaviour:
         height: 0.8000002
       _areaId: 0
       _flags: 0
+    - _id: 33
+      _sourceId: -120586
+      _contourIndex: 8
+      _segmentIndex: 0
+      _start: {x: 10, y: -0.7}
+      _end: {x: 13, y: -0.7}
+      _outwardNormal: {x: 0, y: -1}
+      _length: 3
+      _bounds:
+        serializedVersion: 2
+        x: 10
+        y: -0.7
+        width: 3
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 34
+      _sourceId: -120586
+      _contourIndex: 8
+      _segmentIndex: 1
+      _start: {x: 13, y: -0.7}
+      _end: {x: 13, y: -0.19999999}
+      _outwardNormal: {x: 1, y: 0}
+      _length: 0.5
+      _bounds:
+        serializedVersion: 2
+        x: 13
+        y: -0.7
+        width: 0
+        height: 0.5
+      _areaId: 0
+      _flags: 0
+    - _id: 35
+      _sourceId: -120586
+      _contourIndex: 8
+      _segmentIndex: 2
+      _start: {x: 13, y: -0.19999999}
+      _end: {x: 10, y: -0.19999999}
+      _outwardNormal: {x: 0, y: 1}
+      _length: 3
+      _bounds:
+        serializedVersion: 2
+        x: 10
+        y: -0.19999999
+        width: 3
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 36
+      _sourceId: -120586
+      _contourIndex: 8
+      _segmentIndex: 3
+      _start: {x: 10, y: -0.19999999}
+      _end: {x: 10, y: -0.7}
+      _outwardNormal: {x: -1, y: 0}
+      _length: 0.5
+      _bounds:
+        serializedVersion: 2
+        x: 10
+        y: -0.7
+        width: 0
+        height: 0.5
+      _areaId: 0
+      _flags: 0
     _sources:
-    - _sourceId: -93612
+    - _sourceId: 107300
       _sourceName: Floor_LowerMain
       _kind: 1
       _areaId: 0
@@ -515,7 +644,7 @@ MonoBehaviour:
         y: -5
         width: 30
         height: 1
-    - _sourceId: -93624
+    - _sourceId: 107336
       _sourceName: Ceiling_NarrowTunnel_1m
       _kind: 1
       _areaId: 0
@@ -526,7 +655,7 @@ MonoBehaviour:
         y: -3
         width: 6
         height: 1
-    - _sourceId: -93636
+    - _sourceId: 107500
       _sourceName: Island_JumpLeft
       _kind: 1
       _areaId: 0
@@ -537,7 +666,7 @@ MonoBehaviour:
         y: 1
         width: 5
         height: 0.79999995
-    - _sourceId: -93648
+    - _sourceId: 107476
       _sourceName: Island_JumpCenter
       _kind: 1
       _areaId: 0
@@ -548,7 +677,7 @@ MonoBehaviour:
         y: 2
         width: 5
         height: 0.8000002
-    - _sourceId: -93660
+    - _sourceId: 107294
       _sourceName: Island_JumpRight
       _kind: 1
       _areaId: 0
@@ -559,7 +688,7 @@ MonoBehaviour:
         y: 3
         width: 5
         height: 0.8000002
-    - _sourceId: -93672
+    - _sourceId: 107272
       _sourceName: OneWay_StepUp
       _kind: 1
       _areaId: 0
@@ -570,7 +699,7 @@ MonoBehaviour:
         y: -1.375
         width: 3.7999992
         height: 0
-    - _sourceId: -93686
+    - _sourceId: 107422
       _sourceName: Block_CrawlerCeilingLoop
       _kind: 2
       _areaId: 0
@@ -581,6 +710,28 @@ MonoBehaviour:
         y: 2.5
         width: 5.6000004
         height: 3.6999998
+    - _sourceId: -120574
+      _sourceName: DockLedge_Left
+      _kind: 1
+      _areaId: 0
+      _spanCount: 4
+      _worldBounds:
+        serializedVersion: 2
+        x: 1.5
+        y: -0.7
+        width: 2.5
+        height: 0.5
+    - _sourceId: -120586
+      _sourceName: DockLedge_Right
+      _kind: 1
+      _areaId: 0
+      _spanCount: 4
+      _worldBounds:
+        serializedVersion: 2
+        x: 10
+        y: -0.7
+        width: 3
+        height: 0.5
     _graphVariants:
     - _profileHash:
         _low: 16015344377036347132
@@ -654,7 +805,7 @@ MonoBehaviour:
         _endT: 1
         _startNodeId: 12
         _endNodeId: 13
-        _measuredClearance: 3
+        _measuredClearance: 1.3
         _areaId: 0
         _flags: 0
       - _id: 7
@@ -672,7 +823,25 @@ MonoBehaviour:
         _endT: 1
         _startNodeId: 16
         _endNodeId: 17
+        _measuredClearance: 2.2
+        _areaId: 0
+        _flags: 0
+      - _id: 9
+        _spanId: 31
+        _startT: 0
+        _endT: 1
+        _startNodeId: 18
+        _endNodeId: 19
         _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      - _id: 10
+        _spanId: 35
+        _startT: 0
+        _endT: 1
+        _startNodeId: 20
+        _endNodeId: 21
+        _measuredClearance: 3.2
         _areaId: 0
         _flags: 0
       _nodes:
@@ -792,76 +961,104 @@ MonoBehaviour:
         _spanId: 27
         _subspanId: 8
         _parametricT: 0
-        _position: {x: 11, y: 3.8000002}
+        _position: {x: 4, y: -0.19999999}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 17
         _spanId: 27
         _subspanId: 8
         _parametricT: 1
-        _position: {x: 6, y: 3.8000002}
+        _position: {x: 1.5, y: -0.19999999}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 18
+        _spanId: 31
+        _subspanId: 9
+        _parametricT: 0
+        _position: {x: 11, y: 3.8000002}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 19
+        _spanId: 31
+        _subspanId: 9
+        _parametricT: 1
+        _position: {x: 6, y: 3.8000002}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 20
+        _spanId: 35
+        _subspanId: 10
+        _parametricT: 0
+        _position: {x: 13, y: -0.19999999}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 21
+        _spanId: 35
+        _subspanId: 10
+        _parametricT: 1
+        _position: {x: 10, y: -0.19999999}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 22
         _spanId: 2
         _subspanId: 0
         _parametricT: 0.76666665
         _position: {x: -7.9999995, y: -4}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 19
+      - _id: 23
         _spanId: 15
         _subspanId: 5
         _parametricT: 0.9
         _position: {x: -8, y: 1.8}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 20
+      - _id: 24
         _spanId: 15
         _subspanId: 5
         _parametricT: 0.1
         _position: {x: -4, y: 1.8}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 21
+      - _id: 25
         _spanId: 23
         _subspanId: 7
         _parametricT: 0.9
         _position: {x: -0.9999999, y: 2.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 22
+      - _id: 26
         _spanId: 23
         _subspanId: 7
         _parametricT: 0.1
         _position: {x: 3, y: 2.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 23
-        _spanId: 27
-        _subspanId: 8
+      - _id: 27
+        _spanId: 31
+        _subspanId: 9
         _parametricT: 0.9
         _position: {x: 6.5, y: 3.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 24
-        _spanId: 27
-        _subspanId: 8
+      - _id: 28
+        _spanId: 31
+        _subspanId: 9
         _parametricT: 0.2
         _position: {x: 10, y: 3.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 25
+      - _id: 29
         _spanId: 2
         _subspanId: 0
         _parametricT: 0.16666667
         _position: {x: 10, y: -4}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      _nodeEdgeOffsets: 000000000100000002000000030000000500000007000000090000000b0000000c0000000d0000000e0000000f00000010000000110000001200000013000000140000001500000016000000190000001c0000001f0000002200000025000000280000002b0000002d000000
+      _nodeEdgeOffsets: 000000000100000002000000030000000500000007000000090000000b0000000c0000000d0000000e0000000f000000100000001100000012000000130000001400000015000000160000001700000018000000190000001a0000001d000000200000002300000026000000290000002c0000002f00000031000000
       _edges:
       - _fromNodeId: 0
-        _toNodeId: 25
+        _toNodeId: 29
         _spanId: 2
         _baseDistance: 5
         _costMultiplier: 1
@@ -872,7 +1069,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 1
-        _toNodeId: 18
+        _toNodeId: 22
         _spanId: 2
         _baseDistance: 7.0000005
         _costMultiplier: 1
@@ -1015,7 +1212,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 10
-        _toNodeId: 20
+        _toNodeId: 24
         _spanId: 15
         _baseDistance: 0.5
         _costMultiplier: 1
@@ -1026,7 +1223,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 11
-        _toNodeId: 19
+        _toNodeId: 23
         _spanId: 15
         _baseDistance: 0.5
         _costMultiplier: 1
@@ -1059,7 +1256,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 14
-        _toNodeId: 22
+        _toNodeId: 26
         _spanId: 23
         _baseDistance: 0.5
         _costMultiplier: 1
@@ -1070,7 +1267,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 15
-        _toNodeId: 21
+        _toNodeId: 25
         _spanId: 23
         _baseDistance: 0.5000001
         _costMultiplier: 1
@@ -1081,9 +1278,9 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 16
-        _toNodeId: 24
+        _toNodeId: 17
         _spanId: 27
-        _baseDistance: 1
+        _baseDistance: 2.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -1092,9 +1289,9 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 17
-        _toNodeId: 23
+        _toNodeId: 16
         _spanId: 27
-        _baseDistance: 0.5
+        _baseDistance: 2.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -1103,6 +1300,50 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 18
+        _toNodeId: 28
+        _spanId: 31
+        _baseDistance: 1
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 19
+        _toNodeId: 27
+        _spanId: 31
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 20
+        _toNodeId: 21
+        _spanId: 35
+        _baseDistance: 3
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 21
+        _toNodeId: 20
+        _spanId: 35
+        _baseDistance: 3
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 22
         _toNodeId: 1
         _spanId: 2
         _baseDistance: 7.0000005
@@ -1113,8 +1354,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 18
-        _toNodeId: 19
+      - _fromNodeId: 22
+        _toNodeId: 23
         _spanId: -1
         _baseDistance: 5.8
         _costMultiplier: 1
@@ -1124,8 +1365,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 1
-      - _fromNodeId: 18
-        _toNodeId: 25
+      - _fromNodeId: 22
+        _toNodeId: 29
         _spanId: 2
         _baseDistance: 18
         _costMultiplier: 1
@@ -1135,7 +1376,7 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 19
+      - _fromNodeId: 23
         _toNodeId: 11
         _spanId: 15
         _baseDistance: 0.5
@@ -1146,8 +1387,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 19
-        _toNodeId: 18
+      - _fromNodeId: 23
+        _toNodeId: 22
         _spanId: -1
         _baseDistance: 5.8
         _costMultiplier: 1
@@ -1157,8 +1398,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 1
-      - _fromNodeId: 19
-        _toNodeId: 20
+      - _fromNodeId: 23
+        _toNodeId: 24
         _spanId: 15
         _baseDistance: 4
         _costMultiplier: 1
@@ -1168,7 +1409,7 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 20
+      - _fromNodeId: 24
         _toNodeId: 10
         _spanId: 15
         _baseDistance: 0.5
@@ -1179,142 +1420,10 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 20
-        _toNodeId: 19
+      - _fromNodeId: 24
+        _toNodeId: 23
         _spanId: 15
         _baseDistance: 4
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 20
-        _toNodeId: 21
-        _spanId: -1
-        _baseDistance: 3.1622777
-        _costMultiplier: 1
-        _kind: 2
-        _capabilityMask: 1
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 2
-      - _fromNodeId: 21
-        _toNodeId: 15
-        _spanId: 23
-        _baseDistance: 0.5000001
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 21
-        _toNodeId: 20
-        _spanId: -1
-        _baseDistance: 3.1622777
-        _costMultiplier: 1
-        _kind: 2
-        _capabilityMask: 1
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 2
-      - _fromNodeId: 21
-        _toNodeId: 22
-        _spanId: 23
-        _baseDistance: 4
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 22
-        _toNodeId: 14
-        _spanId: 23
-        _baseDistance: 0.5
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 22
-        _toNodeId: 21
-        _spanId: 23
-        _baseDistance: 4
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 22
-        _toNodeId: 23
-        _spanId: -1
-        _baseDistance: 3.640055
-        _costMultiplier: 1
-        _kind: 2
-        _capabilityMask: 1
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 3
-      - _fromNodeId: 23
-        _toNodeId: 17
-        _spanId: 27
-        _baseDistance: 0.5
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 23
-        _toNodeId: 22
-        _spanId: -1
-        _baseDistance: 3.640055
-        _costMultiplier: 1
-        _kind: 2
-        _capabilityMask: 1
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 3
-      - _fromNodeId: 23
-        _toNodeId: 24
-        _spanId: 27
-        _baseDistance: 3.5
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 24
-        _toNodeId: 16
-        _spanId: 27
-        _baseDistance: 1
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 24
-        _toNodeId: 23
-        _spanId: 27
-        _baseDistance: 3.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -1325,6 +1434,138 @@ MonoBehaviour:
       - _fromNodeId: 24
         _toNodeId: 25
         _spanId: -1
+        _baseDistance: 3.1622777
+        _costMultiplier: 1
+        _kind: 2
+        _capabilityMask: 1
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 2
+      - _fromNodeId: 25
+        _toNodeId: 15
+        _spanId: 23
+        _baseDistance: 0.5000001
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 25
+        _toNodeId: 24
+        _spanId: -1
+        _baseDistance: 3.1622777
+        _costMultiplier: 1
+        _kind: 2
+        _capabilityMask: 1
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 2
+      - _fromNodeId: 25
+        _toNodeId: 26
+        _spanId: 23
+        _baseDistance: 4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 26
+        _toNodeId: 14
+        _spanId: 23
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 26
+        _toNodeId: 25
+        _spanId: 23
+        _baseDistance: 4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 26
+        _toNodeId: 27
+        _spanId: -1
+        _baseDistance: 3.640055
+        _costMultiplier: 1
+        _kind: 2
+        _capabilityMask: 1
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 3
+      - _fromNodeId: 27
+        _toNodeId: 19
+        _spanId: 31
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 27
+        _toNodeId: 26
+        _spanId: -1
+        _baseDistance: 3.640055
+        _costMultiplier: 1
+        _kind: 2
+        _capabilityMask: 1
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 3
+      - _fromNodeId: 27
+        _toNodeId: 28
+        _spanId: 31
+        _baseDistance: 3.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 28
+        _toNodeId: 18
+        _spanId: 31
+        _baseDistance: 1
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 28
+        _toNodeId: 27
+        _spanId: 31
+        _baseDistance: 3.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 28
+        _toNodeId: 29
+        _spanId: -1
         _baseDistance: 7.8
         _costMultiplier: 1
         _kind: 3
@@ -1333,7 +1574,7 @@ MonoBehaviour:
         _isOneWay: 1
         _isEnabled: 1
         _linkIndexPlusOne: 4
-      - _fromNodeId: 25
+      - _fromNodeId: 29
         _toNodeId: 0
         _spanId: 2
         _baseDistance: 5
@@ -1344,8 +1585,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 25
-        _toNodeId: 18
+      - _fromNodeId: 29
+        _toNodeId: 22
         _spanId: 2
         _baseDistance: 18
         _costMultiplier: 1
@@ -1365,13 +1606,13 @@ MonoBehaviour:
         _cellSize: 1.7
         _columns: 18
         _rows: 7
-        _cellOffsets: 000000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b0000000c0000000d0000000e0000000f000000100000001100000012000000120000001300000014000000150000001500000015000000160000001700000018000000190000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001b0000001c0000001d0000001e0000001e0000001e0000001e0000001e0000001e0000001e0000001e0000001e0000001e0000001e0000001e0000001e0000001e0000001e0000001e0000001e0000001e0000001e0000001f000000200000002100000022000000220000002300000024000000250000002600000026000000260000002700000027000000270000002800000028000000280000002800000028000000280000002800000028000000280000002800000028000000280000002800000028000000280000002a0000002b0000002c0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e000000
-        _subspanIndices: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004000000040000000400000006000000060000000600000006000000060000000500000005000000050000000500000007000000070000000700000007000000080000000800000008000000080000000300000001000000020000000300000002000000020000000100000002000000
+        _cellOffsets: 000000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b0000000c0000000d0000000e0000000f000000100000001100000012000000120000001300000014000000150000001500000015000000160000001700000018000000190000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001a0000001b0000001c0000001d0000001d0000001d0000001e0000001f0000002000000020000000200000002000000020000000210000002200000023000000240000002400000024000000240000002400000024000000240000002400000024000000240000002400000024000000240000002400000024000000240000002400000024000000240000002500000026000000270000002800000028000000290000002a0000002b0000002c0000002c0000002c0000002d0000002d0000002d0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e000000300000003100000032000000340000003400000034000000340000003400000034000000340000003400000034000000340000003400000034000000340000003400000034000000
+        _subspanIndices: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004000000040000000400000006000000060000000600000006000000060000000800000008000000080000000a0000000a0000000a0000000500000005000000050000000500000007000000070000000700000007000000090000000900000009000000090000000300000001000000020000000300000002000000020000000100000002000000
       _links:
       - _id: 0
-        _sourceId: -93716
-        _startNodeId: 18
-        _endNodeId: 19
+        _sourceId: 107464
+        _startNodeId: 22
+        _endNodeId: 23
         _startSpanId: 2
         _startSubspanId: 0
         _startParametricT: 0.76666665
@@ -1396,9 +1637,9 @@ MonoBehaviour:
         _requiredCapabilityMask: 1
         _executorId: 0
       - _id: 1
-        _sourceId: -93698
-        _startNodeId: 20
-        _endNodeId: 21
+        _sourceId: 107402
+        _startNodeId: 24
+        _endNodeId: 25
         _startSpanId: 15
         _startSubspanId: 5
         _startParametricT: 0.1
@@ -1423,9 +1664,9 @@ MonoBehaviour:
         _requiredCapabilityMask: 1
         _executorId: 0
       - _id: 2
-        _sourceId: -93704
-        _startNodeId: 22
-        _endNodeId: 23
+        _sourceId: 107358
+        _startNodeId: 26
+        _endNodeId: 27
         _startSpanId: 23
         _startSubspanId: 7
         _startParametricT: 0.1
@@ -1433,8 +1674,8 @@ MonoBehaviour:
         _startNormal: {x: 0, y: 1}
         _startAreaId: 0
         _startDistance: 0.00000023841858
-        _endSpanId: 27
-        _endSubspanId: 8
+        _endSpanId: 31
+        _endSubspanId: 9
         _endParametricT: 0.9
         _endPosition: {x: 6.5, y: 3.8000002}
         _endNormal: {x: 0, y: 1}
@@ -1450,11 +1691,11 @@ MonoBehaviour:
         _requiredCapabilityMask: 1
         _executorId: 0
       - _id: 3
-        _sourceId: -93710
-        _startNodeId: 24
-        _endNodeId: 25
-        _startSpanId: 27
-        _startSubspanId: 8
+        _sourceId: 107376
+        _startNodeId: 28
+        _endNodeId: 29
+        _startSpanId: 31
+        _startSubspanId: 9
         _startParametricT: 0.2
         _startPosition: {x: 10, y: 3.8000002}
         _startNormal: {x: 0, y: 1}
@@ -1548,7 +1789,7 @@ MonoBehaviour:
         _endT: 1
         _startNodeId: 12
         _endNodeId: 13
-        _measuredClearance: 3
+        _measuredClearance: 1.3
         _areaId: 0
         _flags: 0
       - _id: 7
@@ -1566,7 +1807,25 @@ MonoBehaviour:
         _endT: 1
         _startNodeId: 16
         _endNodeId: 17
+        _measuredClearance: 2.2
+        _areaId: 0
+        _flags: 0
+      - _id: 9
+        _spanId: 31
+        _startT: 0
+        _endT: 1
+        _startNodeId: 18
+        _endNodeId: 19
         _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      - _id: 10
+        _spanId: 35
+        _startT: 0
+        _endT: 1
+        _startNodeId: 20
+        _endNodeId: 21
+        _measuredClearance: 3.2
         _areaId: 0
         _flags: 0
       _nodes:
@@ -1686,76 +1945,104 @@ MonoBehaviour:
         _spanId: 27
         _subspanId: 8
         _parametricT: 0
-        _position: {x: 11, y: 3.8000002}
+        _position: {x: 4, y: -0.19999999}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 17
         _spanId: 27
         _subspanId: 8
         _parametricT: 1
-        _position: {x: 6, y: 3.8000002}
+        _position: {x: 1.5, y: -0.19999999}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 18
+        _spanId: 31
+        _subspanId: 9
+        _parametricT: 0
+        _position: {x: 11, y: 3.8000002}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 19
+        _spanId: 31
+        _subspanId: 9
+        _parametricT: 1
+        _position: {x: 6, y: 3.8000002}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 20
+        _spanId: 35
+        _subspanId: 10
+        _parametricT: 0
+        _position: {x: 13, y: -0.19999999}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 21
+        _spanId: 35
+        _subspanId: 10
+        _parametricT: 1
+        _position: {x: 10, y: -0.19999999}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 22
         _spanId: 2
         _subspanId: 0
         _parametricT: 0.76666665
         _position: {x: -7.9999995, y: -4}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 19
+      - _id: 23
         _spanId: 15
         _subspanId: 5
         _parametricT: 0.9
         _position: {x: -8, y: 1.8}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 20
+      - _id: 24
         _spanId: 15
         _subspanId: 5
         _parametricT: 0.1
         _position: {x: -4, y: 1.8}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 21
+      - _id: 25
         _spanId: 23
         _subspanId: 7
         _parametricT: 0.9
         _position: {x: -0.9999999, y: 2.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 22
+      - _id: 26
         _spanId: 23
         _subspanId: 7
         _parametricT: 0.1
         _position: {x: 3, y: 2.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 23
-        _spanId: 27
-        _subspanId: 8
+      - _id: 27
+        _spanId: 31
+        _subspanId: 9
         _parametricT: 0.9
         _position: {x: 6.5, y: 3.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 24
-        _spanId: 27
-        _subspanId: 8
+      - _id: 28
+        _spanId: 31
+        _subspanId: 9
         _parametricT: 0.2
         _position: {x: 10, y: 3.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 25
+      - _id: 29
         _spanId: 2
         _subspanId: 0
         _parametricT: 0.16666667
         _position: {x: 10, y: -4}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      _nodeEdgeOffsets: 000000000100000002000000030000000500000007000000090000000b0000000c0000000d0000000e0000000f00000010000000110000001200000013000000140000001500000016000000190000001c0000001f0000002200000025000000280000002b0000002d000000
+      _nodeEdgeOffsets: 000000000100000002000000030000000500000007000000090000000b0000000c0000000d0000000e0000000f000000100000001100000012000000130000001400000015000000160000001700000018000000190000001a0000001d000000200000002300000026000000290000002c0000002f00000031000000
       _edges:
       - _fromNodeId: 0
-        _toNodeId: 25
+        _toNodeId: 29
         _spanId: 2
         _baseDistance: 5
         _costMultiplier: 1
@@ -1766,7 +2053,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 1
-        _toNodeId: 18
+        _toNodeId: 22
         _spanId: 2
         _baseDistance: 7.0000005
         _costMultiplier: 1
@@ -1909,7 +2196,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 10
-        _toNodeId: 20
+        _toNodeId: 24
         _spanId: 15
         _baseDistance: 0.5
         _costMultiplier: 1
@@ -1920,7 +2207,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 11
-        _toNodeId: 19
+        _toNodeId: 23
         _spanId: 15
         _baseDistance: 0.5
         _costMultiplier: 1
@@ -1953,7 +2240,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 14
-        _toNodeId: 22
+        _toNodeId: 26
         _spanId: 23
         _baseDistance: 0.5
         _costMultiplier: 1
@@ -1964,7 +2251,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 15
-        _toNodeId: 21
+        _toNodeId: 25
         _spanId: 23
         _baseDistance: 0.5000001
         _costMultiplier: 1
@@ -1975,9 +2262,9 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 16
-        _toNodeId: 24
+        _toNodeId: 17
         _spanId: 27
-        _baseDistance: 1
+        _baseDistance: 2.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -1986,9 +2273,9 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 17
-        _toNodeId: 23
+        _toNodeId: 16
         _spanId: 27
-        _baseDistance: 0.5
+        _baseDistance: 2.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -1997,6 +2284,50 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 18
+        _toNodeId: 28
+        _spanId: 31
+        _baseDistance: 1
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 19
+        _toNodeId: 27
+        _spanId: 31
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 20
+        _toNodeId: 21
+        _spanId: 35
+        _baseDistance: 3
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 21
+        _toNodeId: 20
+        _spanId: 35
+        _baseDistance: 3
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 22
         _toNodeId: 1
         _spanId: 2
         _baseDistance: 7.0000005
@@ -2007,8 +2338,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 18
-        _toNodeId: 19
+      - _fromNodeId: 22
+        _toNodeId: 23
         _spanId: -1
         _baseDistance: 5.8
         _costMultiplier: 1
@@ -2018,8 +2349,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 1
-      - _fromNodeId: 18
-        _toNodeId: 25
+      - _fromNodeId: 22
+        _toNodeId: 29
         _spanId: 2
         _baseDistance: 18
         _costMultiplier: 1
@@ -2029,7 +2360,7 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 19
+      - _fromNodeId: 23
         _toNodeId: 11
         _spanId: 15
         _baseDistance: 0.5
@@ -2040,8 +2371,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 19
-        _toNodeId: 18
+      - _fromNodeId: 23
+        _toNodeId: 22
         _spanId: -1
         _baseDistance: 5.8
         _costMultiplier: 1
@@ -2051,8 +2382,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 1
-      - _fromNodeId: 19
-        _toNodeId: 20
+      - _fromNodeId: 23
+        _toNodeId: 24
         _spanId: 15
         _baseDistance: 4
         _costMultiplier: 1
@@ -2062,7 +2393,7 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 20
+      - _fromNodeId: 24
         _toNodeId: 10
         _spanId: 15
         _baseDistance: 0.5
@@ -2073,142 +2404,10 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 20
-        _toNodeId: 19
+      - _fromNodeId: 24
+        _toNodeId: 23
         _spanId: 15
         _baseDistance: 4
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 20
-        _toNodeId: 21
-        _spanId: -1
-        _baseDistance: 3.1622777
-        _costMultiplier: 1
-        _kind: 2
-        _capabilityMask: 1
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 2
-      - _fromNodeId: 21
-        _toNodeId: 15
-        _spanId: 23
-        _baseDistance: 0.5000001
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 21
-        _toNodeId: 20
-        _spanId: -1
-        _baseDistance: 3.1622777
-        _costMultiplier: 1
-        _kind: 2
-        _capabilityMask: 1
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 2
-      - _fromNodeId: 21
-        _toNodeId: 22
-        _spanId: 23
-        _baseDistance: 4
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 22
-        _toNodeId: 14
-        _spanId: 23
-        _baseDistance: 0.5
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 22
-        _toNodeId: 21
-        _spanId: 23
-        _baseDistance: 4
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 22
-        _toNodeId: 23
-        _spanId: -1
-        _baseDistance: 3.640055
-        _costMultiplier: 1
-        _kind: 2
-        _capabilityMask: 1
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 3
-      - _fromNodeId: 23
-        _toNodeId: 17
-        _spanId: 27
-        _baseDistance: 0.5
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 23
-        _toNodeId: 22
-        _spanId: -1
-        _baseDistance: 3.640055
-        _costMultiplier: 1
-        _kind: 2
-        _capabilityMask: 1
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 3
-      - _fromNodeId: 23
-        _toNodeId: 24
-        _spanId: 27
-        _baseDistance: 3.5
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 24
-        _toNodeId: 16
-        _spanId: 27
-        _baseDistance: 1
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 24
-        _toNodeId: 23
-        _spanId: 27
-        _baseDistance: 3.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -2219,6 +2418,138 @@ MonoBehaviour:
       - _fromNodeId: 24
         _toNodeId: 25
         _spanId: -1
+        _baseDistance: 3.1622777
+        _costMultiplier: 1
+        _kind: 2
+        _capabilityMask: 1
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 2
+      - _fromNodeId: 25
+        _toNodeId: 15
+        _spanId: 23
+        _baseDistance: 0.5000001
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 25
+        _toNodeId: 24
+        _spanId: -1
+        _baseDistance: 3.1622777
+        _costMultiplier: 1
+        _kind: 2
+        _capabilityMask: 1
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 2
+      - _fromNodeId: 25
+        _toNodeId: 26
+        _spanId: 23
+        _baseDistance: 4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 26
+        _toNodeId: 14
+        _spanId: 23
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 26
+        _toNodeId: 25
+        _spanId: 23
+        _baseDistance: 4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 26
+        _toNodeId: 27
+        _spanId: -1
+        _baseDistance: 3.640055
+        _costMultiplier: 1
+        _kind: 2
+        _capabilityMask: 1
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 3
+      - _fromNodeId: 27
+        _toNodeId: 19
+        _spanId: 31
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 27
+        _toNodeId: 26
+        _spanId: -1
+        _baseDistance: 3.640055
+        _costMultiplier: 1
+        _kind: 2
+        _capabilityMask: 1
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 3
+      - _fromNodeId: 27
+        _toNodeId: 28
+        _spanId: 31
+        _baseDistance: 3.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 28
+        _toNodeId: 18
+        _spanId: 31
+        _baseDistance: 1
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 28
+        _toNodeId: 27
+        _spanId: 31
+        _baseDistance: 3.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 28
+        _toNodeId: 29
+        _spanId: -1
         _baseDistance: 7.8
         _costMultiplier: 1
         _kind: 3
@@ -2227,7 +2558,7 @@ MonoBehaviour:
         _isOneWay: 1
         _isEnabled: 1
         _linkIndexPlusOne: 4
-      - _fromNodeId: 25
+      - _fromNodeId: 29
         _toNodeId: 0
         _spanId: 2
         _baseDistance: 5
@@ -2238,8 +2569,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 25
-        _toNodeId: 18
+      - _fromNodeId: 29
+        _toNodeId: 22
         _spanId: 2
         _baseDistance: 18
         _costMultiplier: 1
@@ -2259,13 +2590,13 @@ MonoBehaviour:
         _cellSize: 1.6
         _columns: 19
         _rows: 7
-        _cellOffsets: 000000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b0000000c0000000d0000000e0000000f0000001000000011000000120000001300000013000000140000001500000016000000170000001700000018000000190000001a0000001b0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001d0000001e0000001f000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000021000000220000002300000024000000240000002500000026000000270000002800000028000000280000002900000029000000290000002a0000002a0000002a0000002a0000002a0000002a0000002a0000002a0000002a0000002a0000002a0000002a0000002a0000002a0000002a0000002a0000002c0000002d0000002e00000030000000300000003000000030000000300000003000000030000000300000003000000030000000300000003000000030000000300000003000000030000000
-        _subspanIndices: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000400000004000000040000000400000006000000060000000600000006000000060000000500000005000000050000000500000007000000070000000700000007000000080000000800000008000000080000000300000001000000020000000300000002000000020000000100000002000000
+        _cellOffsets: 000000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b0000000c0000000d0000000e0000000f0000001000000011000000120000001300000013000000140000001500000016000000170000001700000018000000190000001a0000001b0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001c0000001d0000001e0000001e0000001e0000001e0000001f00000020000000210000002100000021000000210000002100000021000000220000002300000024000000250000002500000025000000250000002500000025000000250000002500000025000000250000002500000025000000250000002500000025000000250000002500000025000000250000002500000026000000270000002800000029000000290000002a0000002b0000002c0000002d0000002d0000002d0000002e0000002e0000002e0000002f0000002f0000002f0000002f0000002f0000002f0000002f0000002f0000002f0000002f0000002f0000002f0000002f0000002f0000002f0000002f00000031000000320000003300000035000000350000003500000035000000350000003500000035000000350000003500000035000000350000003500000035000000350000003500000035000000
+        _subspanIndices: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004000000040000000400000004000000060000000600000006000000060000000600000008000000080000000a0000000a0000000a0000000500000005000000050000000500000007000000070000000700000007000000090000000900000009000000090000000300000001000000020000000300000002000000020000000100000002000000
       _links:
       - _id: 0
-        _sourceId: -93716
-        _startNodeId: 18
-        _endNodeId: 19
+        _sourceId: 107464
+        _startNodeId: 22
+        _endNodeId: 23
         _startSpanId: 2
         _startSubspanId: 0
         _startParametricT: 0.76666665
@@ -2290,9 +2621,9 @@ MonoBehaviour:
         _requiredCapabilityMask: 1
         _executorId: 0
       - _id: 1
-        _sourceId: -93698
-        _startNodeId: 20
-        _endNodeId: 21
+        _sourceId: 107402
+        _startNodeId: 24
+        _endNodeId: 25
         _startSpanId: 15
         _startSubspanId: 5
         _startParametricT: 0.1
@@ -2317,9 +2648,9 @@ MonoBehaviour:
         _requiredCapabilityMask: 1
         _executorId: 0
       - _id: 2
-        _sourceId: -93704
-        _startNodeId: 22
-        _endNodeId: 23
+        _sourceId: 107358
+        _startNodeId: 26
+        _endNodeId: 27
         _startSpanId: 23
         _startSubspanId: 7
         _startParametricT: 0.1
@@ -2327,8 +2658,8 @@ MonoBehaviour:
         _startNormal: {x: 0, y: 1}
         _startAreaId: 0
         _startDistance: 0.00000023841858
-        _endSpanId: 27
-        _endSubspanId: 8
+        _endSpanId: 31
+        _endSubspanId: 9
         _endParametricT: 0.9
         _endPosition: {x: 6.5, y: 3.8000002}
         _endNormal: {x: 0, y: 1}
@@ -2344,11 +2675,11 @@ MonoBehaviour:
         _requiredCapabilityMask: 1
         _executorId: 0
       - _id: 3
-        _sourceId: -93710
-        _startNodeId: 24
-        _endNodeId: 25
-        _startSpanId: 27
-        _startSubspanId: 8
+        _sourceId: 107376
+        _startNodeId: 28
+        _endNodeId: 29
+        _startSpanId: 31
+        _startSubspanId: 9
         _startParametricT: 0.2
         _startPosition: {x: 10, y: 3.8000002}
         _startNormal: {x: 0, y: 1}
@@ -2429,11 +2760,11 @@ MonoBehaviour:
         _flags: 0
       - _id: 5
         _spanId: 19
-        _startT: 0
+        _startT: 0.17166667
         _endT: 1
         _startNodeId: 10
         _endNodeId: 11
-        _measuredClearance: 3
+        _measuredClearance: 1.3
         _areaId: 0
         _flags: 0
       - _id: 6
@@ -2451,7 +2782,25 @@ MonoBehaviour:
         _endT: 1
         _startNodeId: 14
         _endNodeId: 15
+        _measuredClearance: 2.2
+        _areaId: 0
+        _flags: 0
+      - _id: 8
+        _spanId: 31
+        _startT: 0
+        _endT: 1
+        _startNodeId: 16
+        _endNodeId: 17
         _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      - _id: 9
+        _spanId: 35
+        _startT: 0
+        _endT: 1
+        _startNodeId: 18
+        _endNodeId: 19
+        _measuredClearance: 3.2
         _areaId: 0
         _flags: 0
       _nodes:
@@ -2528,8 +2877,8 @@ MonoBehaviour:
       - _id: 10
         _spanId: 19
         _subspanId: 5
-        _parametricT: 0
-        _position: {x: 2, y: -2}
+        _parametricT: 0.17166667
+        _position: {x: 0.97, y: -2}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 11
@@ -2557,76 +2906,104 @@ MonoBehaviour:
         _spanId: 27
         _subspanId: 7
         _parametricT: 0
-        _position: {x: 11, y: 3.8000002}
+        _position: {x: 4, y: -0.19999999}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 15
         _spanId: 27
         _subspanId: 7
         _parametricT: 1
-        _position: {x: 6, y: 3.8000002}
+        _position: {x: 1.5, y: -0.19999999}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 16
+        _spanId: 31
+        _subspanId: 8
+        _parametricT: 0
+        _position: {x: 11, y: 3.8000002}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 17
+        _spanId: 31
+        _subspanId: 8
+        _parametricT: 1
+        _position: {x: 6, y: 3.8000002}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 18
+        _spanId: 35
+        _subspanId: 9
+        _parametricT: 0
+        _position: {x: 13, y: -0.19999999}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 19
+        _spanId: 35
+        _subspanId: 9
+        _parametricT: 1
+        _position: {x: 10, y: -0.19999999}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 20
         _spanId: 2
         _subspanId: 1
         _parametricT: 0.76666665
         _position: {x: -8, y: -4}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 17
+      - _id: 21
         _spanId: 15
         _subspanId: 4
         _parametricT: 0.90000004
         _position: {x: -8, y: 1.8}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 18
+      - _id: 22
         _spanId: 15
         _subspanId: 4
         _parametricT: 0.10000001
         _position: {x: -4, y: 1.8}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 19
+      - _id: 23
         _spanId: 23
         _subspanId: 6
         _parametricT: 0.9
         _position: {x: -0.9999999, y: 2.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 20
+      - _id: 24
         _spanId: 23
         _subspanId: 6
         _parametricT: 0.1
         _position: {x: 3, y: 2.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 21
-        _spanId: 27
-        _subspanId: 7
+      - _id: 25
+        _spanId: 31
+        _subspanId: 8
         _parametricT: 0.9
         _position: {x: 6.5, y: 3.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 22
-        _spanId: 27
-        _subspanId: 7
+      - _id: 26
+        _spanId: 31
+        _subspanId: 8
         _parametricT: 0.2
         _position: {x: 10, y: 3.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 23
+      - _id: 27
         _spanId: 2
         _subspanId: 0
         _parametricT: 0.16666667
         _position: {x: 10, y: -4}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      _nodeEdgeOffsets: 000000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b0000000c0000000d0000000e0000000f000000100000001300000016000000190000001c0000001f000000220000002500000027000000
+      _nodeEdgeOffsets: 000000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b0000000c0000000d0000000e0000000f0000001000000011000000120000001300000014000000170000001a0000001d000000200000002300000026000000290000002b000000
       _edges:
       - _fromNodeId: 0
-        _toNodeId: 23
+        _toNodeId: 27
         _spanId: 2
         _baseDistance: 5
         _costMultiplier: 1
@@ -2637,7 +3014,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 1
-        _toNodeId: 23
+        _toNodeId: 27
         _spanId: 2
         _baseDistance: 7.4700003
         _costMultiplier: 1
@@ -2648,7 +3025,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 2
-        _toNodeId: 16
+        _toNodeId: 20
         _spanId: 2
         _baseDistance: 3.4699993
         _costMultiplier: 1
@@ -2659,7 +3036,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 3
-        _toNodeId: 16
+        _toNodeId: 20
         _spanId: 2
         _baseDistance: 7
         _costMultiplier: 1
@@ -2714,7 +3091,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 8
-        _toNodeId: 18
+        _toNodeId: 22
         _spanId: 15
         _baseDistance: 0.5
         _costMultiplier: 1
@@ -2725,7 +3102,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 9
-        _toNodeId: 17
+        _toNodeId: 21
         _spanId: 15
         _baseDistance: 0.16999912
         _costMultiplier: 1
@@ -2738,7 +3115,7 @@ MonoBehaviour:
       - _fromNodeId: 10
         _toNodeId: 11
         _spanId: 19
-        _baseDistance: 6
+        _baseDistance: 4.9700003
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -2749,7 +3126,7 @@ MonoBehaviour:
       - _fromNodeId: 11
         _toNodeId: 10
         _spanId: 19
-        _baseDistance: 6
+        _baseDistance: 4.9700003
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -2758,7 +3135,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 12
-        _toNodeId: 20
+        _toNodeId: 24
         _spanId: 23
         _baseDistance: 0.5
         _costMultiplier: 1
@@ -2769,7 +3146,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 13
-        _toNodeId: 19
+        _toNodeId: 23
         _spanId: 23
         _baseDistance: 0.5000001
         _costMultiplier: 1
@@ -2780,9 +3157,9 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 14
-        _toNodeId: 22
+        _toNodeId: 15
         _spanId: 27
-        _baseDistance: 1
+        _baseDistance: 2.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -2791,9 +3168,9 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 15
-        _toNodeId: 21
+        _toNodeId: 14
         _spanId: 27
-        _baseDistance: 0.5
+        _baseDistance: 2.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -2802,6 +3179,50 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 16
+        _toNodeId: 26
+        _spanId: 31
+        _baseDistance: 1
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 17
+        _toNodeId: 25
+        _spanId: 31
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 18
+        _toNodeId: 19
+        _spanId: 35
+        _baseDistance: 3
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 19
+        _toNodeId: 18
+        _spanId: 35
+        _baseDistance: 3
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 20
         _toNodeId: 2
         _spanId: 2
         _baseDistance: 3.4699993
@@ -2812,7 +3233,7 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 16
+      - _fromNodeId: 20
         _toNodeId: 3
         _spanId: 2
         _baseDistance: 7
@@ -2823,8 +3244,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 16
-        _toNodeId: 17
+      - _fromNodeId: 20
+        _toNodeId: 21
         _spanId: -1
         _baseDistance: 5.8
         _costMultiplier: 1
@@ -2834,7 +3255,7 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 1
-      - _fromNodeId: 17
+      - _fromNodeId: 21
         _toNodeId: 9
         _spanId: 15
         _baseDistance: 0.16999912
@@ -2845,8 +3266,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 17
-        _toNodeId: 16
+      - _fromNodeId: 21
+        _toNodeId: 20
         _spanId: -1
         _baseDistance: 5.8
         _costMultiplier: 1
@@ -2856,8 +3277,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 1
-      - _fromNodeId: 17
-        _toNodeId: 18
+      - _fromNodeId: 21
+        _toNodeId: 22
         _spanId: 15
         _baseDistance: 4
         _costMultiplier: 1
@@ -2867,7 +3288,7 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 18
+      - _fromNodeId: 22
         _toNodeId: 8
         _spanId: 15
         _baseDistance: 0.5
@@ -2878,142 +3299,10 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 18
-        _toNodeId: 17
+      - _fromNodeId: 22
+        _toNodeId: 21
         _spanId: 15
         _baseDistance: 4
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 18
-        _toNodeId: 19
-        _spanId: -1
-        _baseDistance: 3.1622777
-        _costMultiplier: 1
-        _kind: 2
-        _capabilityMask: 1
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 2
-      - _fromNodeId: 19
-        _toNodeId: 13
-        _spanId: 23
-        _baseDistance: 0.5000001
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 19
-        _toNodeId: 18
-        _spanId: -1
-        _baseDistance: 3.1622777
-        _costMultiplier: 1
-        _kind: 2
-        _capabilityMask: 1
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 2
-      - _fromNodeId: 19
-        _toNodeId: 20
-        _spanId: 23
-        _baseDistance: 4
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 20
-        _toNodeId: 12
-        _spanId: 23
-        _baseDistance: 0.5
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 20
-        _toNodeId: 19
-        _spanId: 23
-        _baseDistance: 4
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 20
-        _toNodeId: 21
-        _spanId: -1
-        _baseDistance: 3.640055
-        _costMultiplier: 1
-        _kind: 2
-        _capabilityMask: 1
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 3
-      - _fromNodeId: 21
-        _toNodeId: 15
-        _spanId: 27
-        _baseDistance: 0.5
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 21
-        _toNodeId: 20
-        _spanId: -1
-        _baseDistance: 3.640055
-        _costMultiplier: 1
-        _kind: 2
-        _capabilityMask: 1
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 3
-      - _fromNodeId: 21
-        _toNodeId: 22
-        _spanId: 27
-        _baseDistance: 3.5
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 22
-        _toNodeId: 14
-        _spanId: 27
-        _baseDistance: 1
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 22
-        _toNodeId: 21
-        _spanId: 27
-        _baseDistance: 3.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -3024,6 +3313,138 @@ MonoBehaviour:
       - _fromNodeId: 22
         _toNodeId: 23
         _spanId: -1
+        _baseDistance: 3.1622777
+        _costMultiplier: 1
+        _kind: 2
+        _capabilityMask: 1
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 2
+      - _fromNodeId: 23
+        _toNodeId: 13
+        _spanId: 23
+        _baseDistance: 0.5000001
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 23
+        _toNodeId: 22
+        _spanId: -1
+        _baseDistance: 3.1622777
+        _costMultiplier: 1
+        _kind: 2
+        _capabilityMask: 1
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 2
+      - _fromNodeId: 23
+        _toNodeId: 24
+        _spanId: 23
+        _baseDistance: 4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 24
+        _toNodeId: 12
+        _spanId: 23
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 24
+        _toNodeId: 23
+        _spanId: 23
+        _baseDistance: 4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 24
+        _toNodeId: 25
+        _spanId: -1
+        _baseDistance: 3.640055
+        _costMultiplier: 1
+        _kind: 2
+        _capabilityMask: 1
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 3
+      - _fromNodeId: 25
+        _toNodeId: 17
+        _spanId: 31
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 25
+        _toNodeId: 24
+        _spanId: -1
+        _baseDistance: 3.640055
+        _costMultiplier: 1
+        _kind: 2
+        _capabilityMask: 1
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 3
+      - _fromNodeId: 25
+        _toNodeId: 26
+        _spanId: 31
+        _baseDistance: 3.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 26
+        _toNodeId: 16
+        _spanId: 31
+        _baseDistance: 1
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 26
+        _toNodeId: 25
+        _spanId: 31
+        _baseDistance: 3.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 26
+        _toNodeId: 27
+        _spanId: -1
         _baseDistance: 7.8
         _costMultiplier: 1
         _kind: 3
@@ -3032,7 +3453,7 @@ MonoBehaviour:
         _isOneWay: 1
         _isEnabled: 1
         _linkIndexPlusOne: 4
-      - _fromNodeId: 23
+      - _fromNodeId: 27
         _toNodeId: 0
         _spanId: 2
         _baseDistance: 5
@@ -3043,7 +3464,7 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 23
+      - _fromNodeId: 27
         _toNodeId: 1
         _spanId: 2
         _baseDistance: 7.4700003
@@ -3064,13 +3485,13 @@ MonoBehaviour:
         _cellSize: 3.6
         _columns: 9
         _rows: 3
-        _cellOffsets: 000000000200000004000000050000000600000008000000090000000a0000000b0000000c0000000c0000000d0000000e000000100000001100000012000000120000001200000012000000130000001400000014000000140000001400000015000000160000001700000017000000
-        _subspanIndices: 0100000003000000010000000300000001000000050000000000000005000000000000000000000000000000000000000400000004000000040000000600000006000000060000000200000002000000070000000700000007000000
+        _cellOffsets: 000000000200000004000000050000000600000008000000090000000a0000000b0000000c0000000c0000000d0000000e0000001000000012000000140000001500000016000000160000001700000018000000180000001800000018000000190000001a0000001b0000001b000000
+        _subspanIndices: 010000000300000001000000030000000100000005000000000000000500000000000000000000000000000000000000040000000400000004000000060000000600000007000000060000000700000009000000090000000200000002000000080000000800000008000000
       _links:
       - _id: 0
-        _sourceId: -93716
-        _startNodeId: 16
-        _endNodeId: 17
+        _sourceId: 107464
+        _startNodeId: 20
+        _endNodeId: 21
         _startSpanId: 2
         _startSubspanId: 1
         _startParametricT: 0.76666665
@@ -3095,9 +3516,9 @@ MonoBehaviour:
         _requiredCapabilityMask: 1
         _executorId: 0
       - _id: 1
-        _sourceId: -93698
-        _startNodeId: 18
-        _endNodeId: 19
+        _sourceId: 107402
+        _startNodeId: 22
+        _endNodeId: 23
         _startSpanId: 15
         _startSubspanId: 4
         _startParametricT: 0.10000001
@@ -3122,9 +3543,9 @@ MonoBehaviour:
         _requiredCapabilityMask: 1
         _executorId: 0
       - _id: 2
-        _sourceId: -93704
-        _startNodeId: 20
-        _endNodeId: 21
+        _sourceId: 107358
+        _startNodeId: 24
+        _endNodeId: 25
         _startSpanId: 23
         _startSubspanId: 6
         _startParametricT: 0.1
@@ -3132,8 +3553,8 @@ MonoBehaviour:
         _startNormal: {x: 0, y: 1}
         _startAreaId: 0
         _startDistance: 0.00000023841858
-        _endSpanId: 27
-        _endSubspanId: 7
+        _endSpanId: 31
+        _endSubspanId: 8
         _endParametricT: 0.9
         _endPosition: {x: 6.5, y: 3.8000002}
         _endNormal: {x: 0, y: 1}
@@ -3149,11 +3570,11 @@ MonoBehaviour:
         _requiredCapabilityMask: 1
         _executorId: 0
       - _id: 3
-        _sourceId: -93710
-        _startNodeId: 22
-        _endNodeId: 23
-        _startSpanId: 27
-        _startSubspanId: 7
+        _sourceId: 107376
+        _startNodeId: 26
+        _endNodeId: 27
+        _startSpanId: 31
+        _startSubspanId: 8
         _startParametricT: 0.2
         _startPosition: {x: 10, y: 3.8000002}
         _startNormal: {x: 0, y: 1}
@@ -3364,7 +3785,7 @@ MonoBehaviour:
         _endT: 1
         _startNodeId: 38
         _endNodeId: 39
-        _measuredClearance: 3
+        _measuredClearance: 1.3
         _areaId: 0
         _flags: 0
       - _id: 20
@@ -3382,7 +3803,7 @@ MonoBehaviour:
         _endT: 1
         _startNodeId: 42
         _endNodeId: 43
-        _measuredClearance: 4
+        _measuredClearance: 2.2
         _areaId: 0
         _flags: 0
       - _id: 22
@@ -3418,7 +3839,7 @@ MonoBehaviour:
         _endT: 1
         _startNodeId: 50
         _endNodeId: 51
-        _measuredClearance: 7
+        _measuredClearance: 1.3
         _areaId: 0
         _flags: 0
       - _id: 26
@@ -3427,7 +3848,7 @@ MonoBehaviour:
         _endT: 1
         _startNodeId: 52
         _endNodeId: 53
-        _measuredClearance: 100
+        _measuredClearance: 6
         _areaId: 0
         _flags: 0
       - _id: 27
@@ -3436,7 +3857,7 @@ MonoBehaviour:
         _endT: 1
         _startNodeId: 54
         _endNodeId: 55
-        _measuredClearance: 100
+        _measuredClearance: 2.2
         _areaId: 0
         _flags: 0
       - _id: 28
@@ -3445,7 +3866,79 @@ MonoBehaviour:
         _endT: 1
         _startNodeId: 56
         _endNodeId: 57
+        _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      - _id: 29
+        _spanId: 29
+        _startT: 0
+        _endT: 1
+        _startNodeId: 58
+        _endNodeId: 59
+        _measuredClearance: 3.2
+        _areaId: 0
+        _flags: 0
+      - _id: 30
+        _spanId: 30
+        _startT: 0
+        _endT: 1
+        _startNodeId: 60
+        _endNodeId: 61
+        _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      - _id: 31
+        _spanId: 31
+        _startT: 0
+        _endT: 1
+        _startNodeId: 62
+        _endNodeId: 63
+        _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      - _id: 32
+        _spanId: 32
+        _startT: 0
+        _endT: 1
+        _startNodeId: 64
+        _endNodeId: 65
         _measuredClearance: 2.5
+        _areaId: 0
+        _flags: 0
+      - _id: 33
+        _spanId: 33
+        _startT: 0
+        _endT: 1
+        _startNodeId: 66
+        _endNodeId: 67
+        _measuredClearance: 3.3
+        _areaId: 0
+        _flags: 0
+      - _id: 34
+        _spanId: 34
+        _startT: 0
+        _endT: 1
+        _startNodeId: 68
+        _endNodeId: 69
+        _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      - _id: 35
+        _spanId: 35
+        _startT: 0
+        _endT: 1
+        _startNodeId: 70
+        _endNodeId: 71
+        _measuredClearance: 3.2
+        _areaId: 0
+        _flags: 0
+      - _id: 36
+        _spanId: 36
+        _startT: 0
+        _endT: 1
+        _startNodeId: 72
+        _endNodeId: 73
+        _measuredClearance: 6
         _areaId: 0
         _flags: 0
       _nodes:
@@ -3803,115 +4296,227 @@ MonoBehaviour:
         _spanId: 25
         _subspanId: 25
         _parametricT: 0
-        _position: {x: 6, y: 3}
+        _position: {x: 1.5, y: -0.7}
         _outwardNormal: {x: 0, y: -1}
         _areaId: 0
       - _id: 51
         _spanId: 25
         _subspanId: 25
         _parametricT: 1
-        _position: {x: 11, y: 3}
+        _position: {x: 4, y: -0.7}
         _outwardNormal: {x: 0, y: -1}
         _areaId: 0
       - _id: 52
         _spanId: 26
         _subspanId: 26
         _parametricT: 0
-        _position: {x: 11, y: 3}
+        _position: {x: 4, y: -0.7}
         _outwardNormal: {x: 1, y: 0}
         _areaId: 0
       - _id: 53
         _spanId: 26
         _subspanId: 26
         _parametricT: 1
-        _position: {x: 11, y: 3.8000002}
+        _position: {x: 4, y: -0.19999999}
         _outwardNormal: {x: 1, y: 0}
         _areaId: 0
       - _id: 54
         _spanId: 27
         _subspanId: 27
         _parametricT: 0
-        _position: {x: 11, y: 3.8000002}
+        _position: {x: 4, y: -0.19999999}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 55
         _spanId: 27
         _subspanId: 27
         _parametricT: 1
-        _position: {x: 6, y: 3.8000002}
+        _position: {x: 1.5, y: -0.19999999}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 56
         _spanId: 28
         _subspanId: 28
         _parametricT: 0
-        _position: {x: 6, y: 3.8000002}
+        _position: {x: 1.5, y: -0.19999999}
         _outwardNormal: {x: -1, y: 0}
         _areaId: 0
       - _id: 57
         _spanId: 28
         _subspanId: 28
         _parametricT: 1
-        _position: {x: 6, y: 3}
+        _position: {x: 1.5, y: -0.7}
         _outwardNormal: {x: -1, y: 0}
         _areaId: 0
       - _id: 58
+        _spanId: 29
+        _subspanId: 29
+        _parametricT: 0
+        _position: {x: 6, y: 3}
+        _outwardNormal: {x: 0, y: -1}
+        _areaId: 0
+      - _id: 59
+        _spanId: 29
+        _subspanId: 29
+        _parametricT: 1
+        _position: {x: 11, y: 3}
+        _outwardNormal: {x: 0, y: -1}
+        _areaId: 0
+      - _id: 60
+        _spanId: 30
+        _subspanId: 30
+        _parametricT: 0
+        _position: {x: 11, y: 3}
+        _outwardNormal: {x: 1, y: 0}
+        _areaId: 0
+      - _id: 61
+        _spanId: 30
+        _subspanId: 30
+        _parametricT: 1
+        _position: {x: 11, y: 3.8000002}
+        _outwardNormal: {x: 1, y: 0}
+        _areaId: 0
+      - _id: 62
+        _spanId: 31
+        _subspanId: 31
+        _parametricT: 0
+        _position: {x: 11, y: 3.8000002}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 63
+        _spanId: 31
+        _subspanId: 31
+        _parametricT: 1
+        _position: {x: 6, y: 3.8000002}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 64
+        _spanId: 32
+        _subspanId: 32
+        _parametricT: 0
+        _position: {x: 6, y: 3.8000002}
+        _outwardNormal: {x: -1, y: 0}
+        _areaId: 0
+      - _id: 65
+        _spanId: 32
+        _subspanId: 32
+        _parametricT: 1
+        _position: {x: 6, y: 3}
+        _outwardNormal: {x: -1, y: 0}
+        _areaId: 0
+      - _id: 66
+        _spanId: 33
+        _subspanId: 33
+        _parametricT: 0
+        _position: {x: 10, y: -0.7}
+        _outwardNormal: {x: 0, y: -1}
+        _areaId: 0
+      - _id: 67
+        _spanId: 33
+        _subspanId: 33
+        _parametricT: 1
+        _position: {x: 13, y: -0.7}
+        _outwardNormal: {x: 0, y: -1}
+        _areaId: 0
+      - _id: 68
+        _spanId: 34
+        _subspanId: 34
+        _parametricT: 0
+        _position: {x: 13, y: -0.7}
+        _outwardNormal: {x: 1, y: 0}
+        _areaId: 0
+      - _id: 69
+        _spanId: 34
+        _subspanId: 34
+        _parametricT: 1
+        _position: {x: 13, y: -0.19999999}
+        _outwardNormal: {x: 1, y: 0}
+        _areaId: 0
+      - _id: 70
+        _spanId: 35
+        _subspanId: 35
+        _parametricT: 0
+        _position: {x: 13, y: -0.19999999}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 71
+        _spanId: 35
+        _subspanId: 35
+        _parametricT: 1
+        _position: {x: 10, y: -0.19999999}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 72
+        _spanId: 36
+        _subspanId: 36
+        _parametricT: 0
+        _position: {x: 10, y: -0.19999999}
+        _outwardNormal: {x: -1, y: 0}
+        _areaId: 0
+      - _id: 73
+        _spanId: 36
+        _subspanId: 36
+        _parametricT: 1
+        _position: {x: 10, y: -0.7}
+        _outwardNormal: {x: -1, y: 0}
+        _areaId: 0
+      - _id: 74
         _spanId: 2
         _subspanId: 2
         _parametricT: 0.76666665
         _position: {x: -7.9999995, y: -4}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 59
+      - _id: 75
         _spanId: 15
         _subspanId: 15
         _parametricT: 0.9
         _position: {x: -8, y: 1.8}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 60
+      - _id: 76
         _spanId: 15
         _subspanId: 15
         _parametricT: 0.1
         _position: {x: -4, y: 1.8}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 61
+      - _id: 77
         _spanId: 23
         _subspanId: 23
         _parametricT: 0.9
         _position: {x: -0.9999999, y: 2.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 62
+      - _id: 78
         _spanId: 23
         _subspanId: 23
         _parametricT: 0.1
         _position: {x: 3, y: 2.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 63
-        _spanId: 27
-        _subspanId: 27
+      - _id: 79
+        _spanId: 31
+        _subspanId: 31
         _parametricT: 0.9
         _position: {x: 6.5, y: 3.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 64
-        _spanId: 27
-        _subspanId: 27
+      - _id: 80
+        _spanId: 31
+        _subspanId: 31
         _parametricT: 0.2
         _position: {x: 10, y: 3.8000002}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      - _id: 65
+      - _id: 81
         _spanId: 2
         _subspanId: 2
         _parametricT: 0.16666667
         _position: {x: 10, y: -4}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
-      _nodeEdgeOffsets: 00000000020000000400000006000000080000000a0000000c0000000e00000010000000120000001400000016000000180000001a0000001c0000001e00000020000000220000002400000026000000280000002a0000002c0000002e0000003000000031000000320000003400000036000000380000003a0000003c0000003e00000040000000420000004400000046000000480000004a0000004c0000004e00000050000000520000005400000056000000580000005a0000005c0000005e00000060000000620000006400000066000000680000006a0000006c0000006e000000700000007200000075000000780000007b0000007e00000081000000840000008700000089000000
+      _nodeEdgeOffsets: 00000000020000000400000006000000080000000a0000000c0000000e00000010000000120000001400000016000000180000001a0000001c0000001e00000020000000220000002400000026000000280000002a0000002c0000002e0000003000000031000000320000003400000036000000380000003a0000003c0000003e00000040000000420000004400000046000000480000004a0000004c0000004e00000050000000520000005400000056000000580000005a0000005c0000005e00000060000000620000006400000066000000680000006a0000006c0000006e00000070000000720000007400000076000000780000007a0000007c0000007e00000080000000820000008400000086000000880000008a0000008c0000008e000000900000009200000095000000980000009b0000009e000000a1000000a4000000a7000000a9000000
       _edges:
       - _fromNodeId: 0
         _toNodeId: 1
@@ -4013,7 +4618,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 4
-        _toNodeId: 65
+        _toNodeId: 81
         _spanId: 2
         _baseDistance: 5
         _costMultiplier: 1
@@ -4035,7 +4640,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 5
-        _toNodeId: 58
+        _toNodeId: 74
         _spanId: 2
         _baseDistance: 7.0000005
         _costMultiplier: 1
@@ -4563,7 +5168,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 30
-        _toNodeId: 60
+        _toNodeId: 76
         _spanId: 15
         _baseDistance: 0.5
         _costMultiplier: 1
@@ -4585,7 +5190,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 31
-        _toNodeId: 59
+        _toNodeId: 75
         _spanId: 15
         _baseDistance: 0.5
         _costMultiplier: 1
@@ -4915,7 +5520,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 46
-        _toNodeId: 62
+        _toNodeId: 78
         _spanId: 23
         _baseDistance: 0.5
         _costMultiplier: 1
@@ -4937,7 +5542,7 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 47
-        _toNodeId: 61
+        _toNodeId: 77
         _spanId: 23
         _baseDistance: 0.5000001
         _costMultiplier: 1
@@ -4994,7 +5599,7 @@ MonoBehaviour:
       - _fromNodeId: 50
         _toNodeId: 51
         _spanId: 25
-        _baseDistance: 5
+        _baseDistance: 2.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -5016,7 +5621,7 @@ MonoBehaviour:
       - _fromNodeId: 51
         _toNodeId: 50
         _spanId: 25
-        _baseDistance: 5
+        _baseDistance: 2.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -5049,7 +5654,7 @@ MonoBehaviour:
       - _fromNodeId: 52
         _toNodeId: 53
         _spanId: 26
-        _baseDistance: 0.8000002
+        _baseDistance: 0.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -5060,7 +5665,7 @@ MonoBehaviour:
       - _fromNodeId: 53
         _toNodeId: 52
         _spanId: 26
-        _baseDistance: 0.8000002
+        _baseDistance: 0.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -5091,9 +5696,20 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 54
-        _toNodeId: 64
+        _toNodeId: 55
         _spanId: 27
-        _baseDistance: 1
+        _baseDistance: 2.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 55
+        _toNodeId: 54
+        _spanId: 27
+        _baseDistance: 2.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -5105,17 +5721,6 @@ MonoBehaviour:
         _toNodeId: 56
         _spanId: -1
         _baseDistance: 0
-        _costMultiplier: 1
-        _kind: 0
-        _capabilityMask: 0
-        _areaId: 0
-        _isOneWay: 0
-        _isEnabled: 1
-        _linkIndexPlusOne: 0
-      - _fromNodeId: 55
-        _toNodeId: 63
-        _spanId: 27
-        _baseDistance: 0.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -5137,7 +5742,7 @@ MonoBehaviour:
       - _fromNodeId: 56
         _toNodeId: 57
         _spanId: 28
-        _baseDistance: 0.8000002
+        _baseDistance: 0.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -5159,7 +5764,7 @@ MonoBehaviour:
       - _fromNodeId: 57
         _toNodeId: 56
         _spanId: 28
-        _baseDistance: 0.8000002
+        _baseDistance: 0.5
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -5168,6 +5773,358 @@ MonoBehaviour:
         _isEnabled: 1
         _linkIndexPlusOne: 0
       - _fromNodeId: 58
+        _toNodeId: 59
+        _spanId: 29
+        _baseDistance: 5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 58
+        _toNodeId: 65
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 59
+        _toNodeId: 58
+        _spanId: 29
+        _baseDistance: 5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 59
+        _toNodeId: 60
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 60
+        _toNodeId: 59
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 60
+        _toNodeId: 61
+        _spanId: 30
+        _baseDistance: 0.8000002
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 61
+        _toNodeId: 60
+        _spanId: 30
+        _baseDistance: 0.8000002
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 61
+        _toNodeId: 62
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 62
+        _toNodeId: 61
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 62
+        _toNodeId: 80
+        _spanId: 31
+        _baseDistance: 1
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 63
+        _toNodeId: 64
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 63
+        _toNodeId: 79
+        _spanId: 31
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 64
+        _toNodeId: 63
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 64
+        _toNodeId: 65
+        _spanId: 32
+        _baseDistance: 0.8000002
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 65
+        _toNodeId: 58
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 65
+        _toNodeId: 64
+        _spanId: 32
+        _baseDistance: 0.8000002
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 66
+        _toNodeId: 67
+        _spanId: 33
+        _baseDistance: 3
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 66
+        _toNodeId: 73
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 67
+        _toNodeId: 66
+        _spanId: 33
+        _baseDistance: 3
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 67
+        _toNodeId: 68
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 68
+        _toNodeId: 67
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 68
+        _toNodeId: 69
+        _spanId: 34
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 69
+        _toNodeId: 68
+        _spanId: 34
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 69
+        _toNodeId: 70
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 70
+        _toNodeId: 69
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 70
+        _toNodeId: 71
+        _spanId: 35
+        _baseDistance: 3
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 71
+        _toNodeId: 70
+        _spanId: 35
+        _baseDistance: 3
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 71
+        _toNodeId: 72
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 72
+        _toNodeId: 71
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 72
+        _toNodeId: 73
+        _spanId: 36
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 73
+        _toNodeId: 66
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 73
+        _toNodeId: 72
+        _spanId: 36
+        _baseDistance: 0.5
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 74
         _toNodeId: 5
         _spanId: 2
         _baseDistance: 7.0000005
@@ -5178,8 +6135,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 58
-        _toNodeId: 59
+      - _fromNodeId: 74
+        _toNodeId: 75
         _spanId: -1
         _baseDistance: 5.8
         _costMultiplier: 1
@@ -5189,8 +6146,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 1
-      - _fromNodeId: 58
-        _toNodeId: 65
+      - _fromNodeId: 74
+        _toNodeId: 81
         _spanId: 2
         _baseDistance: 18
         _costMultiplier: 1
@@ -5200,7 +6157,7 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 59
+      - _fromNodeId: 75
         _toNodeId: 31
         _spanId: 15
         _baseDistance: 0.5
@@ -5211,8 +6168,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 59
-        _toNodeId: 58
+      - _fromNodeId: 75
+        _toNodeId: 74
         _spanId: -1
         _baseDistance: 5.8
         _costMultiplier: 1
@@ -5222,8 +6179,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 1
-      - _fromNodeId: 59
-        _toNodeId: 60
+      - _fromNodeId: 75
+        _toNodeId: 76
         _spanId: 15
         _baseDistance: 4
         _costMultiplier: 1
@@ -5233,7 +6190,7 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 60
+      - _fromNodeId: 76
         _toNodeId: 30
         _spanId: 15
         _baseDistance: 0.5
@@ -5244,8 +6201,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 60
-        _toNodeId: 59
+      - _fromNodeId: 76
+        _toNodeId: 75
         _spanId: 15
         _baseDistance: 4
         _costMultiplier: 1
@@ -5255,8 +6212,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 60
-        _toNodeId: 61
+      - _fromNodeId: 76
+        _toNodeId: 77
         _spanId: -1
         _baseDistance: 3.1622777
         _costMultiplier: 1
@@ -5266,7 +6223,7 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 2
-      - _fromNodeId: 61
+      - _fromNodeId: 77
         _toNodeId: 47
         _spanId: 23
         _baseDistance: 0.5000001
@@ -5277,8 +6234,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 61
-        _toNodeId: 60
+      - _fromNodeId: 77
+        _toNodeId: 76
         _spanId: -1
         _baseDistance: 3.1622777
         _costMultiplier: 1
@@ -5288,8 +6245,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 2
-      - _fromNodeId: 61
-        _toNodeId: 62
+      - _fromNodeId: 77
+        _toNodeId: 78
         _spanId: 23
         _baseDistance: 4
         _costMultiplier: 1
@@ -5299,7 +6256,7 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 62
+      - _fromNodeId: 78
         _toNodeId: 46
         _spanId: 23
         _baseDistance: 0.5
@@ -5310,8 +6267,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 62
-        _toNodeId: 61
+      - _fromNodeId: 78
+        _toNodeId: 77
         _spanId: 23
         _baseDistance: 4
         _costMultiplier: 1
@@ -5321,8 +6278,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 62
-        _toNodeId: 63
+      - _fromNodeId: 78
+        _toNodeId: 79
         _spanId: -1
         _baseDistance: 3.640055
         _costMultiplier: 1
@@ -5332,9 +6289,9 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 3
-      - _fromNodeId: 63
-        _toNodeId: 55
-        _spanId: 27
+      - _fromNodeId: 79
+        _toNodeId: 63
+        _spanId: 31
         _baseDistance: 0.5
         _costMultiplier: 1
         _kind: 0
@@ -5343,8 +6300,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 63
-        _toNodeId: 62
+      - _fromNodeId: 79
+        _toNodeId: 78
         _spanId: -1
         _baseDistance: 3.640055
         _costMultiplier: 1
@@ -5354,9 +6311,9 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 3
-      - _fromNodeId: 63
-        _toNodeId: 64
-        _spanId: 27
+      - _fromNodeId: 79
+        _toNodeId: 80
+        _spanId: 31
         _baseDistance: 3.5
         _costMultiplier: 1
         _kind: 0
@@ -5365,9 +6322,9 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 64
-        _toNodeId: 54
-        _spanId: 27
+      - _fromNodeId: 80
+        _toNodeId: 62
+        _spanId: 31
         _baseDistance: 1
         _costMultiplier: 1
         _kind: 0
@@ -5376,9 +6333,9 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 64
-        _toNodeId: 63
-        _spanId: 27
+      - _fromNodeId: 80
+        _toNodeId: 79
+        _spanId: 31
         _baseDistance: 3.5
         _costMultiplier: 1
         _kind: 0
@@ -5387,8 +6344,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 64
-        _toNodeId: 65
+      - _fromNodeId: 80
+        _toNodeId: 81
         _spanId: -1
         _baseDistance: 7.8
         _costMultiplier: 1
@@ -5398,7 +6355,7 @@ MonoBehaviour:
         _isOneWay: 1
         _isEnabled: 1
         _linkIndexPlusOne: 4
-      - _fromNodeId: 65
+      - _fromNodeId: 81
         _toNodeId: 4
         _spanId: 2
         _baseDistance: 5
@@ -5409,8 +6366,8 @@ MonoBehaviour:
         _isOneWay: 0
         _isEnabled: 1
         _linkIndexPlusOne: 0
-      - _fromNodeId: 65
-        _toNodeId: 58
+      - _fromNodeId: 81
+        _toNodeId: 74
         _spanId: 2
         _baseDistance: 18
         _costMultiplier: 1
@@ -5430,13 +6387,13 @@ MonoBehaviour:
         _cellSize: 1.4
         _columns: 22
         _rows: 9
-        _cellOffsets: 00000000030000000500000007000000090000000b0000000d0000000f00000011000000130000001500000017000000190000001b0000001d0000001f00000021000000230000002500000027000000290000002b0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e000000300000003100000032000000330000003400000036000000360000003600000036000000360000003600000036000000360000003600000036000000360000003700000038000000390000003a0000003a0000003a0000003c0000003d0000003e0000003f000000400000004200000042000000420000004200000042000000420000004200000042000000420000004200000042000000420000004200000042000000420000004200000042000000420000004200000042000000420000004200000042000000420000004200000042000000420000004200000042000000420000004200000042000000420000004200000042000000420000004500000047000000490000004b0000004e0000004e0000004e0000004e0000004e0000004e0000004e0000004e0000004e0000004e0000004e0000004e0000004e0000004e0000005000000052000000530000005500000057000000570000005700000057000000570000005a0000005c0000005e000000600000006300000063000000650000006600000067000000690000006900000069000000690000006a0000006a0000006a0000006a0000006b0000006b0000006b0000006b0000006b0000006b0000006b0000006b0000006b0000006b0000006b0000006d0000006e0000006f0000007100000071000000710000007100000073000000740000007400000075000000770000007700000077000000770000007700000077000000770000007700000077000000770000007700000077000000770000007700000077000000770000007700000077000000780000007a0000007b0000007d0000007e0000007e0000007e0000007e0000007e0000007e0000007e0000007e0000007e0000007e0000007e0000007e0000007e0000007e0000007e0000007e0000007e0000007e000000
-        _subspanIndices: 0000000002000000030000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000010000000200000011000000140000001100000011000000110000001100000011000000120000000c0000000c0000000c0000000c00000013000000140000001300000013000000130000001300000012000000130000000d0000000f000000100000000d0000000f0000000d0000000f0000000d0000000f0000000d0000000e0000000f000000040000000b00000004000000050000000500000005000000060000000600000007000000150000001700000018000000150000001700000015000000170000001500000017000000150000001600000017000000190000001c0000001900000019000000190000001a0000000b000000070000001b0000001c0000001b0000001b0000001a0000001b0000000a0000000b0000000a0000000800000007000000080000000a000000090000000a00000009000000080000000900000008000000
+        _cellOffsets: 00000000030000000500000007000000090000000b0000000d0000000f00000011000000130000001500000017000000190000001b0000001d0000001f00000021000000230000002500000027000000290000002b0000002e0000002e0000002e0000002e0000002e0000002e0000002e0000002e000000300000003100000032000000330000003400000036000000360000003600000036000000360000003600000036000000360000003600000036000000360000003700000038000000390000003a0000003a0000003a0000003c0000003d0000003e0000003f0000004000000042000000420000004200000042000000420000004200000042000000420000004200000042000000420000004200000042000000420000004200000042000000420000004200000042000000420000004200000045000000470000004a0000004a0000004a0000004a0000004d0000004f0000005100000054000000540000005400000054000000540000005400000057000000590000005b0000005d00000060000000600000006000000060000000600000006000000060000000600000006000000060000000600000006000000060000000600000006200000064000000650000006700000069000000690000006900000069000000690000006c0000006e000000700000007200000075000000750000007700000078000000790000007b0000007b0000007b0000007b0000007c0000007c0000007c0000007c0000007d0000007d0000007d0000007d0000007d0000007d0000007d0000007d0000007d0000007d0000007d0000007f000000800000008100000083000000830000008300000083000000850000008600000086000000870000008900000089000000890000008900000089000000890000008900000089000000890000008900000089000000890000008900000089000000890000008900000089000000890000008a0000008c0000008d0000008f000000900000009000000090000000900000009000000090000000900000009000000090000000900000009000000090000000900000009000000090000000900000009000000090000000
+        _subspanIndices: 0000000002000000030000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000020000000000000002000000000000000200000000000000010000000200000011000000140000001100000011000000110000001100000011000000120000000c0000000c0000000c0000000c0000001300000014000000130000001300000013000000130000001200000013000000190000001b0000001c000000190000001b000000190000001a0000001b000000210000002300000024000000210000002300000021000000230000002100000022000000230000000d0000000f000000100000000d0000000f0000000d0000000f0000000d0000000f0000000d0000000e0000000f000000040000000b000000040000000500000005000000050000000600000006000000070000001500000017000000180000001500000017000000150000001700000015000000170000001500000016000000170000001d000000200000001d0000001d0000001d0000001e0000000b000000070000001f000000200000001f0000001f0000001e0000001f0000000a0000000b0000000a0000000800000007000000080000000a000000090000000a00000009000000080000000900000008000000
       _links:
       - _id: 0
-        _sourceId: -93716
-        _startNodeId: 58
-        _endNodeId: 59
+        _sourceId: 107464
+        _startNodeId: 74
+        _endNodeId: 75
         _startSpanId: 2
         _startSubspanId: 2
         _startParametricT: 0.76666665
@@ -5461,9 +6418,9 @@ MonoBehaviour:
         _requiredCapabilityMask: 1
         _executorId: 0
       - _id: 1
-        _sourceId: -93698
-        _startNodeId: 60
-        _endNodeId: 61
+        _sourceId: 107402
+        _startNodeId: 76
+        _endNodeId: 77
         _startSpanId: 15
         _startSubspanId: 15
         _startParametricT: 0.1
@@ -5488,9 +6445,9 @@ MonoBehaviour:
         _requiredCapabilityMask: 1
         _executorId: 0
       - _id: 2
-        _sourceId: -93704
-        _startNodeId: 62
-        _endNodeId: 63
+        _sourceId: 107358
+        _startNodeId: 78
+        _endNodeId: 79
         _startSpanId: 23
         _startSubspanId: 23
         _startParametricT: 0.1
@@ -5498,8 +6455,8 @@ MonoBehaviour:
         _startNormal: {x: 0, y: 1}
         _startAreaId: 0
         _startDistance: 0.00000023841858
-        _endSpanId: 27
-        _endSubspanId: 27
+        _endSpanId: 31
+        _endSubspanId: 31
         _endParametricT: 0.9
         _endPosition: {x: 6.5, y: 3.8000002}
         _endNormal: {x: 0, y: 1}
@@ -5515,11 +6472,11 @@ MonoBehaviour:
         _requiredCapabilityMask: 1
         _executorId: 0
       - _id: 3
-        _sourceId: -93710
-        _startNodeId: 64
-        _endNodeId: 65
-        _startSpanId: 27
-        _startSubspanId: 27
+        _sourceId: 107376
+        _startNodeId: 80
+        _endNodeId: 81
+        _startSpanId: 31
+        _startSubspanId: 31
         _startParametricT: 0.2
         _startPosition: {x: 10, y: 3.8000002}
         _startNormal: {x: 0, y: 1}

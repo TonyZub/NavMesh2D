@@ -4,6 +4,8 @@
 
 using System;
 using UnityEngine;
+using PlatformNavigation2D.Core.Graph;
+using PlatformNavigation2D.Core.Search;
 using PlatformNavigation2D.Unity.Components;
 using PlatformNavigation2D.Unity.World;
 using PlatformNavigation2D.Samples.AI;
@@ -157,9 +159,21 @@ namespace PlatformNavigation2D.Samples.UI
 
                 int count = path.WaypointCount;
                 EnsureScratchCapacity(count);
+                IIslandTransformProvider transformProvider = agent.ActiveDynamicWorld;
+
                 for (int w = 0; w < count; w++)
                 {
-                    Vector2 point = path.GetWaypoint(w).Position;
+                    PathWaypoint waypoint = path.GetWaypoint(w);
+                    Vector2 point = waypoint.Position;
+                    if (transformProvider != null
+                        && waypoint.IslandId != NavigationIsland.StaticIslandId
+                        && transformProvider.TryGetIslandTransform(
+                            waypoint.IslandId,
+                            out IslandTransform2D islandTransform))
+                    {
+                        point = islandTransform.LocalToWorldPoint(waypoint.LocalPosition);
+                    }
+
                     _positionScratch[w] = new Vector3(point.x, point.y, PathDepthZ);
                 }
 

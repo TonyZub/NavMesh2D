@@ -22,9 +22,10 @@ namespace PlatformNavigation2D.Unity.World
 
         private readonly SurfacePoint _point;
         private readonly NavigationSurface2D _surface;
+        private readonly int _islandId;
 
         /// <summary>
-        /// Underlying pure <see cref="SurfacePoint"/> projection record.
+        /// Underlying pure <see cref="SurfacePoint"/> projection record (world-space coordinates).
         /// </summary>
         public SurfacePoint Point => _point;
 
@@ -32,6 +33,11 @@ namespace PlatformNavigation2D.Unity.World
         /// Scene <see cref="NavigationSurface2D"/> that owns the sampled surface, or <c>null</c> when invalid.
         /// </summary>
         public NavigationSurface2D Surface => _surface;
+
+        /// <summary>
+        /// Owning <see cref="NavigationIsland.IslandId"/> (<c>0</c> = static world, <c>&gt; 0</c> = dynamic island).
+        /// </summary>
+        public int IslandId => _islandId;
 
         /// <summary>
         /// Indicates whether this sample references a valid walkable surface.
@@ -76,18 +82,25 @@ namespace PlatformNavigation2D.Unity.World
         /// <summary>
         /// Initializes a new <see cref="SurfaceSample2D"/>.
         /// </summary>
-        /// <param name="point">Core surface projection record.</param>
+        /// <param name="point">Core surface projection record in world space.</param>
         /// <param name="surface">Owning scene <see cref="NavigationSurface2D"/> component.</param>
-        public SurfaceSample2D(in SurfacePoint point, NavigationSurface2D surface = null)
+        /// <param name="islandId">Owning <see cref="NavigationIsland.IslandId"/> (default <c>0</c>).</param>
+        public SurfaceSample2D(
+            in SurfacePoint point,
+            NavigationSurface2D surface = null,
+            int islandId = NavigationIsland.StaticIslandId)
         {
             _point = point;
             _surface = surface;
+            _islandId = islandId;
         }
 
         /// <inheritdoc />
         public bool Equals(SurfaceSample2D other)
         {
-            return _point.Equals(other._point) && ReferenceEquals(_surface, other._surface);
+            return _point.Equals(other._point)
+                && ReferenceEquals(_surface, other._surface)
+                && _islandId == other._islandId;
         }
 
         /// <inheritdoc />
@@ -99,7 +112,7 @@ namespace PlatformNavigation2D.Unity.World
         /// <inheritdoc />
         public override int GetHashCode()
         {
-            return HashCode.Combine(_point, _surface != null ? _surface.GetInstanceID() : 0);
+            return HashCode.Combine(_point, _surface != null ? _surface.GetInstanceID() : 0, _islandId);
         }
     }
 }

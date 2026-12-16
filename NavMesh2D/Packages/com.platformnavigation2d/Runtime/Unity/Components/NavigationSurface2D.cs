@@ -38,6 +38,18 @@ namespace PlatformNavigation2D.Unity.Components
         private const float MinAllowedEdgeLength = 1e-6f;
         private const string DefaultProfileName = "DefaultGroundWalker";
 
+        [Header("Mobility (ADR-007)")]
+        [Tooltip("Static bakes in world space; DynamicIsland bakes in local space for moving platforms and prefabs.")]
+        [SerializeField] private SurfaceMobility _mobility = SurfaceMobility.Static;
+
+        [Tooltip("Minimum world-space translation delta before DynamicIsland bridges and bounds refresh.")]
+        [Min(0f)]
+        [SerializeField] private float _transformChangeThreshold = IslandTransform2D.DefaultPositionEpsilon;
+
+        [Tooltip("Minimum Z rotation delta in degrees before DynamicIsland bridges and slope checks refresh.")]
+        [Min(0f)]
+        [SerializeField] private float _rotationChangeThresholdDegrees = 0.5f;
+
         [Header("Static Bake (ADR-004 / ADR-005)")]
         [Tooltip("Optional ScriptableObject asset holding the serialized static navigation bake.")]
         [SerializeField] private NavigationBakeAsset2D _bakedAsset;
@@ -105,7 +117,43 @@ namespace PlatformNavigation2D.Unity.Components
         private bool _hasExtractedSpans;
 
         /// <summary>
-        /// Optional static bake asset linked to this navigation surface (see ADR-004 section 3.2.4).
+        /// Coordinate space and runtime mobility mode (<see cref="SurfaceMobility.Static"/> or
+        /// <see cref="SurfaceMobility.DynamicIsland"/>, see ADR-007 section 3.5.1).
+        /// </summary>
+        public SurfaceMobility Mobility
+        {
+            get => _mobility;
+            set => _mobility = value;
+        }
+
+        /// <summary>
+        /// Returns <c>true</c> when this surface operates as a rigid local-space
+        /// <see cref="SurfaceMobility.DynamicIsland"/>.
+        /// </summary>
+        public bool IsDynamicIsland => _mobility == SurfaceMobility.DynamicIsland;
+
+        /// <summary>
+        /// Minimum Euclidean translation delta in world units before a <see cref="SurfaceMobility.DynamicIsland"/>
+        /// triggers bridge and world-bounds updates.
+        /// </summary>
+        public float TransformChangeThreshold
+        {
+            get => _transformChangeThreshold;
+            set => _transformChangeThreshold = SanitizeNonNegative(value, IslandTransform2D.DefaultPositionEpsilon);
+        }
+
+        /// <summary>
+        /// Minimum Z rotation delta in degrees before a <see cref="SurfaceMobility.DynamicIsland"/>
+        /// triggers bridge and slope-validity updates.
+        /// </summary>
+        public float RotationChangeThresholdDegrees
+        {
+            get => _rotationChangeThresholdDegrees;
+            set => _rotationChangeThresholdDegrees = SanitizeNonNegative(value, 0.5f);
+        }
+
+        /// <summary>
+        /// Optional static or island-local bake asset linked to this navigation surface (see ADR-004 / ADR-007).
         /// </summary>
         public NavigationBakeAsset2D BakedAsset
         {
@@ -251,12 +299,13 @@ namespace PlatformNavigation2D.Unity.Components
             && _bakedAsset.Validate(verifyContentHash: false) == BakeValidationStatus.Valid;
 
         /// <summary>
-        /// Indicates whether the linked static bake is missing, invalid, or out of sync with the
-        /// current scene colliders, configured agent types, settings, or gravity vector
-        /// (see ADR-004 section 3.2.4 and ADR-005 section 3.5).
+        /// Indicates whether the linked bake is missing, invalid, mismatched in mobility space, or out of sync
+        /// with the current scene colliders, configured agent types, settings, or gravity vector
+        /// (see ADR-004 section 3.2.4, ADR-005 section 3.5, and ADR-007 section 3.1.1).
         /// </summary>
         public bool IsBakeStale =>
             !HasValidBake
+            || _bakedAsset.IsLocalSpace != IsDynamicIsland
             || !_bakedAsset.SourceInputHash.Equals(ComputeCurrentSourceHash());
 
         private void OnEnable()
@@ -269,8 +318,17 @@ namespace PlatformNavigation2D.Unity.Components
             NavigationWorld2D.NotifySurfaceDisabled(this);
         }
 
+        private void OnDestroy()
+        {
+            NavigationWorld2D.NotifySurfaceDestroyed(this);
+        }
+
         private void OnValidate()
         {
+            _transformChangeThreshold = SanitizeNonNegative(
+                _transformChangeThreshold,
+                IslandTransform2D.DefaultPositionEpsilon);
+            _rotationChangeThresholdDegrees = SanitizeNonNegative(_rotationChangeThresholdDegrees, 0.5f);
             _areaId = Mathf.Clamp(_areaId, 0, MaxAreaId);
             _vertexMergeEpsilon = SanitizeNonNegative(
                 _vertexMergeEpsilon,
@@ -284,6 +342,27 @@ namespace PlatformNavigation2D.Unity.Components
             _maxCollinearDeviation = SanitizeNonNegative(
                 _maxCollinearDeviation,
                 ContourNormalizationOptions.DefaultMaxCollinearDeviation);
+        }
+
+        /// <summary>
+        /// Returns the current rigid 2D <see cref="IslandTransform2D"/> of this surface
+        /// (<see cref="IslandTransform2D.Identity"/> for <see cref="SurfaceMobility.Static"/>).
+        /// </summary>
+        /// <returns>Current rigid 2D island transform.</returns>
+        public IslandTransform2D GetCurrentIslandTransform()
+        {
+            return IsDynamicIsland
+                ? IslandTransform2D.FromMatrix4x4(transform.localToWorldMatrix)
+                : IslandTransform2D.Identity;
+        }
+
+        /// <summary>
+        /// Requests a targeted local graph rebuild for this surface inside active <see cref="NavigationWorld2D"/>
+        /// instances on the next dynamic flush without rebuilding other islands (see ADR-007 section 3.5.1).
+        /// </summary>
+        public void RequestLocalRebuild()
+        {
+            NavigationWorld2D.NotifySurfaceLocalRebuildRequested(this);
         }
 
         /// <summary>
@@ -346,12 +425,13 @@ namespace PlatformNavigation2D.Unity.Components
                 }
             }
 
+            Transform localSpaceRoot = IsDynamicIsland ? transform : null;
             for (int i = 0; i < _linkComponentScratch.Count; i++)
             {
                 NavigationLink2D link = _linkComponentScratch[i];
                 if (link != null && link.enabled && link.gameObject.activeInHierarchy)
                 {
-                    destination.Add(link.ToRawLink());
+                    destination.Add(link.ToRawLink(localSpaceRoot));
                 }
             }
 
@@ -403,7 +483,8 @@ namespace PlatformNavigation2D.Unity.Components
                 filter,
                 options,
                 destination,
-                diagnostics);
+                diagnostics,
+                extractInLocalSpace: IsDynamicIsland);
 
             return destination.Count;
         }
@@ -436,7 +517,8 @@ namespace PlatformNavigation2D.Unity.Components
                 options,
                 EffectiveGravityDirection,
                 effectiveHashes,
-                _rawLinkScratch);
+                _rawLinkScratch,
+                isLocalSpace: IsDynamicIsland);
         }
 
         /// <summary>
@@ -464,6 +546,7 @@ namespace PlatformNavigation2D.Unity.Components
                 : profileHashes;
             CollectRawLinks(_rawLinkScratch);
 
+            bool isLocalSpace = IsDynamicIsland;
             adapter.ExtractForBakeFromHierarchy(
                 transform,
                 _includeChildren,
@@ -477,7 +560,8 @@ namespace PlatformNavigation2D.Unity.Components
                 _bakeSourceScratch,
                 diagnostics,
                 out BakeHash128 sourceInputHash,
-                _rawLinkScratch);
+                _rawLinkScratch,
+                isLocalSpace: isLocalSpace);
 
             BuildBakedGraphVariants(_bakeSpanScratch, _rawLinkScratch, gravity, _bakeVariantScratch);
 
@@ -489,7 +573,8 @@ namespace PlatformNavigation2D.Unity.Components
                 gravity,
                 options,
                 diagnosticCount,
-                _bakeVariantScratch);
+                _bakeVariantScratch,
+                isLocalSpace: isLocalSpace);
         }
 
         /// <summary>

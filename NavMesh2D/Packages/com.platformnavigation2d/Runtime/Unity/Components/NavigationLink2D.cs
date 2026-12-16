@@ -305,20 +305,46 @@ namespace PlatformNavigation2D.Unity.Components
 
         /// <summary>
         /// Converts this component into a pure <see cref="RawOffMeshLink2D"/> descriptor for Core baking
-        /// and deterministic source hashing (see ADR-006 section 3.1.2).
+        /// and deterministic source hashing in world space (see ADR-006 section 3.1.2).
         /// </summary>
         /// <returns>
         /// Immutable <see cref="RawOffMeshLink2D"/> matching this component's current transform and settings.
         /// </returns>
         public RawOffMeshLink2D ToRawLink()
         {
+            return ToRawLinkInternal(WorldStart, WorldEnd);
+        }
+
+        /// <summary>
+        /// Converts this component into a pure <see cref="RawOffMeshLink2D"/> descriptor expressed in
+        /// the local coordinate space of <paramref name="localSpaceRoot"/> for <c>DynamicIsland</c> baking
+        /// (see ADR-007 section 3.1.1).
+        /// </summary>
+        /// <param name="localSpaceRoot">
+        /// Island root transform, or <c>null</c> to emit world-space coordinates.
+        /// </param>
+        /// <returns>Immutable <see cref="RawOffMeshLink2D"/> in island-local or world coordinates.</returns>
+        public RawOffMeshLink2D ToRawLink(Transform localSpaceRoot)
+        {
+            if (localSpaceRoot == null)
+            {
+                return ToRawLinkInternal(WorldStart, WorldEnd);
+            }
+
+            Vector2 localStart = ResolveAnchorInLocalSpace(_startAnchorTransform, _startOffset, localSpaceRoot);
+            Vector2 localEnd = ResolveAnchorInLocalSpace(_endAnchorTransform, _endOffset, localSpaceRoot);
+            return ToRawLinkInternal(localStart, localEnd);
+        }
+
+        private RawOffMeshLink2D ToRawLinkInternal(Vector2 startPosition, Vector2 endPosition)
+        {
             uint? capabilityOverride = _useCustomCapabilities ? (uint)_requiredCapabilities : (uint?)null;
             bool effectiveEnabled = _linkEnabled && enabled && gameObject.activeInHierarchy;
 
             return new RawOffMeshLink2D(
                 sourceId: GetInstanceID(),
-                startPosition: WorldStart,
-                endPosition: WorldEnd,
+                startPosition: startPosition,
+                endPosition: endPosition,
                 kind: SanitizeTraversalKind(_traversalKind),
                 isBidirectional: _isBidirectional,
                 areaId: AreaId,
@@ -331,6 +357,27 @@ namespace PlatformNavigation2D.Unity.Components
                 maxAllowedAgentHeight: Mathf.Max(0f, _maxAllowedAgentHeight),
                 requiredCapabilityMask: capabilityOverride,
                 executorId: Mathf.Max(0, _executorId));
+        }
+
+        private Vector2 ResolveAnchorInLocalSpace(
+            Transform anchorTransform,
+            Vector2 localOffset,
+            Transform localSpaceRoot)
+        {
+            if (anchorTransform != null)
+            {
+                Vector3 localAnchor = localSpaceRoot.InverseTransformPoint(anchorTransform.position);
+                return new Vector2(localAnchor.x, localAnchor.y);
+            }
+
+            if (ReferenceEquals(transform, localSpaceRoot))
+            {
+                return localOffset;
+            }
+
+            Vector3 worldPoint = transform.TransformPoint(new Vector3(localOffset.x, localOffset.y, 0f));
+            Vector3 localPoint = localSpaceRoot.InverseTransformPoint(worldPoint);
+            return new Vector2(localPoint.x, localPoint.y);
         }
 
         private void SyncRuntimeEnabledState(bool effectiveEnabled)

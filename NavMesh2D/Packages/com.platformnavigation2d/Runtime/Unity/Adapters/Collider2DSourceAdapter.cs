@@ -127,7 +127,8 @@ namespace PlatformNavigation2D.Unity.Adapters
             in GeometryExtractionFilter filter,
             in ContourNormalizationOptions normalizationOptions,
             List<DirectedSurfaceSpan> destination,
-            List<GeometryDiagnostic> diagnostics = null)
+            List<GeometryDiagnostic> diagnostics = null,
+            bool extractInLocalSpace = false)
         {
             if (root == null)
             {
@@ -140,14 +141,16 @@ namespace PlatformNavigation2D.Unity.Adapters
             }
 
             CollectHierarchyColliders(root, includeChildren, filter.IncludeDisabled, _colliderScratch);
-            ExtractFromColliders(
+            Transform localSpaceRoot = extractInLocalSpace ? root : null;
+            ExtractFromCollidersInternal(
                 _colliderScratch,
                 areaId,
                 defaultEdgePolicy,
                 filter,
                 normalizationOptions,
                 destination,
-                diagnostics);
+                diagnostics,
+                localSpaceRoot);
         }
 
         /// <summary>
@@ -207,6 +210,27 @@ namespace PlatformNavigation2D.Unity.Adapters
             List<DirectedSurfaceSpan> destination,
             List<GeometryDiagnostic> diagnostics = null)
         {
+            ExtractFromCollidersInternal(
+                colliders,
+                areaId,
+                defaultEdgePolicy,
+                filter,
+                normalizationOptions,
+                destination,
+                diagnostics,
+                localSpaceRoot: null);
+        }
+
+        private void ExtractFromCollidersInternal(
+            IReadOnlyList<Collider2D> colliders,
+            byte areaId,
+            EdgeSurfacePolicy defaultEdgePolicy,
+            in GeometryExtractionFilter filter,
+            in ContourNormalizationOptions normalizationOptions,
+            List<DirectedSurfaceSpan> destination,
+            List<GeometryDiagnostic> diagnostics,
+            Transform localSpaceRoot)
+        {
             if (colliders == null)
             {
                 throw new ArgumentNullException(nameof(colliders));
@@ -224,7 +248,8 @@ namespace PlatformNavigation2D.Unity.Adapters
                 defaultEdgePolicy,
                 filter,
                 collectDiagnostics,
-                collectMetadata: false);
+                collectMetadata: false,
+                localSpaceRoot);
 
             _extractor.ExtractFromLists(
                 _boxSources,
@@ -263,7 +288,8 @@ namespace PlatformNavigation2D.Unity.Adapters
             in ContourNormalizationOptions normalizationOptions,
             Vector2 gravityDirection,
             ReadOnlySpan<BakeHash128> profileHashes = default,
-            IReadOnlyList<RawOffMeshLink2D> links = null)
+            IReadOnlyList<RawOffMeshLink2D> links = null,
+            bool isLocalSpace = false)
         {
             if (root == null)
             {
@@ -277,7 +303,8 @@ namespace PlatformNavigation2D.Unity.Adapters
                 defaultEdgePolicy,
                 filter,
                 collectDiagnostics: false,
-                collectMetadata: false);
+                collectMetadata: false,
+                isLocalSpace ? root : null);
 
             return BakeHashCalculator.ComputeSourceInputHashFromLists(
                 _boxSources,
@@ -287,7 +314,8 @@ namespace PlatformNavigation2D.Unity.Adapters
                 filter,
                 normalizationOptions,
                 gravityDirection,
-                profileHashes);
+                profileHashes,
+                isLocalSpace);
         }
 
         /// <summary>
@@ -388,7 +416,8 @@ namespace PlatformNavigation2D.Unity.Adapters
             List<BakedSourceRecord> sourceRecordsDestination,
             List<GeometryDiagnostic> diagnostics,
             out BakeHash128 sourceInputHash,
-            IReadOnlyList<RawOffMeshLink2D> links = null)
+            IReadOnlyList<RawOffMeshLink2D> links = null,
+            bool isLocalSpace = false)
         {
             if (root == null)
             {
@@ -413,7 +442,8 @@ namespace PlatformNavigation2D.Unity.Adapters
                 defaultEdgePolicy,
                 filter,
                 collectDiagnostics,
-                collectMetadata: true);
+                collectMetadata: true,
+                isLocalSpace ? root : null);
 
             sourceInputHash = BakeHashCalculator.ComputeSourceInputHashFromLists(
                 _boxSources,
@@ -423,7 +453,8 @@ namespace PlatformNavigation2D.Unity.Adapters
                 filter,
                 normalizationOptions,
                 gravityDirection,
-                profileHashes);
+                profileHashes,
+                isLocalSpace);
 
             _extractor.ExtractFromLists(
                 _boxSources,
@@ -444,7 +475,8 @@ namespace PlatformNavigation2D.Unity.Adapters
             EdgeSurfacePolicy defaultEdgePolicy,
             in GeometryExtractionFilter filter,
             bool collectDiagnostics,
-            bool collectMetadata)
+            bool collectMetadata,
+            Transform localSpaceRoot)
         {
             ResetBuffers();
             CollectRawSources(
@@ -453,7 +485,8 @@ namespace PlatformNavigation2D.Unity.Adapters
                 defaultEdgePolicy,
                 filter,
                 collectDiagnostics,
-                collectMetadata);
+                collectMetadata,
+                localSpaceRoot);
             MaterializeVertexSlices();
         }
 
@@ -495,7 +528,8 @@ namespace PlatformNavigation2D.Unity.Adapters
             EdgeSurfacePolicy defaultEdgePolicy,
             in GeometryExtractionFilter filter,
             bool collectDiagnostics,
-            bool collectMetadata)
+            bool collectMetadata,
+            Transform localSpaceRoot)
         {
             for (int i = 0; i < colliders.Count; i++)
             {
@@ -512,19 +546,25 @@ namespace PlatformNavigation2D.Unity.Adapters
 
                 if (collider is BoxCollider2D boxCollider)
                 {
-                    AppendBoxSource(boxCollider, effectiveAreaId, filter, collectMetadata);
+                    AppendBoxSource(boxCollider, effectiveAreaId, filter, collectMetadata, localSpaceRoot);
                 }
                 else if (collider is PolygonCollider2D polygonCollider)
                 {
-                    AppendPolygonSources(polygonCollider, effectiveAreaId, filter, collectMetadata);
+                    AppendPolygonSources(polygonCollider, effectiveAreaId, filter, collectMetadata, localSpaceRoot);
                 }
                 else if (collider is EdgeCollider2D edgeCollider)
                 {
-                    AppendEdgeSource(edgeCollider, effectiveAreaId, defaultEdgePolicy, filter, collectMetadata);
+                    AppendEdgeSource(
+                        edgeCollider,
+                        effectiveAreaId,
+                        defaultEdgePolicy,
+                        filter,
+                        collectMetadata,
+                        localSpaceRoot);
                 }
                 else if (collider is CompositeCollider2D compositeCollider)
                 {
-                    AppendCompositeSources(compositeCollider, effectiveAreaId, filter, collectMetadata);
+                    AppendCompositeSources(compositeCollider, effectiveAreaId, filter, collectMetadata, localSpaceRoot);
                 }
                 else if (collectDiagnostics)
                 {
@@ -537,24 +577,26 @@ namespace PlatformNavigation2D.Unity.Adapters
             BoxCollider2D box,
             byte areaId,
             in GeometryExtractionFilter filter,
-            bool collectMetadata)
+            bool collectMetadata,
+            Transform localSpaceRoot)
         {
             GameObject owner = box.gameObject;
             int sourceId = box.GetInstanceID();
             bool isEnabled = box.enabled && owner.activeInHierarchy;
             bool isTrigger = box.isTrigger;
             int layer = owner.layer;
+            Matrix4x4 sourceMatrix = ResolveColliderMatrix(box.transform, localSpaceRoot);
 
             _boxSources.Add(new RawBoxSource2D(
                 sourceId: sourceId,
                 size: box.size,
                 offset: box.offset,
-                localToWorld: box.transform.localToWorldMatrix,
+                localToWorld: sourceMatrix,
                 areaId: areaId,
                 isEnabled: isEnabled,
                 isTrigger: isTrigger,
                 layer: layer,
-                effector: ResolveOneWayEffector(box),
+                effector: ResolveOneWayEffector(box, sourceMatrix),
                 baseFlags: SurfaceSpanFlags.None,
                 edgeRadius: box.edgeRadius));
 
@@ -568,7 +610,8 @@ namespace PlatformNavigation2D.Unity.Adapters
             PolygonCollider2D polygon,
             byte areaId,
             in GeometryExtractionFilter filter,
-            bool collectMetadata)
+            bool collectMetadata,
+            Transform localSpaceRoot)
         {
             int pathCount = polygon.pathCount;
             if (pathCount <= 0)
@@ -579,11 +622,11 @@ namespace PlatformNavigation2D.Unity.Adapters
             GameObject owner = polygon.gameObject;
             int sourceId = polygon.GetInstanceID();
             Vector2 offset = polygon.offset;
-            Matrix4x4 localToWorld = polygon.transform.localToWorldMatrix;
+            Matrix4x4 sourceMatrix = ResolveColliderMatrix(polygon.transform, localSpaceRoot);
             bool isEnabled = polygon.enabled && owner.activeInHierarchy;
             bool isTrigger = polygon.isTrigger;
             int layer = owner.layer;
-            OneWayEffectorInfo effector = ResolveOneWayEffector(polygon);
+            OneWayEffectorInfo effector = ResolveOneWayEffector(polygon, sourceMatrix);
 
             bool addedAnyPath = false;
 
@@ -603,7 +646,7 @@ namespace PlatformNavigation2D.Unity.Adapters
                     sourceId,
                     areaId,
                     offset,
-                    localToWorld,
+                    sourceMatrix,
                     isEnabled,
                     isTrigger,
                     layer,
@@ -625,7 +668,8 @@ namespace PlatformNavigation2D.Unity.Adapters
             byte areaId,
             EdgeSurfacePolicy defaultEdgePolicy,
             in GeometryExtractionFilter filter,
-            bool collectMetadata)
+            bool collectMetadata,
+            Transform localSpaceRoot)
         {
             _pathScratch.Clear();
             int pointCount = edge.GetPoints(_pathScratch);
@@ -639,6 +683,7 @@ namespace PlatformNavigation2D.Unity.Adapters
             bool isEnabled = edge.enabled && owner.activeInHierarchy;
             bool isTrigger = edge.isTrigger;
             int layer = owner.layer;
+            Matrix4x4 sourceMatrix = ResolveColliderMatrix(edge.transform, localSpaceRoot);
 
             int vertexStart = CopyScratchToPool(pointCount);
             _pendingEdges.Add(new PendingEdgePath(
@@ -646,11 +691,11 @@ namespace PlatformNavigation2D.Unity.Adapters
                 areaId,
                 defaultEdgePolicy,
                 edge.offset,
-                edge.transform.localToWorldMatrix,
+                sourceMatrix,
                 isEnabled,
                 isTrigger,
                 layer,
-                ResolveOneWayEffector(edge),
+                ResolveOneWayEffector(edge, sourceMatrix),
                 edge.edgeRadius,
                 vertexStart,
                 pointCount));
@@ -665,7 +710,8 @@ namespace PlatformNavigation2D.Unity.Adapters
             CompositeCollider2D composite,
             byte areaId,
             in GeometryExtractionFilter filter,
-            bool collectMetadata)
+            bool collectMetadata,
+            Transform localSpaceRoot)
         {
             int pathCount = composite.pathCount;
             if (pathCount <= 0)
@@ -676,11 +722,11 @@ namespace PlatformNavigation2D.Unity.Adapters
             GameObject owner = composite.gameObject;
             int sourceId = composite.GetInstanceID();
             Vector2 offset = composite.offset;
-            Matrix4x4 localToWorld = composite.transform.localToWorldMatrix;
+            Matrix4x4 sourceMatrix = ResolveColliderMatrix(composite.transform, localSpaceRoot);
             bool isEnabled = composite.enabled && owner.activeInHierarchy;
             bool isTrigger = composite.isTrigger;
             int layer = owner.layer;
-            OneWayEffectorInfo effector = ResolveOneWayEffector(composite);
+            OneWayEffectorInfo effector = ResolveOneWayEffector(composite, sourceMatrix);
             bool cancelSharedInternalEdges =
                 composite.geometryType == CompositeCollider2D.GeometryType.Polygons;
 
@@ -702,7 +748,7 @@ namespace PlatformNavigation2D.Unity.Adapters
                     sourceId,
                     areaId,
                     offset,
-                    localToWorld,
+                    sourceMatrix,
                     isEnabled,
                     isTrigger,
                     layer,
@@ -957,7 +1003,46 @@ namespace PlatformNavigation2D.Unity.Adapters
             return false;
         }
 
-        private static OneWayEffectorInfo ResolveOneWayEffector(Collider2D collider)
+        private static Matrix4x4 ResolveColliderMatrix(Transform colliderTransform, Transform localSpaceRoot)
+        {
+            if (localSpaceRoot == null)
+            {
+                return colliderTransform.localToWorldMatrix;
+            }
+
+            if (ReferenceEquals(colliderTransform, localSpaceRoot))
+            {
+                // Preserve local scale on the island root while removing world translation/rotation so
+                // DynamicIsland hashes and local spans are bit-exact invariant to root placement.
+                Vector3 lossyScale = localSpaceRoot.lossyScale;
+                return Matrix4x4.Scale(new Vector3(lossyScale.x, lossyScale.y, 1f));
+            }
+
+            // Build exact relative TRS matrix up to localSpaceRoot to avoid world-space float drift.
+            Matrix4x4 relative = Matrix4x4.identity;
+            Transform current = colliderTransform;
+            while (current != null && !ReferenceEquals(current, localSpaceRoot))
+            {
+                Matrix4x4 step = Matrix4x4.TRS(current.localPosition, current.localRotation, current.localScale);
+                relative = step * relative;
+                current = current.parent;
+            }
+
+            if (ReferenceEquals(current, localSpaceRoot))
+            {
+                Vector3 rootScale = localSpaceRoot.lossyScale;
+                if (!Mathf.Approximately(rootScale.x, 1f) || !Mathf.Approximately(rootScale.y, 1f))
+                {
+                    relative = Matrix4x4.Scale(new Vector3(rootScale.x, rootScale.y, 1f)) * relative;
+                }
+
+                return relative;
+            }
+
+            return localSpaceRoot.worldToLocalMatrix * colliderTransform.localToWorldMatrix;
+        }
+
+        private static OneWayEffectorInfo ResolveOneWayEffector(Collider2D collider, in Matrix4x4 sourceMatrix)
         {
             if (!collider.usedByEffector)
             {
@@ -976,7 +1061,7 @@ namespace PlatformNavigation2D.Unity.Adapters
                 return new OneWayEffectorInfo(true, Vector2.up, 0f);
             }
 
-            Vector3 up3 = collider.transform.up;
+            Vector3 up3 = sourceMatrix.MultiplyVector(Vector3.up);
             Vector2 baseUp = new Vector2(up3.x, up3.y);
             if (baseUp.sqrMagnitude <= SurfaceOrientationMath.MinVectorLengthSquared)
             {
@@ -990,11 +1075,11 @@ namespace PlatformNavigation2D.Unity.Adapters
             float radians = effector.rotationalOffset * Mathf.Deg2Rad;
             float cos = Mathf.Cos(radians);
             float sin = Mathf.Sin(radians);
-            Vector2 allowedNormalWorld = new Vector2(
+            Vector2 allowedNormal = new Vector2(
                 (baseUp.x * cos) - (baseUp.y * sin),
                 (baseUp.x * sin) + (baseUp.y * cos));
 
-            return new OneWayEffectorInfo(true, allowedNormalWorld, effector.surfaceArc);
+            return new OneWayEffectorInfo(true, allowedNormal, effector.surfaceArc);
         }
 
         private static Rect Encapsulate(Rect a, Rect b)

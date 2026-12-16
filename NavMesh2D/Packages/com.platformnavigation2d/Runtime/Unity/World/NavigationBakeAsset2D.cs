@@ -59,6 +59,12 @@ namespace PlatformNavigation2D.Unity.World
         public int SpanCount => _data != null ? _data.SpanCount : 0;
 
         /// <summary>
+        /// Indicates whether this bake stores island-local coordinates (<c>SurfaceMobility.DynamicIsland</c>)
+        /// rather than static world coordinates (see ADR-007 section 3.1.1).
+        /// </summary>
+        public bool IsLocalSpace => _data != null && _data.Header.IsLocalSpace;
+
+        /// <summary>
         /// Monotonic runtime revision incremented whenever <see cref="SetBakedData"/> or <see cref="Clear"/> runs.
         /// </summary>
         public int Revision => _revision;

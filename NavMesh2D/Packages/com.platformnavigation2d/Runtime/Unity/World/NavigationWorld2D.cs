@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Tony. Licensed under the MIT License.
 // Package: com.platformnavigation2d
-// Purpose: Scene runtime facade managing surface graphs, pooled A* contexts, and zero-GC path queries.
+// Purpose: Scene runtime facade managing composite dynamic worlds, islands, obstacles, and zero-GC queries.
 
 using System;
 using System.Collections.Generic;
@@ -15,15 +15,17 @@ using PlatformNavigation2D.Unity.Components;
 namespace PlatformNavigation2D.Unity.World
 {
     /// <summary>
-    /// Scene runtime service linking active <see cref="NavigationSurface2D"/> components, an optional
-    /// <see cref="NavigationAreaCatalog2D"/>, cached per-profile <see cref="SurfaceGraph"/> instances,
-    /// and a reusable <see cref="PathQueryContext"/> for zero-GC spatial sampling and A* pathfinding
-    /// (see ADR-005 section 3.5).
+    /// Scene runtime service linking active <see cref="NavigationSurface2D"/> components (static and
+    /// <see cref="SurfaceMobility.DynamicIsland"/>), <see cref="NavigationObstacle2D"/> blockers,
+    /// an optional <see cref="NavigationAreaCatalog2D"/>, per-profile <see cref="DynamicNavigationWorld"/>
+    /// instances, and a reusable <see cref="PathQueryContext"/> for zero-GC spatial sampling and A*
+    /// pathfinding (see ADR-005 section 3.5 and ADR-007 section 3.5.3).
     /// </summary>
     /// <remarks>
-    /// Intentionally defines no per-frame <c>Update</c> loop and resets static registries on
-    /// <see cref="RuntimeInitializeLoadType.SubsystemRegistration"/> for safe execution when
-    /// Unity Enter Play Mode Options disable domain reload.
+    /// Intentionally defines no per-frame <c>Update</c> loop. Dynamic updates are batched lazily at most
+    /// once per frame via <see cref="EnsureDynamicStateFlushedForCurrentFrame"/> or applied immediately via
+    /// <see cref="FlushDynamicUpdates"/>. Static registries reset on
+    /// <see cref="RuntimeInitializeLoadType.SubsystemRegistration"/> for disabled domain reload safety.
     /// </remarks>
     [DisallowMultipleComponent]
     [AddComponentMenu("Platform Navigation 2D/Navigation World 2D")]
@@ -31,10 +33,14 @@ namespace PlatformNavigation2D.Unity.World
     {
         private static readonly List<NavigationWorld2D> ActiveWorlds = new List<NavigationWorld2D>();
         private static readonly List<NavigationSurface2D> SceneSurfaces = new List<NavigationSurface2D>();
+        private static readonly List<NavigationObstacle2D> SceneObstacles = new List<NavigationObstacle2D>();
 
         [Header("World Sources")]
         [Tooltip("Optional explicit list of NavigationSurface2D components managed by this world.")]
         [SerializeField] private NavigationSurface2D[] _surfaces = Array.Empty<NavigationSurface2D>();
+
+        [Tooltip("Optional explicit list of NavigationObstacle2D components managed by this world.")]
+        [SerializeField] private NavigationObstacle2D[] _obstacles = Array.Empty<NavigationObstacle2D>();
 
         [Tooltip("Optional shared catalog defining navigation area names and base traversal cost multipliers.")]
         [SerializeField] private NavigationAreaCatalog2D _areaCatalog;
@@ -42,16 +48,42 @@ namespace PlatformNavigation2D.Unity.World
         [Tooltip("Automatically include enabled NavigationSurface2D components from loaded scenes.")]
         [SerializeField] private bool _autoCollectActiveSurfaces = true;
 
+        [Tooltip("Automatically include enabled NavigationObstacle2D components from loaded scenes.")]
+        [SerializeField] private bool _autoCollectActiveObstacles = true;
+
         [Tooltip("Build and cache a runtime SurfaceGraph on demand if a baked variant is missing.")]
         [SerializeField] private bool _allowRuntimeGraphFallback = true;
+
+        [Header("Dynamic Bridges (ADR-007)")]
+        [Tooltip("Maximum horizontal docking gap between islands in world units for automatic bridges.")]
+        [Min(0f)]
+        [SerializeField] private float _bridgeMaxHorizontalGap = DynamicBridgeConfig.DefaultMaxHorizontalGap;
+
+        [Tooltip("Maximum vertical delta classified as a flat Walk bridge between islands.")]
+        [Min(0f)]
+        [SerializeField] private float _bridgeWalkMaxVerticalDelta = DynamicBridgeConfig.DefaultWalkMaxVerticalDelta;
+
+        [Tooltip("Synthesize one-way automatic Drop bridges from higher islands onto lower islands.")]
+        [SerializeField] private bool _bridgeAllowAutoDrop = false;
+
+        [Tooltip("Maximum downward drop height in world units when automatic Drop bridges are enabled.")]
+        [Min(0f)]
+        [SerializeField] private float _bridgeMaxAutoDropHeight = DynamicBridgeConfig.DefaultMaxAutoDropHeight;
 
         private readonly SurfacePathfinder _pathfinder = new SurfacePathfinder();
         private readonly SurfaceGraphBuilder _graphBuilder = new SurfaceGraphBuilder();
         private readonly PathQueryContext _queryContext = new PathQueryContext();
         private readonly List<NavigationSurface2D> _resolvedSurfaces = new List<NavigationSurface2D>();
-        private readonly List<SurfaceGraphCacheEntry> _graphCache = new List<SurfaceGraphCacheEntry>();
+        private readonly List<NavigationObstacle2D> _resolvedObstacles = new List<NavigationObstacle2D>();
+        private readonly List<DynamicWorldEntry> _dynamicWorlds = new List<DynamicWorldEntry>();
+        private readonly List<SharedBakedGraphEntry> _sharedBakedGraphs = new List<SharedBakedGraphEntry>();
         private readonly List<DirectedSurfaceSpan> _fallbackSpanScratch = new List<DirectedSurfaceSpan>();
         private readonly List<RawOffMeshLink2D> _fallbackLinkScratch = new List<RawOffMeshLink2D>();
+
+        private int _lastFlushedFrame = -1;
+        private bool _hasFlushedAtLeastOnce;
+        private bool _surfacesDiscoveredInEditMode;
+        private bool _obstaclesDiscoveredInEditMode;
 
         /// <summary>
         /// First currently active <see cref="NavigationWorld2D"/> in loaded scenes, or <c>null</c>.
@@ -86,6 +118,24 @@ namespace PlatformNavigation2D.Unity.World
         }
 
         /// <summary>
+        /// When <c>true</c>, active <see cref="NavigationObstacle2D"/> components are registered automatically.
+        /// </summary>
+        public bool AutoCollectActiveObstacles
+        {
+            get => _autoCollectActiveObstacles;
+            set
+            {
+                if (_autoCollectActiveObstacles == value)
+                {
+                    return;
+                }
+
+                _autoCollectActiveObstacles = value;
+                RebuildResolvedObstacleList();
+            }
+        }
+
+        /// <summary>
         /// When <c>true</c>, missing baked graph variants are constructed on demand and cached.
         /// </summary>
         public bool AllowRuntimeGraphFallback
@@ -93,6 +143,17 @@ namespace PlatformNavigation2D.Unity.World
             get => _allowRuntimeGraphFallback;
             set => _allowRuntimeGraphFallback = value;
         }
+
+        /// <summary>
+        /// Effective <see cref="DynamicBridgeConfig"/> used when constructing per-profile
+        /// <see cref="DynamicNavigationWorld"/> instances.
+        /// </summary>
+        public DynamicBridgeConfig BridgeConfig => new DynamicBridgeConfig(
+            maxHorizontalGap: _bridgeMaxHorizontalGap,
+            walkMaxVerticalDelta: _bridgeWalkMaxVerticalDelta,
+            maxStepHeightOverride: 0f,
+            allowAutoDropBridges: _bridgeAllowAutoDrop,
+            maxAutoDropHeight: _bridgeMaxAutoDropHeight);
 
         /// <summary>
         /// Read-only list of <see cref="NavigationSurface2D"/> components currently attached to this world.
@@ -106,11 +167,24 @@ namespace PlatformNavigation2D.Unity.World
             }
         }
 
+        /// <summary>
+        /// Read-only list of <see cref="NavigationObstacle2D"/> components currently attached to this world.
+        /// </summary>
+        public IReadOnlyList<NavigationObstacle2D> RegisteredObstacles
+        {
+            get
+            {
+                EnsureResolvedObstaclesReady();
+                return _resolvedObstacles;
+            }
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticRegistries()
         {
             ActiveWorlds.Clear();
             SceneSurfaces.Clear();
+            SceneObstacles.Clear();
         }
 
         private void OnEnable()
@@ -121,6 +195,7 @@ namespace PlatformNavigation2D.Unity.World
             }
 
             RebuildResolvedSurfaceList();
+            RebuildResolvedObstacleList();
         }
 
         private void OnDisable()
@@ -135,6 +210,13 @@ namespace PlatformNavigation2D.Unity.World
             ClearInstanceState();
         }
 
+        private void OnValidate()
+        {
+            _bridgeMaxHorizontalGap = Mathf.Max(0f, _bridgeMaxHorizontalGap);
+            _bridgeWalkMaxVerticalDelta = Mathf.Max(0f, _bridgeWalkMaxVerticalDelta);
+            _bridgeMaxAutoDropHeight = Mathf.Max(0f, _bridgeMaxAutoDropHeight);
+        }
+
         /// <summary>
         /// Replaces the explicit inspector surface list and rebuilds the active surface registry.
         /// </summary>
@@ -143,6 +225,17 @@ namespace PlatformNavigation2D.Unity.World
         {
             _surfaces = surfaces ?? Array.Empty<NavigationSurface2D>();
             RebuildResolvedSurfaceList();
+            InvalidateCache();
+        }
+
+        /// <summary>
+        /// Replaces the explicit inspector obstacle list and rebuilds the active obstacle registry.
+        /// </summary>
+        /// <param name="obstacles">Explicit obstacle array (may be <c>null</c> or empty).</param>
+        public void SetObstacles(NavigationObstacle2D[] obstacles)
+        {
+            _obstacles = obstacles ?? Array.Empty<NavigationObstacle2D>();
+            RebuildResolvedObstacleList();
             InvalidateCache();
         }
 
@@ -161,10 +254,12 @@ namespace PlatformNavigation2D.Unity.World
             {
                 _resolvedSurfaces.Add(surface);
             }
+
+            MarkSurfaceActiveStateInWorlds(surface, isActive: surface.isActiveAndEnabled);
         }
 
         /// <summary>
-        /// Unregisters a <see cref="NavigationSurface2D"/> and drops its cached graphs from this world.
+        /// Unregisters a <see cref="NavigationSurface2D"/> and marks its island for removal on the next flush.
         /// </summary>
         /// <param name="surface">Surface component to remove.</param>
         public void UnregisterSurface(NavigationSurface2D surface)
@@ -175,35 +270,114 @@ namespace PlatformNavigation2D.Unity.World
             }
 
             _resolvedSurfaces.Remove(surface);
-            RemoveCachedGraphsForSurface(surface);
+            MarkSurfaceForRemovalInWorlds(surface);
         }
 
         /// <summary>
-        /// Clears all cached <see cref="SurfaceGraph"/> entries so the next query reloads or rebuilds them.
+        /// Explicitly registers a <see cref="NavigationObstacle2D"/> with this world.
+        /// </summary>
+        /// <param name="obstacle">Obstacle component to register (ignored if <c>null</c>).</param>
+        public void RegisterObstacle(NavigationObstacle2D obstacle)
+        {
+            if (obstacle == null)
+            {
+                return;
+            }
+
+            if (!_resolvedObstacles.Contains(obstacle))
+            {
+                _resolvedObstacles.Add(obstacle);
+            }
+
+            MarkObstacleBlockingDirtyInWorlds(obstacle);
+        }
+
+        /// <summary>
+        /// Unregisters a <see cref="NavigationObstacle2D"/> and marks it for removal on the next flush.
+        /// </summary>
+        /// <param name="obstacle">Obstacle component to remove.</param>
+        public void UnregisterObstacle(NavigationObstacle2D obstacle)
+        {
+            if (obstacle == null)
+            {
+                return;
+            }
+
+            _resolvedObstacles.Remove(obstacle);
+            MarkObstacleForRemovalInWorlds(obstacle);
+        }
+
+        /// <summary>
+        /// Clears all cached <see cref="DynamicNavigationWorld"/> and shared baked graph entries so the next
+        /// query reloads or rebuilds them from current surfaces and obstacles.
         /// </summary>
         public void InvalidateCache()
         {
-            _graphCache.Clear();
+            _dynamicWorlds.Clear();
+            _sharedBakedGraphs.Clear();
+            _hasFlushedAtLeastOnce = false;
+            _lastFlushedFrame = -1;
         }
 
         /// <summary>
-        /// Toggles an off-mesh link's runtime enabled state across all cached <see cref="SurfaceGraph"/>
-        /// variants matching <paramref name="linkSourceId"/> in <c>O(1)</c> per graph with 0 B GC
-        /// (see ADR-006 section 3.3.5).
+        /// Lazily applies pending dynamic island transforms, local rebuilds, and obstacle toggles at most once
+        /// per frame (<c>O(1)</c>, 0 B GC on repeat calls within the same frame; see ADR-007 section 3.5.3).
+        /// </summary>
+        /// <returns><c>true</c> if a flush ran and changed world topology; otherwise <c>false</c>.</returns>
+        public bool EnsureDynamicStateFlushedForCurrentFrame()
+        {
+            if (Application.isPlaying && _hasFlushedAtLeastOnce && _lastFlushedFrame == Time.frameCount)
+            {
+                return false;
+            }
+
+            return FlushDynamicUpdates();
+        }
+
+        /// <summary>
+        /// Polls all registered <see cref="SurfaceMobility.DynamicIsland"/> surfaces and
+        /// <see cref="NavigationObstacle2D"/> blockers and applies all queued changes in a single batch across
+        /// every active per-profile <see cref="DynamicNavigationWorld"/> (0 B GC on idle frames and stationary
+        /// obstacle toggles; see ADR-007 section 3.5.3).
+        /// </summary>
+        /// <returns><c>true</c> if any cached world's topology version incremented; otherwise <c>false</c>.</returns>
+        public bool FlushDynamicUpdates()
+        {
+            EnsureResolvedSurfacesReady();
+            EnsureResolvedObstaclesReady();
+            PollDynamicTransformsOnce();
+
+            bool anyWorldChanged = false;
+            for (int i = 0; i < _dynamicWorlds.Count; i++)
+            {
+                if (FlushDynamicWorldEntry(_dynamicWorlds[i]))
+                {
+                    anyWorldChanged = true;
+                }
+            }
+
+            _lastFlushedFrame = Time.frameCount;
+            _hasFlushedAtLeastOnce = true;
+            return anyWorldChanged;
+        }
+
+        /// <summary>
+        /// Toggles an off-mesh link's runtime enabled state across all cached <see cref="DynamicNavigationWorld"/>
+        /// instances matching <paramref name="linkSourceId"/> in <c>O(1)</c> per island with 0 B GC
+        /// (see ADR-006 section 3.3.5 and ADR-007).
         /// </summary>
         /// <param name="linkSourceId">Originating <see cref="NavigationLink2D"/> instance ID.</param>
         /// <param name="enabled">Desired runtime enabled state.</param>
-        /// <returns><c>true</c> if at least one cached graph updated its link state; otherwise <c>false</c>.</returns>
+        /// <returns><c>true</c> if at least one cached island updated its link state; otherwise <c>false</c>.</returns>
         public bool SetLinkEnabledBySourceId(int linkSourceId, bool enabled)
         {
             bool changedAny = false;
-            for (int i = 0; i < _graphCache.Count; i++)
+            for (int i = 0; i < _dynamicWorlds.Count; i++)
             {
-                SurfaceGraph graph = _graphCache[i].Graph;
-                if (graph != null
-                    && graph.TryFindLinkBySourceId(linkSourceId, out int linkId)
-                    && graph.SetLinkEnabled(linkId, enabled))
+                DynamicNavigationWorld dynamicWorld = _dynamicWorlds[i].World;
+                if (dynamicWorld.SetLinkEnabledBySourceId(linkSourceId, enabled))
                 {
+                    dynamicWorld.FlushPendingUpdates();
                     changedAny = true;
                 }
             }
@@ -212,9 +386,9 @@ namespace PlatformNavigation2D.Unity.World
         }
 
         /// <summary>
-        /// Toggles an off-mesh link's runtime enabled state across all cached <see cref="SurfaceGraph"/>
-        /// variants, matching first by <paramref name="linkSourceId"/> and falling back to anchor proximity
-        /// so toggles remain valid across Unity restarts and player builds (0 B GC).
+        /// Toggles an off-mesh link's runtime enabled state across all cached <see cref="DynamicNavigationWorld"/>
+        /// instances, matching first by <paramref name="linkSourceId"/> and falling back to anchor proximity so
+        /// toggles remain valid across Unity restarts and player builds (0 B GC).
         /// </summary>
         /// <param name="linkSourceId">Originating <see cref="NavigationLink2D"/> instance ID.</param>
         /// <param name="worldStart">World-space start anchor position.</param>
@@ -222,7 +396,7 @@ namespace PlatformNavigation2D.Unity.World
         /// <param name="kind">Semantic traversal kind of the link.</param>
         /// <param name="maxSnapDistance">Maximum anchor tolerance in world units for fallback matching.</param>
         /// <param name="enabled">Desired runtime enabled state.</param>
-        /// <returns><c>true</c> if at least one cached graph updated its link state; otherwise <c>false</c>.</returns>
+        /// <returns><c>true</c> if at least one cached island updated its link state; otherwise <c>false</c>.</returns>
         public bool SetLinkEnabled(
             int linkSourceId,
             Vector2 worldStart,
@@ -240,30 +414,47 @@ namespace PlatformNavigation2D.Unity.World
             float maxDistSq = tolerance * tolerance;
             bool changedAny = false;
 
-            for (int i = 0; i < _graphCache.Count; i++)
+            for (int i = 0; i < _dynamicWorlds.Count; i++)
             {
-                SurfaceGraph graph = _graphCache[i].Graph;
-                if (graph == null)
-                {
-                    continue;
-                }
+                DynamicNavigationWorld dynamicWorld = _dynamicWorlds[i].World;
+                bool worldChanged = false;
+                int islandCount = dynamicWorld.IslandCount;
 
-                int linkCount = graph.LinkCount;
-                for (int linkId = 0; linkId < linkCount; linkId++)
+                for (int islandIdx = 0; islandIdx < islandCount; islandIdx++)
                 {
-                    OffMeshLink2D link = graph.GetLink(linkId);
-                    if (link.Kind != kind)
+                    NavigationIsland island = dynamicWorld.GetIslandAt(islandIdx);
+                    SurfaceGraph graph = island.LocalGraph;
+                    if (graph == null)
                     {
                         continue;
                     }
 
-                    if ((link.StartSurface.Position - worldStart).sqrMagnitude <= maxDistSq
-                        && (link.EndSurface.Position - worldEnd).sqrMagnitude <= maxDistSq
-                        && graph.SetLinkEnabled(linkId, enabled))
+                    IslandTransform2D transform2D = island.Transform;
+                    int linkCount = graph.LinkCount;
+                    for (int linkId = 0; linkId < linkCount; linkId++)
                     {
-                        changedAny = true;
-                        break;
+                        OffMeshLink2D link = graph.GetLink(linkId);
+                        if (link.Kind != kind)
+                        {
+                            continue;
+                        }
+
+                        Vector2 linkStartWorld = transform2D.LocalToWorldPoint(link.StartSurface.Position);
+                        Vector2 linkEndWorld = transform2D.LocalToWorldPoint(link.EndSurface.Position);
+                        if ((linkStartWorld - worldStart).sqrMagnitude <= maxDistSq
+                            && (linkEndWorld - worldEnd).sqrMagnitude <= maxDistSq
+                            && dynamicWorld.SetIslandLinkEnabled(island.IslandId, linkId, enabled))
+                        {
+                            worldChanged = true;
+                            changedAny = true;
+                            break;
+                        }
                     }
+                }
+
+                if (worldChanged)
+                {
+                    dynamicWorld.FlushPendingUpdates();
                 }
             }
 
@@ -271,50 +462,124 @@ namespace PlatformNavigation2D.Unity.World
         }
 
         /// <summary>
-        /// Returns the current graph topology version and bake asset revision for <paramref name="agentType"/>
-        /// in <c>O(1)</c> with 0 B GC so agents can detect stale paths (see ADR-006 section 3.3.5).
+        /// Returns the current composite world topology version and combined bake revision for
+        /// <paramref name="agentType"/> in <c>O(1)</c> with 0 B GC (see ADR-006 / ADR-007).
         /// </summary>
         /// <param name="agentType">
         /// Target agent type asset, or <c>null</c> to use <see cref="AgentProfile.DefaultGroundWalker"/>.
         /// </param>
-        /// <param name="topologyVersion">Current <see cref="SurfaceGraph.TopologyVersion"/>.</param>
-        /// <param name="bakeRevision">
-        /// Current <see cref="NavigationBakeAsset2D.Revision"/> (or <c>0</c> if unbaked).
-        /// </param>
-        /// <returns><c>true</c> if a matching graph is resolved; otherwise <c>false</c>.</returns>
+        /// <param name="topologyVersion">Current <see cref="DynamicNavigationWorld.WorldTopologyVersion"/>.</param>
+        /// <param name="bakeRevision">Combined revision across registered baked assets.</param>
+        /// <returns><c>true</c> if a matching dynamic world is resolved; otherwise <c>false</c>.</returns>
         public bool TryGetGraphTopologyVersion(
+            NavigationAgentType2D agentType,
+            out int topologyVersion,
+            out int bakeRevision)
+        {
+            return TryGetWorldTopologyVersion(agentType, out topologyVersion, out bakeRevision);
+        }
+
+        /// <summary>
+        /// Returns the current composite <see cref="DynamicNavigationWorld.WorldTopologyVersion"/> and combined
+        /// bake revision for <paramref name="agentType"/> in <c>O(1)</c> with 0 B GC (see ADR-007 section 3.5.4).
+        /// </summary>
+        /// <param name="agentType">
+        /// Target agent type asset, or <c>null</c> to use <see cref="AgentProfile.DefaultGroundWalker"/>.
+        /// </param>
+        /// <param name="topologyVersion">Current <see cref="DynamicNavigationWorld.WorldTopologyVersion"/>.</param>
+        /// <param name="bakeRevision">Combined revision across registered baked assets.</param>
+        /// <returns><c>true</c> if a matching dynamic world is resolved; otherwise <c>false</c>.</returns>
+        public bool TryGetWorldTopologyVersion(
             NavigationAgentType2D agentType,
             out int topologyVersion,
             out int bakeRevision)
         {
             AgentProfile profile = ResolveProfile(agentType);
             BakeHash128 profileHash = ResolveProfileHash(agentType, profile);
-            EnsureResolvedSurfacesReady();
+            return TryGetWorldTopologyVersionInternal(profile, profileHash, out topologyVersion, out bakeRevision);
+        }
 
-            for (int i = 0; i < _resolvedSurfaces.Count; i++)
+        /// <summary>
+        /// Returns the current composite <see cref="DynamicNavigationWorld.WorldTopologyVersion"/> and combined
+        /// bake revision for <paramref name="profile"/> in <c>O(1)</c> with 0 B GC.
+        /// </summary>
+        /// <param name="profile">Core agent profile.</param>
+        /// <param name="topologyVersion">Current <see cref="DynamicNavigationWorld.WorldTopologyVersion"/>.</param>
+        /// <param name="bakeRevision">Combined revision across registered baked assets.</param>
+        /// <returns><c>true</c> if a matching dynamic world is resolved; otherwise <c>false</c>.</returns>
+        public bool TryGetWorldTopologyVersion(
+            in AgentProfile profile,
+            out int topologyVersion,
+            out int bakeRevision)
+        {
+            BakeHash128 profileHash = profile.ComputeBakeProfileHash();
+            return TryGetWorldTopologyVersionInternal(profile, profileHash, out topologyVersion, out bakeRevision);
+        }
+
+        /// <summary>
+        /// Retrieves the composite <see cref="DynamicNavigationWorld"/> matching <paramref name="agentType"/>
+        /// (0 B GC after warmup; see ADR-007 section 3.5.3).
+        /// </summary>
+        /// <param name="agentType">
+        /// Target agent type asset, or <c>null</c> to use <see cref="AgentProfile.DefaultGroundWalker"/>.
+        /// </param>
+        /// <param name="dynamicWorld">Resolved composite world, or <c>null</c>.</param>
+        /// <returns><c>true</c> if a world with at least one island is available; otherwise <c>false</c>.</returns>
+        public bool TryGetDynamicWorld(NavigationAgentType2D agentType, out DynamicNavigationWorld dynamicWorld)
+        {
+            AgentProfile profile = ResolveProfile(agentType);
+            BakeHash128 profileHash = ResolveProfileHash(agentType, profile);
+            return TryGetDynamicWorldInternal(profile, profileHash, out dynamicWorld);
+        }
+
+        /// <summary>
+        /// Retrieves the composite <see cref="DynamicNavigationWorld"/> matching <paramref name="profile"/>
+        /// (0 B GC after warmup).
+        /// </summary>
+        /// <param name="profile">Target core agent profile.</param>
+        /// <param name="dynamicWorld">Resolved composite world, or <c>null</c>.</param>
+        /// <returns><c>true</c> if a world with at least one island is available; otherwise <c>false</c>.</returns>
+        public bool TryGetDynamicWorld(in AgentProfile profile, out DynamicNavigationWorld dynamicWorld)
+        {
+            BakeHash128 profileHash = profile.ComputeBakeProfileHash();
+            return TryGetDynamicWorldInternal(profile, profileHash, out dynamicWorld);
+        }
+
+        /// <summary>
+        /// Resolves the scene <see cref="NavigationSurface2D"/> owning <paramref name="islandId"/> inside
+        /// <paramref name="dynamicWorld"/> (0 B GC).
+        /// </summary>
+        /// <param name="dynamicWorld">Composite world containing the island.</param>
+        /// <param name="islandId">Island identifier to map back to a scene surface.</param>
+        /// <param name="surface">Owning <see cref="NavigationSurface2D"/> when found; otherwise <c>null</c>.</param>
+        /// <returns><c>true</c> if a matching surface is bound; otherwise <c>false</c>.</returns>
+        public bool TryGetSurfaceForIsland(
+            DynamicNavigationWorld dynamicWorld,
+            int islandId,
+            out NavigationSurface2D surface)
+        {
+            if (dynamicWorld != null)
             {
-                NavigationSurface2D surface = _resolvedSurfaces[i];
-                if (surface == null)
+                for (int i = 0; i < _dynamicWorlds.Count; i++)
                 {
-                    continue;
-                }
+                    DynamicWorldEntry entry = _dynamicWorlds[i];
+                    if (!ReferenceEquals(entry.World, dynamicWorld))
+                    {
+                        continue;
+                    }
 
-                if (TryResolveSurfaceGraph(surface, profile, profileHash, out SurfaceGraph graph))
-                {
-                    topologyVersion = graph.TopologyVersion;
-                    bakeRevision = surface.BakedAsset != null ? surface.BakedAsset.Revision : 0;
-                    return true;
+                    return TryFindSurfaceForIsland(entry, islandId, out surface);
                 }
             }
 
-            topologyVersion = 0;
-            bakeRevision = 0;
+            surface = null;
             return false;
         }
 
         /// <summary>
-        /// Pre-loads or builds cached graphs for all active surfaces and warms the internal
-        /// <see cref="PathQueryContext"/> capacity to guarantee 0 B GC on subsequent queries.
+        /// Pre-loads or builds the composite <see cref="DynamicNavigationWorld"/> for all active surfaces and
+        /// obstacles, performs an initial dynamic flush, and warms internal query capacity to guarantee 0 B GC
+        /// on subsequent queries and obstacle toggles.
         /// </summary>
         /// <param name="agentType">
         /// Optional agent type to warm; when <c>null</c>, warms <see cref="AgentProfile.DefaultGroundWalker"/>.
@@ -322,44 +587,24 @@ namespace PlatformNavigation2D.Unity.World
         public void Warmup(NavigationAgentType2D agentType = null)
         {
             AgentProfile profile = ResolveProfile(agentType);
-            Warmup(profile);
+            BakeHash128 profileHash = ResolveProfileHash(agentType, profile);
+            WarmupInternal(profile, profileHash);
         }
 
         /// <summary>
-        /// Pre-loads or builds cached graphs for all active surfaces for <paramref name="profile"/>
-        /// and warms the internal <see cref="PathQueryContext"/> capacity.
+        /// Pre-loads or builds the composite <see cref="DynamicNavigationWorld"/> for <paramref name="profile"/>
+        /// and warms internal query capacity for 0 B GC steady-state execution.
         /// </summary>
         /// <param name="profile">Core agent profile to warm.</param>
         public void Warmup(in AgentProfile profile)
         {
-            EnsureResolvedSurfacesReady();
             BakeHash128 profileHash = profile.ComputeBakeProfileHash();
-            int maxNodes = 0;
-
-            for (int i = 0; i < _resolvedSurfaces.Count; i++)
-            {
-                NavigationSurface2D surface = _resolvedSurfaces[i];
-                if (surface == null)
-                {
-                    continue;
-                }
-
-                if (TryResolveSurfaceGraph(surface, profile, profileHash, out SurfaceGraph graph)
-                    && graph.NodeCount > maxNodes)
-                {
-                    maxNodes = graph.NodeCount;
-                }
-            }
-
-            if (maxNodes > 0)
-            {
-                _queryContext.EnsureCapacity(maxNodes);
-            }
+            WarmupInternal(profile, profileHash);
         }
 
         /// <summary>
-        /// Retrieves the cached or baked <see cref="SurfaceGraph"/> matching <paramref name="agentType"/>
-        /// from the first registered active surface.
+        /// Retrieves the backing <see cref="SurfaceGraph"/> of the primary static (or first active) surface
+        /// matching <paramref name="agentType"/>.
         /// </summary>
         /// <param name="agentType">
         /// Target agent type asset, or <c>null</c> to use <see cref="AgentProfile.DefaultGroundWalker"/>.
@@ -370,12 +615,12 @@ namespace PlatformNavigation2D.Unity.World
         {
             AgentProfile profile = ResolveProfile(agentType);
             BakeHash128 profileHash = ResolveProfileHash(agentType, profile);
-            return TryGetGraphInternal(profile, profileHash, out graph);
+            return TryGetPrimaryGraphInternal(profile, profileHash, out graph);
         }
 
         /// <summary>
-        /// Retrieves the cached or baked <see cref="SurfaceGraph"/> matching <paramref name="profile"/>
-        /// from the first registered active surface.
+        /// Retrieves the backing <see cref="SurfaceGraph"/> of the primary static (or first active) surface
+        /// matching <paramref name="profile"/>.
         /// </summary>
         /// <param name="profile">Target core agent profile.</param>
         /// <param name="graph">Resolved <see cref="SurfaceGraph"/> when found; otherwise <c>null</c>.</param>
@@ -383,12 +628,13 @@ namespace PlatformNavigation2D.Unity.World
         public bool TryGetGraph(in AgentProfile profile, out SurfaceGraph graph)
         {
             BakeHash128 profileHash = profile.ComputeBakeProfileHash();
-            return TryGetGraphInternal(profile, profileHash, out graph);
+            return TryGetPrimaryGraphInternal(profile, profileHash, out graph);
         }
 
         /// <summary>
-        /// Projects <paramref name="worldPosition"/> onto the nearest walkable surface permitted by
-        /// <paramref name="agentType"/> within <paramref name="maxDistance"/> (strictly 0 B GC after warmup).
+        /// Projects <paramref name="worldPosition"/> onto the nearest walkable, unblocked surface across all
+        /// active static and dynamic islands permitted by <paramref name="agentType"/> within
+        /// <paramref name="maxDistance"/> (strictly 0 B GC after warmup).
         /// </summary>
         /// <param name="worldPosition">Query position in 2D world coordinates.</param>
         /// <param name="agentType">
@@ -411,8 +657,9 @@ namespace PlatformNavigation2D.Unity.World
         }
 
         /// <summary>
-        /// Projects <paramref name="worldPosition"/> onto the nearest walkable surface permitted by
-        /// <paramref name="profile"/> within <paramref name="maxDistance"/> (strictly 0 B GC after warmup).
+        /// Projects <paramref name="worldPosition"/> onto the nearest walkable, unblocked surface across all
+        /// active static and dynamic islands permitted by <paramref name="profile"/> within
+        /// <paramref name="maxDistance"/> (strictly 0 B GC after warmup).
         /// </summary>
         /// <param name="worldPosition">Query position in 2D world coordinates.</param>
         /// <param name="profile">Core agent profile specifying structural graph class and runtime area mask.</param>
@@ -432,9 +679,9 @@ namespace PlatformNavigation2D.Unity.World
         }
 
         /// <summary>
-        /// Calculates an optimal 2D surface path from <paramref name="start"/> to <paramref name="destination"/>
-        /// for <paramref name="agentType"/> into a reusable <paramref name="resultBuffer"/>
-        /// (strictly 0 B GC after warmup).
+        /// Calculates an optimal multi-island 2D surface path from <paramref name="start"/> to
+        /// <paramref name="destination"/> for <paramref name="agentType"/> into a reusable
+        /// <paramref name="resultBuffer"/> (strictly 0 B GC after warmup).
         /// </summary>
         /// <param name="start">World-space path start position.</param>
         /// <param name="destination">World-space path destination position.</param>
@@ -477,9 +724,9 @@ namespace PlatformNavigation2D.Unity.World
         }
 
         /// <summary>
-        /// Calculates an optimal 2D surface path from <paramref name="start"/> to <paramref name="destination"/>
-        /// for <paramref name="profile"/> into a reusable <paramref name="resultBuffer"/>
-        /// (strictly 0 B GC after warmup).
+        /// Calculates an optimal multi-island 2D surface path from <paramref name="start"/> to
+        /// <paramref name="destination"/> for <paramref name="profile"/> into a reusable
+        /// <paramref name="resultBuffer"/> (strictly 0 B GC after warmup).
         /// </summary>
         /// <param name="start">World-space path start position.</param>
         /// <param name="destination">World-space path destination position.</param>
@@ -533,7 +780,7 @@ namespace PlatformNavigation2D.Unity.World
             for (int i = 0; i < ActiveWorlds.Count; i++)
             {
                 NavigationWorld2D world = ActiveWorlds[i];
-                if (world != null && world._autoCollectActiveSurfaces)
+                if (world != null && (world._autoCollectActiveSurfaces || world.IsExplicitSurface(surface)))
                 {
                     world.RegisterSurface(surface);
                 }
@@ -552,30 +799,236 @@ namespace PlatformNavigation2D.Unity.World
             for (int i = 0; i < ActiveWorlds.Count; i++)
             {
                 NavigationWorld2D world = ActiveWorlds[i];
-                if (world != null && world._autoCollectActiveSurfaces && !world.IsExplicitSurface(surface))
+                if (world == null)
+                {
+                    continue;
+                }
+
+                if (world._autoCollectActiveSurfaces && !world.IsExplicitSurface(surface))
+                {
+                    world._resolvedSurfaces.Remove(surface);
+                }
+
+                // Deactivate the island without discarding its pooled binding so re-enabling is 0 B GC.
+                world.MarkSurfaceActiveStateInWorlds(surface, isActive: false);
+            }
+        }
+
+        internal static void NotifySurfaceDestroyed(NavigationSurface2D surface)
+        {
+            if (surface == null)
+            {
+                return;
+            }
+
+            SceneSurfaces.Remove(surface);
+
+            for (int i = 0; i < ActiveWorlds.Count; i++)
+            {
+                NavigationWorld2D world = ActiveWorlds[i];
+                if (world != null)
                 {
                     world.UnregisterSurface(surface);
                 }
             }
         }
 
-        private bool TryGetGraphInternal(
-            in AgentProfile profile,
-            BakeHash128 profileHash,
-            out SurfaceGraph graph)
+        internal static void NotifySurfaceLocalRebuildRequested(NavigationSurface2D surface)
         {
-            EnsureResolvedSurfacesReady();
-
-            for (int i = 0; i < _resolvedSurfaces.Count; i++)
+            if (surface == null)
             {
-                NavigationSurface2D surface = _resolvedSurfaces[i];
-                if (surface == null)
+                return;
+            }
+
+            for (int i = 0; i < ActiveWorlds.Count; i++)
+            {
+                NavigationWorld2D world = ActiveWorlds[i];
+                if (world != null)
+                {
+                    world.MarkSurfaceLocalRebuildInWorlds(surface);
+                }
+            }
+        }
+
+        internal static void NotifyObstacleEnabled(NavigationObstacle2D obstacle)
+        {
+            if (obstacle == null)
+            {
+                return;
+            }
+
+            if (!SceneObstacles.Contains(obstacle))
+            {
+                SceneObstacles.Add(obstacle);
+            }
+
+            for (int i = 0; i < ActiveWorlds.Count; i++)
+            {
+                NavigationWorld2D world = ActiveWorlds[i];
+                if (world != null && (world._autoCollectActiveObstacles || world.IsExplicitObstacle(obstacle)))
+                {
+                    world.RegisterObstacle(obstacle);
+                }
+            }
+        }
+
+        internal static void NotifyObstacleDisabled(NavigationObstacle2D obstacle)
+        {
+            if (obstacle == null)
+            {
+                return;
+            }
+
+            SceneObstacles.Remove(obstacle);
+
+            for (int i = 0; i < ActiveWorlds.Count; i++)
+            {
+                NavigationWorld2D world = ActiveWorlds[i];
+                if (world == null)
                 {
                     continue;
                 }
 
-                if (TryResolveSurfaceGraph(surface, profile, profileHash, out graph))
+                if (world._autoCollectActiveObstacles && !world.IsExplicitObstacle(obstacle))
                 {
+                    world._resolvedObstacles.Remove(obstacle);
+                }
+
+                world.MarkObstacleBlockingDirtyInWorlds(obstacle);
+            }
+        }
+
+        internal static void NotifyObstacleDestroyed(NavigationObstacle2D obstacle)
+        {
+            if (obstacle == null)
+            {
+                return;
+            }
+
+            SceneObstacles.Remove(obstacle);
+
+            for (int i = 0; i < ActiveWorlds.Count; i++)
+            {
+                NavigationWorld2D world = ActiveWorlds[i];
+                if (world != null)
+                {
+                    world.UnregisterObstacle(obstacle);
+                }
+            }
+        }
+
+        internal static void NotifyObstacleBlockingChanged(NavigationObstacle2D obstacle)
+        {
+            if (obstacle == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < ActiveWorlds.Count; i++)
+            {
+                NavigationWorld2D world = ActiveWorlds[i];
+                if (world != null)
+                {
+                    world.MarkObstacleBlockingDirtyInWorlds(obstacle);
+                }
+            }
+        }
+
+        internal static void NotifyObstacleGeometryDirty(NavigationObstacle2D obstacle)
+        {
+            if (obstacle == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < ActiveWorlds.Count; i++)
+            {
+                NavigationWorld2D world = ActiveWorlds[i];
+                if (world != null)
+                {
+                    world.MarkObstacleGeometryDirtyInWorlds(obstacle);
+                }
+            }
+        }
+
+        private void WarmupInternal(in AgentProfile profile, BakeHash128 profileHash)
+        {
+            EnsureResolvedSurfacesReady();
+            EnsureResolvedObstaclesReady();
+            DynamicWorldEntry entry = GetOrCreateDynamicWorldEntry(profile, profileHash);
+            if (entry == null)
+            {
+                return;
+            }
+
+            FlushDynamicUpdates();
+            int totalNodes = entry.World.TotalNodeCount;
+            if (totalNodes > 0)
+            {
+                _queryContext.EnsureCapacity(totalNodes + 16);
+            }
+        }
+
+        private bool TryGetWorldTopologyVersionInternal(
+            in AgentProfile profile,
+            BakeHash128 profileHash,
+            out int topologyVersion,
+            out int bakeRevision)
+        {
+            DynamicWorldEntry entry = GetOrCreateDynamicWorldEntry(profile, profileHash);
+            if (entry == null || entry.World.IslandCount == 0)
+            {
+                topologyVersion = 0;
+                bakeRevision = 0;
+                return false;
+            }
+
+            topologyVersion = entry.World.WorldTopologyVersion;
+            bakeRevision = ComputeCombinedBakeRevision(entry);
+            return true;
+        }
+
+        private bool TryGetDynamicWorldInternal(
+            in AgentProfile profile,
+            BakeHash128 profileHash,
+            out DynamicNavigationWorld dynamicWorld)
+        {
+            DynamicWorldEntry entry = GetOrCreateDynamicWorldEntry(profile, profileHash);
+            if (entry == null || entry.World.IslandCount == 0)
+            {
+                dynamicWorld = null;
+                return false;
+            }
+
+            dynamicWorld = entry.World;
+            return true;
+        }
+
+        private bool TryGetPrimaryGraphInternal(
+            in AgentProfile profile,
+            BakeHash128 profileHash,
+            out SurfaceGraph graph)
+        {
+            DynamicWorldEntry entry = GetOrCreateDynamicWorldEntry(profile, profileHash);
+            if (entry == null)
+            {
+                graph = null;
+                return false;
+            }
+
+            if (entry.World.TryGetIsland(NavigationIsland.StaticIslandId, out NavigationIsland staticIsland)
+                && staticIsland.LocalGraph != null)
+            {
+                graph = staticIsland.LocalGraph;
+                return true;
+            }
+
+            for (int i = 0; i < entry.World.IslandCount; i++)
+            {
+                NavigationIsland island = entry.World.GetIslandAt(i);
+                if (island != null && island.LocalGraph != null)
+                {
+                    graph = island.LocalGraph;
                     return true;
                 }
             }
@@ -591,42 +1044,37 @@ namespace PlatformNavigation2D.Unity.World
             float maxDistance,
             out SurfaceSample2D hit)
         {
-            EnsureResolvedSurfacesReady();
+            EnsureDynamicStateFlushedForCurrentFrame();
             hit = SurfaceSample2D.Invalid;
-            float bestDistance = maxDistance;
-            bool found = false;
 
-            for (int i = 0; i < _resolvedSurfaces.Count; i++)
+            DynamicWorldEntry entry = GetOrCreateDynamicWorldEntry(profile, profileHash);
+            if (entry == null || entry.World.IslandCount == 0)
             {
-                NavigationSurface2D surface = _resolvedSurfaces[i];
-                if (surface == null)
-                {
-                    continue;
-                }
-
-                if (!TryResolveSurfaceGraph(surface, profile, profileHash, out SurfaceGraph graph))
-                {
-                    continue;
-                }
-
-                if (!graph.TryFindNearestSurfacePoint(
-                    worldPosition,
-                    bestDistance,
-                    profile.AreaMask,
-                    out SurfacePoint candidate))
-                {
-                    continue;
-                }
-
-                if (!found || candidate.Distance < bestDistance)
-                {
-                    bestDistance = candidate.Distance;
-                    hit = new SurfaceSample2D(candidate, surface);
-                    found = true;
-                }
+                return false;
             }
 
-            return found;
+            if (!entry.World.TryFindNearestSurfacePoint(
+                    worldPosition,
+                    maxDistance,
+                    profile.AreaMask,
+                    out WorldSurfacePoint projection))
+            {
+                return false;
+            }
+
+            TryFindSurfaceForIsland(entry, projection.IslandId, out NavigationSurface2D owningSurface);
+            SurfacePoint localPoint = projection.LocalPoint;
+            var worldPoint = new SurfacePoint(
+                localPoint.SpanId,
+                localPoint.SubspanId,
+                localPoint.ParametricT,
+                projection.WorldPosition,
+                projection.WorldNormal,
+                localPoint.AreaId,
+                localPoint.Distance);
+
+            hit = new SurfaceSample2D(worldPoint, owningSurface, projection.IslandId);
+            return true;
         }
 
         private bool TryCalculatePathInternal(
@@ -644,15 +1092,10 @@ namespace PlatformNavigation2D.Unity.World
             }
 
             resultBuffer.Clear();
-            EnsureResolvedSurfacesReady();
+            EnsureDynamicStateFlushedForCurrentFrame();
 
-            if (!TrySelectTargetSurfaceAndGraph(
-                start,
-                profile,
-                profileHash,
-                maxProjectionDistance,
-                out NavigationSurface2D targetSurface,
-                out SurfaceGraph targetGraph))
+            DynamicWorldEntry entry = GetOrCreateDynamicWorldEntry(profile, profileHash);
+            if (entry == null || entry.World.IslandCount == 0)
             {
                 return false;
             }
@@ -665,141 +1108,305 @@ namespace PlatformNavigation2D.Unity.World
                 allowPartialPath);
 
             PathStatus status = _pathfinder.FindPath(
-                targetGraph,
+                entry.World,
                 request,
                 _queryContext,
                 resultBuffer.CoreResult);
 
-            resultBuffer.SetSurface(targetSurface);
+            NavigationSurface2D primarySurface = ResolveStartSurfaceForResult(entry, resultBuffer.CoreResult);
+            resultBuffer.SetSurface(primarySurface);
             return status == PathStatus.Complete || status == PathStatus.Partial;
         }
 
-        private bool TrySelectTargetSurfaceAndGraph(
-            Vector2 start,
-            in AgentProfile profile,
-            BakeHash128 profileHash,
-            float maxProjectionDistance,
-            out NavigationSurface2D selectedSurface,
-            out SurfaceGraph selectedGraph)
+        private DynamicWorldEntry GetOrCreateDynamicWorldEntry(in AgentProfile profile, BakeHash128 profileHash)
         {
-            selectedSurface = null;
-            selectedGraph = null;
-
-            int surfaceCount = _resolvedSurfaces.Count;
-            if (surfaceCount == 0)
+            for (int i = 0; i < _dynamicWorlds.Count; i++)
             {
-                return false;
-            }
-
-            // Fast path for the common single-surface scene without redundant spatial projection.
-            if (surfaceCount == 1)
-            {
-                NavigationSurface2D single = _resolvedSurfaces[0];
-                if (single != null && TryResolveSurfaceGraph(single, profile, profileHash, out SurfaceGraph graph))
+                DynamicWorldEntry existing = _dynamicWorlds[i];
+                if (existing.ProfileHash.Equals(profileHash))
                 {
-                    selectedSurface = single;
-                    selectedGraph = graph;
-                    return true;
-                }
-
-                return false;
-            }
-
-            float bestDistance = maxProjectionDistance;
-            NavigationSurface2D fallbackSurface = null;
-            SurfaceGraph fallbackGraph = null;
-
-            for (int i = 0; i < surfaceCount; i++)
-            {
-                NavigationSurface2D surface = _resolvedSurfaces[i];
-                if (surface == null)
-                {
-                    continue;
-                }
-
-                if (!TryResolveSurfaceGraph(surface, profile, profileHash, out SurfaceGraph graph))
-                {
-                    continue;
-                }
-
-                if (fallbackSurface == null)
-                {
-                    fallbackSurface = surface;
-                    fallbackGraph = graph;
-                }
-
-                if (graph.TryFindNearestSurfacePoint(start, bestDistance, profile.AreaMask, out SurfacePoint hit)
-                    && (selectedSurface == null || hit.Distance < bestDistance))
-                {
-                    bestDistance = hit.Distance;
-                    selectedSurface = surface;
-                    selectedGraph = graph;
+                    return existing;
                 }
             }
 
-            if (selectedSurface != null)
+            EnsureResolvedSurfacesReady();
+            EnsureResolvedObstaclesReady();
+            if (_resolvedSurfaces.Count == 0)
             {
-                return true;
+                return null;
             }
 
-            selectedSurface = fallbackSurface;
-            selectedGraph = fallbackGraph;
-            return selectedSurface != null;
+            Vector2 gravity = ResolveWorldGravityDirection();
+            var dynamicWorld = new DynamicNavigationWorld(profile, gravity, BridgeConfig);
+            var entry = new DynamicWorldEntry(profileHash, profile, dynamicWorld);
+            _dynamicWorlds.Add(entry);
+
+            SynchronizeAllSurfacesAndObstaclesIntoEntry(entry);
+            dynamicWorld.FlushPendingUpdates();
+            return entry;
         }
 
-        private bool TryResolveSurfaceGraph(
-            NavigationSurface2D surface,
-            in AgentProfile profile,
-            BakeHash128 profileHash,
-            out SurfaceGraph graph)
+        private void SynchronizeAllSurfacesAndObstaclesIntoEntry(DynamicWorldEntry entry)
         {
-            NavigationBakeAsset2D bakedAsset = surface.BakedAsset;
-            int bakedRevision = bakedAsset != null ? bakedAsset.Revision : 0;
-
-            for (int i = 0; i < _graphCache.Count; i++)
+            for (int i = 0; i < _resolvedSurfaces.Count; i++)
             {
-                SurfaceGraphCacheEntry entry = _graphCache[i];
-                if (!ReferenceEquals(entry.Surface, surface) || !entry.ProfileHash.Equals(profileHash))
+                NavigationSurface2D surface = _resolvedSurfaces[i];
+                if (surface != null)
+                {
+                    EnsureSurfaceBoundInEntry(entry, surface);
+                }
+            }
+
+            for (int i = 0; i < _resolvedObstacles.Count; i++)
+            {
+                NavigationObstacle2D obstacle = _resolvedObstacles[i];
+                if (obstacle != null)
+                {
+                    EnsureObstacleBoundInEntry(entry, obstacle);
+                }
+            }
+        }
+
+        private void PollDynamicTransformsOnce()
+        {
+            for (int i = 0; i < _resolvedSurfaces.Count; i++)
+            {
+                NavigationSurface2D surface = _resolvedSurfaces[i];
+                if (surface == null || !surface.IsDynamicIsland)
                 {
                     continue;
                 }
 
-                if (ReferenceEquals(entry.BakedAsset, bakedAsset) && entry.BakedRevision == bakedRevision)
+                Transform tr = surface.transform;
+                if (!tr.hasChanged)
                 {
-                    graph = entry.Graph;
-                    return graph != null;
+                    continue;
                 }
 
-                _graphCache.RemoveAt(i);
-                break;
+                tr.hasChanged = false;
+                MarkSurfaceTransformDirtyInWorlds(surface);
             }
 
-            graph = LoadOrBuildSurfaceGraph(surface, bakedAsset, profile, profileHash);
+            for (int i = 0; i < _resolvedObstacles.Count; i++)
+            {
+                NavigationObstacle2D obstacle = _resolvedObstacles[i];
+                if (obstacle == null)
+                {
+                    continue;
+                }
+
+                Transform tr = obstacle.transform;
+                if (!tr.hasChanged)
+                {
+                    continue;
+                }
+
+                tr.hasChanged = false;
+                MarkObstacleGeometryDirtyInWorlds(obstacle);
+            }
+        }
+
+        private bool FlushDynamicWorldEntry(DynamicWorldEntry entry)
+        {
+            // Ensure any newly enabled surfaces/obstacles are bound into this world.
+            for (int i = 0; i < _resolvedSurfaces.Count; i++)
+            {
+                NavigationSurface2D surface = _resolvedSurfaces[i];
+                if (surface != null && !ContainsSurfaceBinding(entry, surface))
+                {
+                    EnsureSurfaceBoundInEntry(entry, surface);
+                }
+            }
+
+            for (int i = 0; i < _resolvedObstacles.Count; i++)
+            {
+                NavigationObstacle2D obstacle = _resolvedObstacles[i];
+                if (obstacle != null && !ContainsObstacleBinding(entry, obstacle))
+                {
+                    EnsureObstacleBoundInEntry(entry, obstacle);
+                }
+            }
+
+            FlushIslandBindings(entry);
+            FlushObstacleBindings(entry);
+            return entry.World.FlushPendingUpdates();
+        }
+
+        private void FlushIslandBindings(DynamicWorldEntry entry)
+        {
+            List<IslandBinding> islands = entry.Islands;
+            for (int i = islands.Count - 1; i >= 0; i--)
+            {
+                IslandBinding binding = islands[i];
+                NavigationSurface2D surface = binding.Surface;
+                if (surface == null || binding.MarkedForRemoval)
+                {
+                    entry.World.UnregisterIsland(binding.IslandId);
+                    islands.RemoveAt(i);
+                    continue;
+                }
+
+                NavigationBakeAsset2D currentAsset = surface.BakedAsset;
+                int currentRevision = currentAsset != null ? currentAsset.Revision : 0;
+                bool bakeChanged = !ReferenceEquals(binding.BakedAsset, currentAsset)
+                    || binding.BakedRevision != currentRevision;
+
+                if (binding.NeedsLocalRebuild || bakeChanged)
+                {
+                    SurfaceGraph rebuilt = LoadOrBuildSurfaceGraph(
+                        surface,
+                        currentAsset,
+                        entry.Profile,
+                        entry.ProfileHash,
+                        forceRuntimeRebuild: binding.NeedsLocalRebuild);
+                    binding.NeedsLocalRebuild = false;
+                    binding.BakedAsset = currentAsset;
+                    binding.BakedRevision = currentRevision;
+
+                    if (rebuilt != null)
+                    {
+                        entry.World.RebuildIsland(binding.IslandId, rebuilt);
+                    }
+                }
+
+                bool desiredActive = surface.isActiveAndEnabled && binding.DesiredActive;
+                if (binding.LastAppliedActive != desiredActive)
+                {
+                    entry.World.SetIslandActive(binding.IslandId, desiredActive);
+                    binding.LastAppliedActive = desiredActive;
+                }
+
+                if (binding.TransformDirty && surface.IsDynamicIsland)
+                {
+                    binding.TransformDirty = false;
+                    IslandTransform2D currentTransform = surface.GetCurrentIslandTransform();
+                    float posEps = surface.TransformChangeThreshold;
+                    float rotEps = surface.RotationChangeThresholdDegrees * Mathf.Deg2Rad;
+                    entry.World.UpdateIslandTransform(binding.IslandId, currentTransform, posEps, rotEps);
+                }
+            }
+        }
+
+        private void FlushObstacleBindings(DynamicWorldEntry entry)
+        {
+            List<ObstacleBinding> obstacles = entry.Obstacles;
+            for (int i = obstacles.Count - 1; i >= 0; i--)
+            {
+                ObstacleBinding binding = obstacles[i];
+                NavigationObstacle2D obstacle = binding.Obstacle;
+                if (obstacle == null || binding.MarkedForRemoval)
+                {
+                    entry.World.UnregisterObstacle(binding.ObstacleId);
+                    obstacles.RemoveAt(i);
+                    continue;
+                }
+
+                if (binding.GeometryDirty)
+                {
+                    binding.GeometryDirty = false;
+                    binding.BlockingDirty = false;
+                    ObstacleBlocker2D updated = obstacle.ToCoreBlocker(binding.ObstacleId);
+                    entry.World.UpdateObstacle(binding.ObstacleId, updated);
+                    binding.LastAppliedBlocking = updated.IsBlocking;
+                }
+                else
+                {
+                    binding.BlockingDirty = false;
+                    bool effectiveBlocking = obstacle.EffectiveIsBlocking;
+                    if (binding.LastAppliedBlocking != effectiveBlocking)
+                    {
+                        entry.World.SetObstacleBlocking(binding.ObstacleId, effectiveBlocking);
+                        binding.LastAppliedBlocking = effectiveBlocking;
+                    }
+                }
+            }
+        }
+
+        private void EnsureSurfaceBoundInEntry(DynamicWorldEntry entry, NavigationSurface2D surface)
+        {
+            for (int i = 0; i < entry.Islands.Count; i++)
+            {
+                if (ReferenceEquals(entry.Islands[i].Surface, surface))
+                {
+                    entry.Islands[i].DesiredActive = surface.isActiveAndEnabled;
+                    entry.Islands[i].MarkedForRemoval = false;
+                    return;
+                }
+            }
+
+            NavigationBakeAsset2D bakedAsset = surface.BakedAsset;
+            int bakedRevision = bakedAsset != null ? bakedAsset.Revision : 0;
+            SurfaceGraph graph = LoadOrBuildSurfaceGraph(
+                surface,
+                bakedAsset,
+                entry.Profile,
+                entry.ProfileHash,
+                forceRuntimeRebuild: false);
             if (graph == null)
             {
-                return false;
+                return;
             }
 
-            _graphCache.Add(new SurfaceGraphCacheEntry(surface, bakedAsset, bakedRevision, profileHash, graph));
-            return true;
+            IslandTransform2D initialTransform = surface.GetCurrentIslandTransform();
+            if (surface.IsDynamicIsland)
+            {
+                surface.transform.hasChanged = false;
+            }
+
+            int preferredId = surface.Mobility == SurfaceMobility.Static
+                && !entry.World.TryGetIsland(NavigationIsland.StaticIslandId, out _)
+                ? NavigationIsland.StaticIslandId
+                : NavigationIsland.InvalidId;
+
+            bool isActive = surface.isActiveAndEnabled;
+            int islandId = entry.World.RegisterIsland(
+                graph,
+                surface.Mobility,
+                initialTransform,
+                surface.GetInstanceID(),
+                isActive,
+                preferredId);
+
+            entry.Islands.Add(new IslandBinding(surface, islandId, bakedAsset, bakedRevision, isActive));
+        }
+
+        private void EnsureObstacleBoundInEntry(DynamicWorldEntry entry, NavigationObstacle2D obstacle)
+        {
+            for (int i = 0; i < entry.Obstacles.Count; i++)
+            {
+                if (ReferenceEquals(entry.Obstacles[i].Obstacle, obstacle))
+                {
+                    entry.Obstacles[i].MarkedForRemoval = false;
+                    entry.Obstacles[i].BlockingDirty = true;
+                    return;
+                }
+            }
+
+            obstacle.transform.hasChanged = false;
+            ObstacleBlocker2D blocker = obstacle.ToCoreBlocker(ObstacleBlocker2D.InvalidId);
+            int obstacleId = entry.World.RegisterObstacle(blocker);
+            entry.Obstacles.Add(new ObstacleBinding(obstacle, obstacleId, blocker.IsBlocking));
         }
 
         private SurfaceGraph LoadOrBuildSurfaceGraph(
             NavigationSurface2D surface,
             NavigationBakeAsset2D bakedAsset,
             in AgentProfile profile,
-            BakeHash128 profileHash)
+            BakeHash128 profileHash,
+            bool forceRuntimeRebuild)
         {
-            if (bakedAsset != null && bakedAsset.Validate(verifyContentHash: false) == BakeValidationStatus.Valid)
+            if (!forceRuntimeRebuild
+                && bakedAsset != null
+                && bakedAsset.Validate(verifyContentHash: false) == BakeValidationStatus.Valid)
             {
-                BakedSurfaceData data = bakedAsset.Data;
-                if (TryLoadBakedVariant(data, profileHash, out SurfaceGraph bakedGraph))
+                if (TryGetOrLoadSharedBakedGraph(bakedAsset, profileHash, out SurfaceGraph bakedGraph))
                 {
                     return bakedGraph;
                 }
 
                 if (_allowRuntimeGraphFallback)
                 {
+                    BakedSurfaceData data = bakedAsset.Data;
                     data.CopySpansTo(_fallbackSpanScratch);
                     surface.CollectRawLinks(_fallbackLinkScratch);
                     return _graphBuilder.BuildFromLists(
@@ -812,7 +1419,7 @@ namespace PlatformNavigation2D.Unity.World
                 return null;
             }
 
-            if (!_allowRuntimeGraphFallback)
+            if (!_allowRuntimeGraphFallback && !forceRuntimeRebuild)
             {
                 return null;
             }
@@ -824,6 +1431,38 @@ namespace PlatformNavigation2D.Unity.World
                 _fallbackLinkScratch,
                 profile,
                 surface.EffectiveGravityDirection);
+        }
+
+        private bool TryGetOrLoadSharedBakedGraph(
+            NavigationBakeAsset2D bakedAsset,
+            BakeHash128 profileHash,
+            out SurfaceGraph graph)
+        {
+            int revision = bakedAsset.Revision;
+            for (int i = _sharedBakedGraphs.Count - 1; i >= 0; i--)
+            {
+                SharedBakedGraphEntry cached = _sharedBakedGraphs[i];
+                if (!ReferenceEquals(cached.Asset, bakedAsset) || !cached.ProfileHash.Equals(profileHash))
+                {
+                    continue;
+                }
+
+                if (cached.Revision == revision && cached.Graph != null)
+                {
+                    graph = cached.Graph;
+                    return true;
+                }
+
+                _sharedBakedGraphs.RemoveAt(i);
+            }
+
+            if (!TryLoadBakedVariant(bakedAsset.Data, profileHash, out graph))
+            {
+                return false;
+            }
+
+            _sharedBakedGraphs.Add(new SharedBakedGraphEntry(bakedAsset, revision, profileHash, graph));
+            return true;
         }
 
         private static bool TryLoadBakedVariant(
@@ -866,6 +1505,32 @@ namespace PlatformNavigation2D.Unity.World
             return spans;
         }
 
+        private Vector2 ResolveWorldGravityDirection()
+        {
+            for (int i = 0; i < _resolvedSurfaces.Count; i++)
+            {
+                NavigationSurface2D surface = _resolvedSurfaces[i];
+                if (surface != null && surface.Mobility == SurfaceMobility.Static)
+                {
+                    return surface.EffectiveGravityDirection;
+                }
+            }
+
+            for (int i = 0; i < _resolvedSurfaces.Count; i++)
+            {
+                NavigationSurface2D surface = _resolvedSurfaces[i];
+                if (surface != null)
+                {
+                    return surface.EffectiveGravityDirection;
+                }
+            }
+
+            Vector2 physicsGravity = Physics2D.gravity;
+            return physicsGravity.sqrMagnitude > SurfaceOrientationMath.MinVectorLengthSquared
+                ? physicsGravity
+                : SurfaceOrientationMath.DefaultGravityDirection;
+        }
+
         private AgentProfile ResolveProfile(NavigationAgentType2D agentType)
         {
             if (agentType != null)
@@ -889,12 +1554,22 @@ namespace PlatformNavigation2D.Unity.World
 
         private void EnsureResolvedSurfacesReady()
         {
-            if (_resolvedSurfaces.Count > 0)
+            if (_resolvedSurfaces.Count > 0 || (!Application.isPlaying && _surfacesDiscoveredInEditMode))
             {
                 return;
             }
 
             RebuildResolvedSurfaceList();
+        }
+
+        private void EnsureResolvedObstaclesReady()
+        {
+            if (_resolvedObstacles.Count > 0 || (!Application.isPlaying && _obstaclesDiscoveredInEditMode))
+            {
+                return;
+            }
+
+            RebuildResolvedObstacleList();
         }
 
         private void RebuildResolvedSurfaceList()
@@ -924,10 +1599,10 @@ namespace PlatformNavigation2D.Unity.World
                     }
                 }
 
-                // In EditMode, MonoBehaviour.OnEnable does not run on NavigationSurface2D, so
-                // SceneSurfaces is empty; discover active scene surfaces once outside PlayMode.
+                // In EditMode, MonoBehaviour.OnEnable does not run on scene components; discover once.
                 if (!Application.isPlaying && SceneSurfaces.Count == 0)
                 {
+                    _surfacesDiscoveredInEditMode = true;
                     NavigationSurface2D[] found = FindObjectsByType<NavigationSurface2D>(FindObjectsSortMode.None);
                     for (int i = 0; i < found.Length; i++)
                     {
@@ -941,6 +1616,242 @@ namespace PlatformNavigation2D.Unity.World
                     }
                 }
             }
+        }
+
+        private void RebuildResolvedObstacleList()
+        {
+            _resolvedObstacles.Clear();
+
+            if (_obstacles != null)
+            {
+                for (int i = 0; i < _obstacles.Length; i++)
+                {
+                    NavigationObstacle2D obstacle = _obstacles[i];
+                    if (obstacle != null && !_resolvedObstacles.Contains(obstacle))
+                    {
+                        _resolvedObstacles.Add(obstacle);
+                    }
+                }
+            }
+
+            if (_autoCollectActiveObstacles)
+            {
+                for (int i = 0; i < SceneObstacles.Count; i++)
+                {
+                    NavigationObstacle2D obstacle = SceneObstacles[i];
+                    if (obstacle != null && !_resolvedObstacles.Contains(obstacle))
+                    {
+                        _resolvedObstacles.Add(obstacle);
+                    }
+                }
+
+                if (!Application.isPlaying && SceneObstacles.Count == 0)
+                {
+                    _obstaclesDiscoveredInEditMode = true;
+                    NavigationObstacle2D[] found = FindObjectsByType<NavigationObstacle2D>(FindObjectsSortMode.None);
+                    for (int i = 0; i < found.Length; i++)
+                    {
+                        NavigationObstacle2D obstacle = found[i];
+                        if (obstacle != null
+                            && obstacle.isActiveAndEnabled
+                            && !_resolvedObstacles.Contains(obstacle))
+                        {
+                            _resolvedObstacles.Add(obstacle);
+                        }
+                    }
+                }
+            }
+        }
+
+        private void MarkSurfaceActiveStateInWorlds(NavigationSurface2D surface, bool isActive)
+        {
+            for (int w = 0; w < _dynamicWorlds.Count; w++)
+            {
+                List<IslandBinding> islands = _dynamicWorlds[w].Islands;
+                for (int i = 0; i < islands.Count; i++)
+                {
+                    if (ReferenceEquals(islands[i].Surface, surface))
+                    {
+                        islands[i].DesiredActive = isActive;
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void MarkSurfaceForRemovalInWorlds(NavigationSurface2D surface)
+        {
+            for (int w = 0; w < _dynamicWorlds.Count; w++)
+            {
+                List<IslandBinding> islands = _dynamicWorlds[w].Islands;
+                for (int i = 0; i < islands.Count; i++)
+                {
+                    if (ReferenceEquals(islands[i].Surface, surface))
+                    {
+                        islands[i].MarkedForRemoval = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void MarkSurfaceTransformDirtyInWorlds(NavigationSurface2D surface)
+        {
+            for (int w = 0; w < _dynamicWorlds.Count; w++)
+            {
+                List<IslandBinding> islands = _dynamicWorlds[w].Islands;
+                for (int i = 0; i < islands.Count; i++)
+                {
+                    if (ReferenceEquals(islands[i].Surface, surface))
+                    {
+                        islands[i].TransformDirty = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void MarkSurfaceLocalRebuildInWorlds(NavigationSurface2D surface)
+        {
+            for (int w = 0; w < _dynamicWorlds.Count; w++)
+            {
+                List<IslandBinding> islands = _dynamicWorlds[w].Islands;
+                for (int i = 0; i < islands.Count; i++)
+                {
+                    if (ReferenceEquals(islands[i].Surface, surface))
+                    {
+                        islands[i].NeedsLocalRebuild = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void MarkObstacleBlockingDirtyInWorlds(NavigationObstacle2D obstacle)
+        {
+            for (int w = 0; w < _dynamicWorlds.Count; w++)
+            {
+                List<ObstacleBinding> obstacles = _dynamicWorlds[w].Obstacles;
+                for (int i = 0; i < obstacles.Count; i++)
+                {
+                    if (ReferenceEquals(obstacles[i].Obstacle, obstacle))
+                    {
+                        obstacles[i].BlockingDirty = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void MarkObstacleGeometryDirtyInWorlds(NavigationObstacle2D obstacle)
+        {
+            for (int w = 0; w < _dynamicWorlds.Count; w++)
+            {
+                List<ObstacleBinding> obstacles = _dynamicWorlds[w].Obstacles;
+                for (int i = 0; i < obstacles.Count; i++)
+                {
+                    if (ReferenceEquals(obstacles[i].Obstacle, obstacle))
+                    {
+                        obstacles[i].GeometryDirty = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void MarkObstacleForRemovalInWorlds(NavigationObstacle2D obstacle)
+        {
+            for (int w = 0; w < _dynamicWorlds.Count; w++)
+            {
+                List<ObstacleBinding> obstacles = _dynamicWorlds[w].Obstacles;
+                for (int i = 0; i < obstacles.Count; i++)
+                {
+                    if (ReferenceEquals(obstacles[i].Obstacle, obstacle))
+                    {
+                        obstacles[i].MarkedForRemoval = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        private static bool ContainsSurfaceBinding(DynamicWorldEntry entry, NavigationSurface2D surface)
+        {
+            List<IslandBinding> islands = entry.Islands;
+            for (int i = 0; i < islands.Count; i++)
+            {
+                if (ReferenceEquals(islands[i].Surface, surface))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool ContainsObstacleBinding(DynamicWorldEntry entry, NavigationObstacle2D obstacle)
+        {
+            List<ObstacleBinding> obstacles = entry.Obstacles;
+            for (int i = 0; i < obstacles.Count; i++)
+            {
+                if (ReferenceEquals(obstacles[i].Obstacle, obstacle))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool TryFindSurfaceForIsland(
+            DynamicWorldEntry entry,
+            int islandId,
+            out NavigationSurface2D surface)
+        {
+            List<IslandBinding> islands = entry.Islands;
+            for (int i = 0; i < islands.Count; i++)
+            {
+                if (islands[i].IslandId == islandId)
+                {
+                    surface = islands[i].Surface;
+                    return surface != null;
+                }
+            }
+
+            surface = null;
+            return false;
+        }
+
+        private static NavigationSurface2D ResolveStartSurfaceForResult(
+            DynamicWorldEntry entry,
+            NavigationPathResult result)
+        {
+            if (result != null && result.WaypointCount > 0)
+            {
+                int startIslandId = result.Waypoints[0].IslandId;
+                if (TryFindSurfaceForIsland(entry, startIslandId, out NavigationSurface2D startSurface))
+                {
+                    return startSurface;
+                }
+            }
+
+            return entry.Islands.Count > 0 ? entry.Islands[0].Surface : null;
+        }
+
+        private static int ComputeCombinedBakeRevision(DynamicWorldEntry entry)
+        {
+            int combined = 0;
+            List<IslandBinding> islands = entry.Islands;
+            for (int i = 0; i < islands.Count; i++)
+            {
+                NavigationSurface2D surface = islands[i].Surface;
+                if (surface != null && surface.BakedAsset != null)
+                {
+                    combined = unchecked((combined * 31) + surface.BakedAsset.Revision);
+                }
+            }
+
+            return combined;
         }
 
         private bool IsExplicitSurface(NavigationSurface2D surface)
@@ -961,43 +1872,117 @@ namespace PlatformNavigation2D.Unity.World
             return false;
         }
 
-        private void RemoveCachedGraphsForSurface(NavigationSurface2D surface)
+        private bool IsExplicitObstacle(NavigationObstacle2D obstacle)
         {
-            for (int i = _graphCache.Count - 1; i >= 0; i--)
+            if (_obstacles == null)
             {
-                if (ReferenceEquals(_graphCache[i].Surface, surface))
+                return false;
+            }
+
+            for (int i = 0; i < _obstacles.Length; i++)
+            {
+                if (ReferenceEquals(_obstacles[i], obstacle))
                 {
-                    _graphCache.RemoveAt(i);
+                    return true;
                 }
             }
+
+            return false;
         }
 
         private void ClearInstanceState()
         {
-            _graphCache.Clear();
+            _dynamicWorlds.Clear();
+            _sharedBakedGraphs.Clear();
             _resolvedSurfaces.Clear();
+            _resolvedObstacles.Clear();
             _fallbackSpanScratch.Clear();
             _fallbackLinkScratch.Clear();
+            _hasFlushedAtLeastOnce = false;
+            _lastFlushedFrame = -1;
+            _surfacesDiscoveredInEditMode = false;
+            _obstaclesDiscoveredInEditMode = false;
         }
 
-        private readonly struct SurfaceGraphCacheEntry
+        private sealed class DynamicWorldEntry
+        {
+            public BakeHash128 ProfileHash { get; }
+            public AgentProfile Profile { get; }
+            public DynamicNavigationWorld World { get; }
+            public List<IslandBinding> Islands { get; } = new List<IslandBinding>(8);
+            public List<ObstacleBinding> Obstacles { get; } = new List<ObstacleBinding>(16);
+
+            public DynamicWorldEntry(
+                BakeHash128 profileHash,
+                in AgentProfile profile,
+                DynamicNavigationWorld world)
+            {
+                ProfileHash = profileHash;
+                Profile = profile;
+                World = world;
+            }
+        }
+
+        private sealed class IslandBinding
         {
             public NavigationSurface2D Surface { get; }
-            public NavigationBakeAsset2D BakedAsset { get; }
-            public int BakedRevision { get; }
+            public int IslandId { get; }
+            public NavigationBakeAsset2D BakedAsset { get; set; }
+            public int BakedRevision { get; set; }
+            public bool DesiredActive { get; set; }
+            public bool LastAppliedActive { get; set; }
+            public bool TransformDirty { get; set; }
+            public bool NeedsLocalRebuild { get; set; }
+            public bool MarkedForRemoval { get; set; }
+
+            public IslandBinding(
+                NavigationSurface2D surface,
+                int islandId,
+                NavigationBakeAsset2D bakedAsset,
+                int bakedRevision,
+                bool isActive)
+            {
+                Surface = surface;
+                IslandId = islandId;
+                BakedAsset = bakedAsset;
+                BakedRevision = bakedRevision;
+                DesiredActive = isActive;
+                LastAppliedActive = isActive;
+            }
+        }
+
+        private sealed class ObstacleBinding
+        {
+            public NavigationObstacle2D Obstacle { get; }
+            public int ObstacleId { get; }
+            public bool LastAppliedBlocking { get; set; }
+            public bool BlockingDirty { get; set; }
+            public bool GeometryDirty { get; set; }
+            public bool MarkedForRemoval { get; set; }
+
+            public ObstacleBinding(NavigationObstacle2D obstacle, int obstacleId, bool isBlocking)
+            {
+                Obstacle = obstacle;
+                ObstacleId = obstacleId;
+                LastAppliedBlocking = isBlocking;
+            }
+        }
+
+        private readonly struct SharedBakedGraphEntry
+        {
+            public NavigationBakeAsset2D Asset { get; }
+            public int Revision { get; }
             public BakeHash128 ProfileHash { get; }
             public SurfaceGraph Graph { get; }
 
-            public SurfaceGraphCacheEntry(
-                NavigationSurface2D surface,
-                NavigationBakeAsset2D bakedAsset,
-                int bakedRevision,
+            public SharedBakedGraphEntry(
+                NavigationBakeAsset2D asset,
+                int revision,
                 BakeHash128 profileHash,
                 SurfaceGraph graph)
             {
-                Surface = surface;
-                BakedAsset = bakedAsset;
-                BakedRevision = bakedRevision;
+                Asset = asset;
+                Revision = revision;
                 ProfileHash = profileHash;
                 Graph = graph;
             }

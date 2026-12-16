@@ -8,6 +8,7 @@ using PlatformNavigation2D.Core.Traversal;
 using PlatformNavigation2D.Unity.Components;
 using PlatformNavigation2D.Samples.AI;
 using PlatformNavigation2D.Samples.Player;
+using PlatformNavigation2D.Samples.World;
 
 namespace PlatformNavigation2D.Samples.UI
 {
@@ -18,7 +19,7 @@ namespace PlatformNavigation2D.Samples.UI
     [DisallowMultipleComponent]
     public sealed class SampleShowcaseHud : MonoBehaviour
     {
-        private const float PanelWidth = 370f;
+        private const float PanelWidth = 420f;
         private const float PanelMargin = 12f;
 
         [Tooltip("Showcase player controller exposing interactive toggles.")]
@@ -26,6 +27,12 @@ namespace PlatformNavigation2D.Samples.UI
 
         [Tooltip("Toggleable jump bridge link displayed in the HUD.")]
         [SerializeField] private NavigationLink2D _toggleableLink;
+
+        [Tooltip("Optional dynamic door obstacle toggled from the HUD or F key.")]
+        [SerializeField] private SampleDoorController2D _doorController;
+
+        [Tooltip("Optional moving platform shuttle whose docking state is displayed live.")]
+        [SerializeField] private SampleMovingPlatform2D _movingPlatform;
 
         [Tooltip("Four showcase NPC brains whose status is rendered live.")]
         [SerializeField] private SampleNpcBrain2D[] _npcBrains = Array.Empty<SampleNpcBrain2D>();
@@ -40,21 +47,27 @@ namespace PlatformNavigation2D.Samples.UI
         /// <param name="toggleableLink">Runtime-toggleable navigation link.</param>
         /// <param name="npcBrains">Showcase NPC brains.</param>
         /// <param name="pathVisualizer">Runtime path visualizer.</param>
+        /// <param name="doorController">Optional dynamic door controller.</param>
+        /// <param name="movingPlatform">Optional moving platform shuttle.</param>
         public void Configure(
             SamplePlayerController2D player,
             NavigationLink2D toggleableLink,
             SampleNpcBrain2D[] npcBrains,
-            SampleRuntimePathVisualizer2D pathVisualizer)
+            SampleRuntimePathVisualizer2D pathVisualizer,
+            SampleDoorController2D doorController = null,
+            SampleMovingPlatform2D movingPlatform = null)
         {
             _player = player;
             _toggleableLink = toggleableLink;
             _npcBrains = npcBrains ?? Array.Empty<SampleNpcBrain2D>();
             _pathVisualizer = pathVisualizer;
+            _doorController = doorController;
+            _movingPlatform = movingPlatform;
         }
 
         private void OnGUI()
         {
-            float height = 135f + (_npcBrains.Length * 42f);
+            float height = 165f + (_npcBrains.Length * 42f);
             var areaRect = new Rect(PanelMargin, PanelMargin, PanelWidth, height);
 
             GUILayout.BeginArea(areaRect, GUI.skin.box);
@@ -66,17 +79,25 @@ namespace PlatformNavigation2D.Samples.UI
         private void DrawHeaderAndControls()
         {
             GUILayout.Label("<b>Platform Navigation 2D — Interactive Showcase</b>");
-            GUILayout.Label("Move: A/D | Jump: Space | Link: E | AI: Tab | Paths: V");
+            GUILayout.Label("Move: A/D | Jump: Space | Link: E | Door: F | AI: Tab | Paths: V");
 
             GUILayout.BeginHorizontal();
 
             bool linkEnabled = _toggleableLink != null && _toggleableLink.LinkEnabled;
-            if (GUILayout.Button(linkEnabled ? "Jump Link: ON" : "Jump Link: OFF") && _player != null)
+            if (GUILayout.Button(linkEnabled ? "Link: ON" : "Link: OFF") && _player != null)
             {
                 _player.ToggleBridgeLink();
             }
 
-            if (GUILayout.Button("Toggle Patrol / Chase") && _player != null)
+            if (_doorController != null)
+            {
+                if (GUILayout.Button(_doorController.IsClosed ? "Door: CLOSED" : "Door: OPEN") && _player != null)
+                {
+                    _player.ToggleDoor();
+                }
+            }
+
+            if (GUILayout.Button("Patrol / Chase") && _player != null)
             {
                 _player.ToggleNpcBehaviorMode();
             }
@@ -88,6 +109,12 @@ namespace PlatformNavigation2D.Samples.UI
             }
 
             GUILayout.EndHorizontal();
+
+            if (_movingPlatform != null)
+            {
+                GUILayout.Label("Dynamic Platform: " + _movingPlatform.DockStatusLabel);
+            }
+
             GUILayout.Space(4f);
         }
 

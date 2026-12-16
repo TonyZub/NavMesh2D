@@ -9,6 +9,7 @@ using UnityEngine.InputSystem;
 using PlatformNavigation2D.Unity.Components;
 using PlatformNavigation2D.Samples.AI;
 using PlatformNavigation2D.Samples.UI;
+using PlatformNavigation2D.Samples.World;
 
 namespace PlatformNavigation2D.Samples.Player
 {
@@ -43,6 +44,9 @@ namespace PlatformNavigation2D.Samples.Player
         [Tooltip("Optional off-mesh link toggled with the E key to demonstrate runtime PathInvalidated.")]
         [SerializeField] private NavigationLink2D _toggleableLink;
 
+        [Tooltip("Optional dynamic door toggled with the F key to demonstrate 0 B GC NavigationObstacle2D.")]
+        [SerializeField] private SampleDoorController2D _doorController;
+
         [Tooltip("Optional NPC brains switched between Patrol and Chase with the Tab key.")]
         [SerializeField] private SampleNpcBrain2D[] _npcBrains = System.Array.Empty<SampleNpcBrain2D>();
 
@@ -69,6 +73,15 @@ namespace PlatformNavigation2D.Samples.Player
             set => _toggleableLink = value;
         }
 
+        /// <summary>
+        /// Optional <see cref="SampleDoorController2D"/> toggled with the F key during the showcase.
+        /// </summary>
+        public SampleDoorController2D DoorController
+        {
+            get => _doorController;
+            set => _doorController = value;
+        }
+
         private void Awake()
         {
             _body = GetComponent<Rigidbody2D>();
@@ -93,14 +106,17 @@ namespace PlatformNavigation2D.Samples.Player
         /// <param name="toggleableLink">Off-mesh link toggled via the E key.</param>
         /// <param name="npcBrains">NPC brains toggled between Patrol and Chase via Tab.</param>
         /// <param name="pathVisualizer">Runtime path overlay toggled via V.</param>
+        /// <param name="doorController">Optional dynamic door toggled via F.</param>
         public void ConfigureShowcaseBindings(
             NavigationLink2D toggleableLink,
             SampleNpcBrain2D[] npcBrains,
-            SampleRuntimePathVisualizer2D pathVisualizer)
+            SampleRuntimePathVisualizer2D pathVisualizer,
+            SampleDoorController2D doorController = null)
         {
             _toggleableLink = toggleableLink;
             _npcBrains = npcBrains ?? System.Array.Empty<SampleNpcBrain2D>();
             _pathVisualizer = pathVisualizer;
+            _doorController = doorController;
         }
 
         /// <summary>
@@ -111,6 +127,17 @@ namespace PlatformNavigation2D.Samples.Player
             if (_toggleableLink != null)
             {
                 _toggleableLink.LinkEnabled = !_toggleableLink.LinkEnabled;
+            }
+        }
+
+        /// <summary>
+        /// Toggles the linked showcase <see cref="SampleDoorController2D"/> in <c>O(1)</c> with 0 B GC.
+        /// </summary>
+        public void ToggleDoor()
+        {
+            if (_doorController != null)
+            {
+                _doorController.ToggleDoor();
             }
         }
 
@@ -153,6 +180,11 @@ namespace PlatformNavigation2D.Samples.Player
             if (ReadToggleLinkPressed())
             {
                 ToggleBridgeLink();
+            }
+
+            if (ReadToggleDoorPressed())
+            {
+                ToggleDoor();
             }
 
             if (ReadToggleModePressed())
@@ -246,6 +278,16 @@ namespace PlatformNavigation2D.Samples.Player
             return keyboard != null && keyboard.eKey.wasPressedThisFrame;
 #else
             return Input.GetKeyDown(KeyCode.E);
+#endif
+        }
+
+        private static bool ReadToggleDoorPressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            Keyboard keyboard = Keyboard.current;
+            return keyboard != null && keyboard.fKey.wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(KeyCode.F);
 #endif
         }
 

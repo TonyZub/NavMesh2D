@@ -1,0 +1,634 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb853bbbc92f0ba4e8ba052956dba1da, type: 3}
+  m_Name: Golden_08_BridgeBakeAsset
+  m_EditorClassIdentifier: PlatformNavigation2D.Unity::PlatformNavigation2D.Unity.World.NavigationBakeAsset2D
+  _data:
+    _header:
+      _formatVersion: 1
+      _sourceInputHash:
+        _low: 6052055936096935744
+        _high: 11623795842290664846
+      _contentHash:
+        _low: 11393302897589489563
+        _high: 10525534159408901898
+      _gravityDirection: {x: 0, y: -1}
+      _normalizationOptions:
+        _vertexMergeEpsilon: 0.0001
+        _minEdgeLength: 0.001
+        _minContourArea: 0.000001
+        _maxCollinearDeviation: 0.005
+        _detectSelfIntersections: 1
+      _sourceCount: 1
+      _contourCount: 1
+      _spanCount: 4
+      _diagnosticCount: 0
+      _worldBounds:
+        serializedVersion: 2
+        x: -2.2
+        y: -0.4
+        width: 4.4
+        height: 0.8
+      _isLocalSpace: 1
+    _spans:
+    - _id: 0
+      _sourceId: 108240
+      _contourIndex: 0
+      _segmentIndex: 0
+      _start: {x: -2.2, y: -0.4}
+      _end: {x: 2.2, y: -0.4}
+      _outwardNormal: {x: 0, y: -1}
+      _length: 4.4
+      _bounds:
+        serializedVersion: 2
+        x: -2.2
+        y: -0.4
+        width: 4.4
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 1
+      _sourceId: 108240
+      _contourIndex: 0
+      _segmentIndex: 1
+      _start: {x: 2.2, y: -0.4}
+      _end: {x: 2.2, y: 0.4}
+      _outwardNormal: {x: 1, y: 0}
+      _length: 0.8
+      _bounds:
+        serializedVersion: 2
+        x: 2.2
+        y: -0.4
+        width: 0
+        height: 0.8
+      _areaId: 0
+      _flags: 0
+    - _id: 2
+      _sourceId: 108240
+      _contourIndex: 0
+      _segmentIndex: 2
+      _start: {x: 2.2, y: 0.4}
+      _end: {x: -2.2, y: 0.4}
+      _outwardNormal: {x: 0, y: 1}
+      _length: 4.4
+      _bounds:
+        serializedVersion: 2
+        x: -2.2
+        y: 0.4
+        width: 4.4
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 3
+      _sourceId: 108240
+      _contourIndex: 0
+      _segmentIndex: 3
+      _start: {x: -2.2, y: 0.4}
+      _end: {x: -2.2, y: -0.4}
+      _outwardNormal: {x: -1, y: 0}
+      _length: 0.8
+      _bounds:
+        serializedVersion: 2
+        x: -2.2
+        y: -0.4
+        width: 0
+        height: 0.8
+      _areaId: 0
+      _flags: 0
+    _sources:
+    - _sourceId: 108240
+      _sourceName: RetractableBridge
+      _kind: 1
+      _areaId: 0
+      _spanCount: 4
+      _worldBounds:
+        serializedVersion: 2
+        x: -2.2
+        y: -0.4
+        width: 4.4
+        height: 0.8
+    _graphVariants:
+    - _profileHash:
+        _low: 16015344377036347132
+        _high: 18050977531062698716
+      _profileName: Agent_GroundWalker
+      _worldBounds:
+        serializedVersion: 2
+        x: -2.21
+        y: 0.39000002
+        width: 4.42
+        height: 0.01999998
+      _hasNonMetricEdges: 0
+      _subspans:
+      - _id: 0
+        _spanId: 2
+        _startT: 0
+        _endT: 1
+        _startNodeId: 0
+        _endNodeId: 1
+        _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      _nodes:
+      - _id: 0
+        _spanId: 2
+        _subspanId: 0
+        _parametricT: 0
+        _position: {x: 2.2, y: 0.4}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 1
+        _spanId: 2
+        _subspanId: 0
+        _parametricT: 1
+        _position: {x: -2.2, y: 0.4}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      _nodeEdgeOffsets: 000000000100000002000000
+      _edges:
+      - _fromNodeId: 0
+        _toNodeId: 1
+        _spanId: 2
+        _baseDistance: 4.4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 1
+        _toNodeId: 0
+        _spanId: 2
+        _baseDistance: 4.4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      _spatialIndex:
+        _bounds:
+          serializedVersion: 2
+          x: -2.21
+          y: 0.39000002
+          width: 4.42
+          height: 0.01999998
+        _cellSize: 1.7
+        _columns: 3
+        _rows: 1
+        _cellOffsets: 00000000010000000200000003000000
+        _subspanIndices: 000000000000000000000000
+      _links: []
+    - _profileHash:
+        _low: 9339206726877398254
+        _high: 3665422340160812981
+      _profileName: Agent_AgileJumper
+      _worldBounds:
+        serializedVersion: 2
+        x: -2.21
+        y: 0.39000002
+        width: 4.42
+        height: 0.01999998
+      _hasNonMetricEdges: 0
+      _subspans:
+      - _id: 0
+        _spanId: 2
+        _startT: 0
+        _endT: 1
+        _startNodeId: 0
+        _endNodeId: 1
+        _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      _nodes:
+      - _id: 0
+        _spanId: 2
+        _subspanId: 0
+        _parametricT: 0
+        _position: {x: 2.2, y: 0.4}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 1
+        _spanId: 2
+        _subspanId: 0
+        _parametricT: 1
+        _position: {x: -2.2, y: 0.4}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      _nodeEdgeOffsets: 000000000100000002000000
+      _edges:
+      - _fromNodeId: 0
+        _toNodeId: 1
+        _spanId: 2
+        _baseDistance: 4.4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 1
+        _toNodeId: 0
+        _spanId: 2
+        _baseDistance: 4.4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      _spatialIndex:
+        _bounds:
+          serializedVersion: 2
+          x: -2.21
+          y: 0.39000002
+          width: 4.42
+          height: 0.01999998
+        _cellSize: 1.6
+        _columns: 3
+        _rows: 1
+        _cellOffsets: 00000000010000000200000003000000
+        _subspanIndices: 000000000000000000000000
+      _links: []
+    - _profileHash:
+        _low: 15935021749050608800
+        _high: 12678266769961369168
+      _profileName: Agent_HeavyBrute
+      _worldBounds:
+        serializedVersion: 2
+        x: -2.21
+        y: 0.39000002
+        width: 4.42
+        height: 0.01999998
+      _hasNonMetricEdges: 0
+      _subspans:
+      - _id: 0
+        _spanId: 2
+        _startT: 0
+        _endT: 1
+        _startNodeId: 0
+        _endNodeId: 1
+        _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      _nodes:
+      - _id: 0
+        _spanId: 2
+        _subspanId: 0
+        _parametricT: 0
+        _position: {x: 2.2, y: 0.4}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 1
+        _spanId: 2
+        _subspanId: 0
+        _parametricT: 1
+        _position: {x: -2.2, y: 0.4}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      _nodeEdgeOffsets: 000000000100000002000000
+      _edges:
+      - _fromNodeId: 0
+        _toNodeId: 1
+        _spanId: 2
+        _baseDistance: 4.4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 1
+        _toNodeId: 0
+        _spanId: 2
+        _baseDistance: 4.4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      _spatialIndex:
+        _bounds:
+          serializedVersion: 2
+          x: -2.21
+          y: 0.39000002
+          width: 4.42
+          height: 0.01999998
+        _cellSize: 3.6
+        _columns: 2
+        _rows: 1
+        _cellOffsets: 000000000100000002000000
+        _subspanIndices: 0000000000000000
+      _links: []
+    - _profileHash:
+        _low: 6924283223492848696
+        _high: 11496660307071145369
+      _profileName: Agent_WallCeilingCrawler
+      _worldBounds:
+        serializedVersion: 2
+        x: -2.21
+        y: -0.41
+        width: 4.42
+        height: 0.82
+      _hasNonMetricEdges: 0
+      _subspans:
+      - _id: 0
+        _spanId: 0
+        _startT: 0
+        _endT: 1
+        _startNodeId: 0
+        _endNodeId: 1
+        _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      - _id: 1
+        _spanId: 1
+        _startT: 0
+        _endT: 1
+        _startNodeId: 2
+        _endNodeId: 3
+        _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      - _id: 2
+        _spanId: 2
+        _startT: 0
+        _endT: 1
+        _startNodeId: 4
+        _endNodeId: 5
+        _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      - _id: 3
+        _spanId: 3
+        _startT: 0
+        _endT: 1
+        _startNodeId: 6
+        _endNodeId: 7
+        _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      _nodes:
+      - _id: 0
+        _spanId: 0
+        _subspanId: 0
+        _parametricT: 0
+        _position: {x: -2.2, y: -0.4}
+        _outwardNormal: {x: 0, y: -1}
+        _areaId: 0
+      - _id: 1
+        _spanId: 0
+        _subspanId: 0
+        _parametricT: 1
+        _position: {x: 2.2, y: -0.4}
+        _outwardNormal: {x: 0, y: -1}
+        _areaId: 0
+      - _id: 2
+        _spanId: 1
+        _subspanId: 1
+        _parametricT: 0
+        _position: {x: 2.2, y: -0.4}
+        _outwardNormal: {x: 1, y: 0}
+        _areaId: 0
+      - _id: 3
+        _spanId: 1
+        _subspanId: 1
+        _parametricT: 1
+        _position: {x: 2.2, y: 0.4}
+        _outwardNormal: {x: 1, y: 0}
+        _areaId: 0
+      - _id: 4
+        _spanId: 2
+        _subspanId: 2
+        _parametricT: 0
+        _position: {x: 2.2, y: 0.4}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 5
+        _spanId: 2
+        _subspanId: 2
+        _parametricT: 1
+        _position: {x: -2.2, y: 0.4}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 6
+        _spanId: 3
+        _subspanId: 3
+        _parametricT: 0
+        _position: {x: -2.2, y: 0.4}
+        _outwardNormal: {x: -1, y: 0}
+        _areaId: 0
+      - _id: 7
+        _spanId: 3
+        _subspanId: 3
+        _parametricT: 1
+        _position: {x: -2.2, y: -0.4}
+        _outwardNormal: {x: -1, y: 0}
+        _areaId: 0
+      _nodeEdgeOffsets: 00000000020000000400000006000000080000000a0000000c0000000e00000010000000
+      _edges:
+      - _fromNodeId: 0
+        _toNodeId: 1
+        _spanId: 0
+        _baseDistance: 4.4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 0
+        _toNodeId: 7
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 1
+        _toNodeId: 0
+        _spanId: 0
+        _baseDistance: 4.4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 1
+        _toNodeId: 2
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 2
+        _toNodeId: 1
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 2
+        _toNodeId: 3
+        _spanId: 1
+        _baseDistance: 0.8
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 3
+        _toNodeId: 2
+        _spanId: 1
+        _baseDistance: 0.8
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 3
+        _toNodeId: 4
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 4
+        _toNodeId: 3
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 4
+        _toNodeId: 5
+        _spanId: 2
+        _baseDistance: 4.4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 5
+        _toNodeId: 4
+        _spanId: 2
+        _baseDistance: 4.4
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 5
+        _toNodeId: 6
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 6
+        _toNodeId: 5
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 6
+        _toNodeId: 7
+        _spanId: 3
+        _baseDistance: 0.8
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 7
+        _toNodeId: 0
+        _spanId: -1
+        _baseDistance: 0
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 7
+        _toNodeId: 6
+        _spanId: 3
+        _baseDistance: 0.8
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      _spatialIndex:
+        _bounds:
+          serializedVersion: 2
+          x: -2.21
+          y: -0.41
+          width: 4.42
+          height: 0.82
+        _cellSize: 1.4
+        _columns: 4
+        _rows: 1
+        _cellOffsets: 000000000300000005000000070000000a000000
+        _subspanIndices: 00000000020000000300000000000000020000000000000002000000000000000100000002000000
+      _links: []
