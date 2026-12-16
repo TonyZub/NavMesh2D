@@ -1010,12 +1010,16 @@ namespace PlatformNavigation2D.Unity.Adapters
                 return colliderTransform.localToWorldMatrix;
             }
 
+            Vector2 rootScale = ComputeExactHierarchyScale2D(localSpaceRoot);
+            bool hasNonUnitRootScale = rootScale.x != 1f || rootScale.y != 1f;
+
             if (ReferenceEquals(colliderTransform, localSpaceRoot))
             {
-                // Preserve local scale on the island root while removing world translation/rotation so
-                // DynamicIsland hashes and local spans are bit-exact invariant to root placement.
-                Vector3 lossyScale = localSpaceRoot.lossyScale;
-                return Matrix4x4.Scale(new Vector3(lossyScale.x, lossyScale.y, 1f));
+                // Preserve exact hierarchy scale without reading lossyScale (which suffers 1-ULP
+                // matrix-decomposition drift under Z rotation and causes false IsBakeStale positives).
+                return hasNonUnitRootScale
+                    ? Matrix4x4.Scale(new Vector3(rootScale.x, rootScale.y, 1f))
+                    : Matrix4x4.identity;
             }
 
             // Build exact relative TRS matrix up to localSpaceRoot to avoid world-space float drift.
@@ -1030,16 +1034,30 @@ namespace PlatformNavigation2D.Unity.Adapters
 
             if (ReferenceEquals(current, localSpaceRoot))
             {
-                Vector3 rootScale = localSpaceRoot.lossyScale;
-                if (!Mathf.Approximately(rootScale.x, 1f) || !Mathf.Approximately(rootScale.y, 1f))
-                {
-                    relative = Matrix4x4.Scale(new Vector3(rootScale.x, rootScale.y, 1f)) * relative;
-                }
-
-                return relative;
+                return hasNonUnitRootScale
+                    ? Matrix4x4.Scale(new Vector3(rootScale.x, rootScale.y, 1f)) * relative
+                    : relative;
             }
 
             return localSpaceRoot.worldToLocalMatrix * colliderTransform.localToWorldMatrix;
+        }
+
+        private static Vector2 ComputeExactHierarchyScale2D(Transform target)
+        {
+            Vector3 ownScale = target.localScale;
+            float scaleX = ownScale.x;
+            float scaleY = ownScale.y;
+
+            Transform parent = target.parent;
+            while (parent != null)
+            {
+                Vector3 parentScale = parent.localScale;
+                scaleX *= parentScale.x;
+                scaleY *= parentScale.y;
+                parent = parent.parent;
+            }
+
+            return new Vector2(scaleX, scaleY);
         }
 
         private static OneWayEffectorInfo ResolveOneWayEffector(Collider2D collider, in Matrix4x4 sourceMatrix)
