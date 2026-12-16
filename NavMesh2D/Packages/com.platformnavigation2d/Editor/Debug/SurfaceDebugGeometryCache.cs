@@ -23,6 +23,7 @@ namespace PlatformNavigation2D.Editor.Debug
         private readonly List<int> _staleKeys = new List<int>();
         private readonly SurfaceGraphBuilder _graphBuilder = new SurfaceGraphBuilder();
         private readonly List<DirectedSurfaceSpan> _bakedSpanScratch = new List<DirectedSurfaceSpan>(128);
+        private readonly List<RawOffMeshLink2D> _rawLinkScratch = new List<RawOffMeshLink2D>(32);
         private int _version = 1;
 
         public int Version => _version;
@@ -90,8 +91,10 @@ namespace PlatformNavigation2D.Editor.Debug
                 || entry.GraphVersion != entry.GeometryVersion
                 || !entry.GraphProfileHash.Equals(profileHash))
             {
-                entry.CachedGraph = _graphBuilder.BuildFromList(
+                surface.CollectRawLinks(_rawLinkScratch);
+                entry.CachedGraph = _graphBuilder.BuildFromLists(
                     entry.Spans,
+                    _rawLinkScratch,
                     profile,
                     surface.EffectiveGravityDirection);
                 entry.GraphProfileHash = profileHash;
@@ -179,6 +182,7 @@ namespace PlatformNavigation2D.Editor.Debug
             int subspanCount = graph != null ? graph.SubspanCount : 0;
             int nodeCount = graph != null ? graph.NodeCount : 0;
             int edgeCount = graph != null ? graph.EdgeCount : 0;
+            int linkCount = graph != null ? graph.LinkCount : 0;
 
             return new SurfaceDebugSummary(
                 totalSpans,
@@ -190,6 +194,8 @@ namespace PlatformNavigation2D.Editor.Debug
                 subspanCount,
                 nodeCount,
                 edgeCount,
+                linkCount,
+                0,
                 graph != null && isFromBakedGraph,
                 graph != null && !isFromBakedGraph);
         }

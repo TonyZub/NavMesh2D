@@ -13,8 +13,8 @@ namespace PlatformNavigation2D.Editor.Debug
 {
     /// <summary>
     /// Compact collapsible Scene View overlay exposing display mode selection
-    /// (<c>Geometry</c>, <c>Walkability</c>, <c>Clearance</c>, <c>Graph</c>), active
-    /// <see cref="NavigationAgentType2D"/> selection, and noise-control toggles.
+    /// (<c>Geometry</c>, <c>Walkability</c>, <c>Clearance</c>, <c>Graph</c>, <c>Links</c>, <c>Runtime</c>),
+    /// active <see cref="NavigationAgentType2D"/> selection, and noise-control toggles.
     /// </summary>
     [Overlay(typeof(SceneView), OverlayId, OverlayTitle, defaultDisplay = false)]
     internal sealed class SurfaceDebugOverlay : IMGUIOverlay
@@ -26,12 +26,18 @@ namespace PlatformNavigation2D.Editor.Debug
         private const float SliderLabelWidth = 72f;
         private const float SectionSpacing = 3f;
 
-        private static readonly string[] DisplayModeLabels = new string[]
+        private static readonly string[] TopModeLabels = new string[]
         {
             "Geom",
             "Walk",
-            "Clear",
-            "Graph"
+            "Clear"
+        };
+
+        private static readonly string[] BottomModeLabels = new string[]
+        {
+            "Graph",
+            "Links",
+            "Runtime"
         };
 
         /// <inheritdoc />
@@ -71,16 +77,27 @@ namespace PlatformNavigation2D.Editor.Debug
         {
             EditorGUILayout.Space(SectionSpacing);
             int current = (int)SurfaceDebugSettings.DisplayMode;
-            int selected = GUILayout.Toolbar(current, DisplayModeLabels, EditorStyles.miniButton);
-            if (selected != current)
+
+            int topCurrent = current < 3 ? current : -1;
+            int topSelected = GUILayout.Toolbar(topCurrent, TopModeLabels, EditorStyles.miniButton);
+            if (topSelected >= 0 && topSelected != topCurrent)
             {
-                SurfaceDebugSettings.DisplayMode = (SurfaceDebugDisplayMode)selected;
+                SurfaceDebugSettings.DisplayMode = (SurfaceDebugDisplayMode)topSelected;
+                return;
+            }
+
+            int bottomCurrent = current >= 3 ? current - 3 : -1;
+            int bottomSelected = GUILayout.Toolbar(bottomCurrent, BottomModeLabels, EditorStyles.miniButton);
+            if (bottomSelected >= 0 && bottomSelected != bottomCurrent)
+            {
+                SurfaceDebugSettings.DisplayMode = (SurfaceDebugDisplayMode)(bottomSelected + 3);
             }
         }
 
         private static void DrawAgentProfileSection()
         {
-            if (SurfaceDebugSettings.DisplayMode == SurfaceDebugDisplayMode.Geometry)
+            SurfaceDebugDisplayMode mode = SurfaceDebugSettings.DisplayMode;
+            if (mode == SurfaceDebugDisplayMode.Geometry || mode == SurfaceDebugDisplayMode.Runtime)
             {
                 return;
             }
@@ -137,7 +154,34 @@ namespace PlatformNavigation2D.Editor.Debug
         private static void DrawVisibilityToggles()
         {
             EditorGUILayout.Space(SectionSpacing);
-            bool isGeometryMode = SurfaceDebugSettings.DisplayMode == SurfaceDebugDisplayMode.Geometry;
+            SurfaceDebugDisplayMode mode = SurfaceDebugSettings.DisplayMode;
+
+            if (mode == SurfaceDebugDisplayMode.Runtime)
+            {
+                SurfaceDebugSettings.ShowOnlySelectedAgentRuntime = EditorGUILayout.ToggleLeft(
+                    "Selected Agent Only",
+                    SurfaceDebugSettings.ShowOnlySelectedAgentRuntime);
+                SurfaceDebugSettings.ShowSpanIds = EditorGUILayout.ToggleLeft(
+                    "Status Labels",
+                    SurfaceDebugSettings.ShowSpanIds);
+                return;
+            }
+
+            if (mode == SurfaceDebugDisplayMode.Links)
+            {
+                SurfaceDebugSettings.ShowLinkSnapPreview = EditorGUILayout.ToggleLeft(
+                    "Anchor Snap Preview",
+                    SurfaceDebugSettings.ShowLinkSnapPreview);
+                SurfaceDebugSettings.ShowSpanIds = EditorGUILayout.ToggleLeft(
+                    "Link Labels",
+                    SurfaceDebugSettings.ShowSpanIds);
+                SurfaceDebugSettings.ShowUnselectedSurfaces = EditorGUILayout.ToggleLeft(
+                    "Show Unselected Links",
+                    SurfaceDebugSettings.ShowUnselectedSurfaces);
+                return;
+            }
+
+            bool isGeometryMode = mode == SurfaceDebugDisplayMode.Geometry;
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -190,12 +234,16 @@ namespace PlatformNavigation2D.Editor.Debug
         private static void DrawNumericControls()
         {
             EditorGUILayout.Space(SectionSpacing);
+            SurfaceDebugDisplayMode mode = SurfaceDebugSettings.DisplayMode;
 
-            SurfaceDebugSettings.NormalLength = EditorGUILayout.Slider(
-                "Normal Len",
-                SurfaceDebugSettings.NormalLength,
-                SurfaceDebugSettings.MinNormalLength,
-                SurfaceDebugSettings.MaxNormalLength);
+            if (mode == SurfaceDebugDisplayMode.Geometry || mode == SurfaceDebugDisplayMode.Walkability)
+            {
+                SurfaceDebugSettings.NormalLength = EditorGUILayout.Slider(
+                    "Normal Len",
+                    SurfaceDebugSettings.NormalLength,
+                    SurfaceDebugSettings.MinNormalLength,
+                    SurfaceDebugSettings.MaxNormalLength);
+            }
 
             using (new EditorGUI.DisabledScope(!SurfaceDebugSettings.ShowSpanIds))
             {
@@ -214,12 +262,31 @@ namespace PlatformNavigation2D.Editor.Debug
                 out bool isSelectionScoped);
 
             EditorGUILayout.Space(SectionSpacing);
+            SurfaceDebugDisplayMode mode = SurfaceDebugSettings.DisplayMode;
+
+            if (mode == SurfaceDebugDisplayMode.Runtime)
+            {
+                EditorGUILayout.LabelField(
+                    "Active Agents: " + summary.ActiveAgentCount
+                    + (EditorApplication.isPlaying ? " (Playing)" : " (EditMode)"),
+                    EditorStyles.miniBoldLabel);
+                return;
+            }
+
+            if (mode == SurfaceDebugDisplayMode.Links)
+            {
+                EditorGUILayout.LabelField(
+                    "Links: " + summary.LinkCount + "  |  Surfaces: " + surfaceCount,
+                    EditorStyles.miniBoldLabel);
+                return;
+            }
+
             string scopeLabel = isSelectionScoped ? "Selected" : "Scene";
             EditorGUILayout.LabelField(
                 scopeLabel + " (" + surfaceCount + "): " + summary.TotalSpans + " spans",
                 EditorStyles.miniBoldLabel);
 
-            if (SurfaceDebugSettings.DisplayMode == SurfaceDebugDisplayMode.Geometry)
+            if (mode == SurfaceDebugDisplayMode.Geometry)
             {
                 EditorGUILayout.LabelField(
                     "F:" + summary.FloorSpans
@@ -236,6 +303,7 @@ namespace PlatformNavigation2D.Editor.Debug
                 "Sub:" + summary.SubspanCount
                 + "  N:" + summary.NodeCount
                 + "  E:" + summary.EdgeCount
+                + "  L:" + summary.LinkCount
                 + "  [" + sourceTag + "]",
                 EditorStyles.miniLabel);
         }

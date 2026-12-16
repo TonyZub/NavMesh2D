@@ -60,6 +60,25 @@ namespace PlatformNavigation2D.Editor.Debug
         public const float GraphEdgeArrowHalfWidth = 0.09f;
         public const float GraphStepArcLift = 0.18f;
 
+        public const int LinkJumpArcSegments = 16;
+        public const float LinkJumpArcMinHeight = 0.65f;
+        public const float LinkJumpArcHeightRatio = 0.28f;
+        public const float LinkJumpArcMaxHeight = 2.60f;
+        public const float LinkAnchorRadius = 0.14f;
+        public const float LinkArrowLength = 0.24f;
+        public const float LinkArrowHalfWidth = 0.12f;
+        public const float LinkLineWidthSelected = 3.0f;
+        public const float LinkLineWidthUnselected = 1.9f;
+        public const float LinkDropHorizontalRatio = 0.55f;
+        public const float LinkDisabledCrossSize = 0.18f;
+
+        public const float RuntimePathWidthSelected = 3.25f;
+        public const float RuntimePathWidthUnselected = 1.85f;
+        public const float RuntimeWaypointRadius = 0.09f;
+        public const float RuntimeDestinationRadius = 0.20f;
+        public const float RuntimeNormalLength = 0.55f;
+        public const float RuntimeLabelOffsetY = 0.45f;
+
         public static readonly Color FloorColor = new Color(0.18f, 0.90f, 0.54f, 1.0f);
         public static readonly Color WallColor = new Color(1.00f, 0.68f, 0.20f, 1.0f);
         public static readonly Color CeilingColor = new Color(0.86f, 0.42f, 1.00f, 1.0f);
@@ -80,6 +99,20 @@ namespace PlatformNavigation2D.Editor.Debug
         public static readonly Color GraphStepEdgeColor = new Color(1.00f, 0.84f, 0.18f, 1.0f);
         public static readonly Color GraphOneWayEdgeColor = new Color(0.96f, 0.44f, 0.72f, 1.0f);
         public static readonly Color GraphDisabledEdgeColor = new Color(0.45f, 0.50f, 0.56f, 0.65f);
+
+        public static readonly Color LinkJumpColor = new Color(0.14f, 0.84f, 0.96f, 1.0f);
+        public static readonly Color LinkDropColor = new Color(1.00f, 0.58f, 0.22f, 1.0f);
+        public static readonly Color LinkTeleportColor = new Color(0.76f, 0.50f, 1.00f, 1.0f);
+        public static readonly Color LinkClimbColor = new Color(0.64f, 0.92f, 0.22f, 1.0f);
+        public static readonly Color LinkCustomColor = new Color(0.96f, 0.46f, 0.74f, 1.0f);
+        public static readonly Color LinkDisabledColor = new Color(0.48f, 0.52f, 0.58f, 0.72f);
+        public static readonly Color LinkSnapValidColor = new Color(0.22f, 0.88f, 0.58f, 0.95f);
+        public static readonly Color LinkSnapInvalidColor = new Color(1.00f, 0.34f, 0.34f, 0.95f);
+
+        public static readonly Color RuntimePathColor = new Color(0.99f, 0.88f, 0.28f, 1.0f);
+        public static readonly Color RuntimeDestinationColor = new Color(1.00f, 0.44f, 0.54f, 1.0f);
+        public static readonly Color RuntimeActiveTraversalColor = new Color(0.22f, 0.78f, 1.00f, 1.0f);
+        public static readonly Color RuntimeNormalColor = new Color(0.30f, 0.92f, 0.50f, 1.0f);
 
         public static readonly Color DiagnosticErrorColor = new Color(1.00f, 0.28f, 0.28f, 1.0f);
         public static readonly Color DiagnosticWarningColor = new Color(1.00f, 0.82f, 0.20f, 1.0f);
@@ -144,6 +177,38 @@ namespace PlatformNavigation2D.Editor.Debug
             else
             {
                 baseColor = GraphWalkEdgeColor;
+            }
+
+            return ApplySelectionAlpha(baseColor, isSelected);
+        }
+
+        public static Color GetLinkColor(TraversalKind kind, bool isEnabled, bool isSelected)
+        {
+            if (!isEnabled)
+            {
+                return ApplySelectionAlpha(LinkDisabledColor, isSelected);
+            }
+
+            Color baseColor;
+            switch (kind)
+            {
+                case TraversalKind.Jump:
+                    baseColor = LinkJumpColor;
+                    break;
+                case TraversalKind.Drop:
+                    baseColor = LinkDropColor;
+                    break;
+                case TraversalKind.Teleport:
+                    baseColor = LinkTeleportColor;
+                    break;
+                case TraversalKind.Climb:
+                case TraversalKind.Ladder:
+                case TraversalKind.RidePlatform:
+                    baseColor = LinkClimbColor;
+                    break;
+                default:
+                    baseColor = LinkCustomColor;
+                    break;
             }
 
             return ApplySelectionAlpha(baseColor, isSelected);

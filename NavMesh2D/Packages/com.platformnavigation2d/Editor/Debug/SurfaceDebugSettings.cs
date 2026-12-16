@@ -65,6 +65,8 @@ namespace PlatformNavigation2D.Editor.Debug
         private const string KeyShowSurfaceAngles = PrefPrefix + "ShowSurfaceAngles";
         private const string KeyShowDiagnostics = PrefPrefix + "ShowDiagnostics";
         private const string KeyShowUnselectedSurfaces = PrefPrefix + "ShowUnselectedSurfaces";
+        private const string KeyShowOnlySelectedAgentRuntime = PrefPrefix + "ShowOnlySelectedAgentRuntime";
+        private const string KeyShowLinkSnapPreview = PrefPrefix + "ShowLinkSnapPreview";
         private const string KeyNormalLength = PrefPrefix + "NormalLength";
         private const string KeyMaxLabelDistance = PrefPrefix + "MaxLabelDistance";
         private const string KeyMaxFloorAngleDegrees = PrefPrefix + "MaxFloorAngleDegrees";
@@ -84,6 +86,8 @@ namespace PlatformNavigation2D.Editor.Debug
         private static bool _showSurfaceAngles;
         private static bool _showDiagnostics;
         private static bool _showUnselectedSurfaces;
+        private static bool _showOnlySelectedAgentRuntime;
+        private static bool _showLinkSnapPreview;
         private static float _normalLength;
         private static float _maxLabelDistance;
         private static float _maxFloorAngleDegrees;
@@ -267,6 +271,33 @@ namespace PlatformNavigation2D.Editor.Debug
         }
 
         /// <summary>
+        /// When <c>true</c>, <see cref="SurfaceDebugDisplayMode.Runtime"/> only renders paths and active
+        /// traversals for currently selected <c>NavigationAgent2D</c> instances to reduce Scene View clutter.
+        /// </summary>
+        public static bool ShowOnlySelectedAgentRuntime
+        {
+            get
+            {
+                EnsureLoaded();
+                return _showOnlySelectedAgentRuntime;
+            }
+            set => SetBool(ref _showOnlySelectedAgentRuntime, value, KeyShowOnlySelectedAgentRuntime);
+        }
+
+        /// <summary>
+        /// When <c>true</c>, displays nearest walkable surface snap previews for <c>NavigationLink2D</c> anchors.
+        /// </summary>
+        public static bool ShowLinkSnapPreview
+        {
+            get
+            {
+                EnsureLoaded();
+                return _showLinkSnapPreview;
+            }
+            set => SetBool(ref _showLinkSnapPreview, value, KeyShowLinkSnapPreview);
+        }
+
+        /// <summary>
         /// Length of outward normal indicator arrows in world units, clamped to
         /// <c>[MinNormalLength, MaxNormalLength]</c>.
         /// </summary>
@@ -406,6 +437,8 @@ namespace PlatformNavigation2D.Editor.Debug
             _showSurfaceAngles = false;
             _showDiagnostics = true;
             _showUnselectedSurfaces = true;
+            _showOnlySelectedAgentRuntime = false;
+            _showLinkSnapPreview = true;
             _normalLength = DefaultNormalLength;
             _maxLabelDistance = DefaultMaxLabelDistance;
             _maxFloorAngleDegrees = SurfaceOrientationMath.DefaultMaxFloorAngleDegrees;
@@ -434,6 +467,8 @@ namespace PlatformNavigation2D.Editor.Debug
             _showSurfaceAngles = EditorPrefs.GetBool(KeyShowSurfaceAngles, false);
             _showDiagnostics = EditorPrefs.GetBool(KeyShowDiagnostics, true);
             _showUnselectedSurfaces = EditorPrefs.GetBool(KeyShowUnselectedSurfaces, true);
+            _showOnlySelectedAgentRuntime = EditorPrefs.GetBool(KeyShowOnlySelectedAgentRuntime, false);
+            _showLinkSnapPreview = EditorPrefs.GetBool(KeyShowLinkSnapPreview, true);
             _normalLength = ClampFinite(
                 EditorPrefs.GetFloat(KeyNormalLength, DefaultNormalLength),
                 MinNormalLength,
@@ -556,6 +591,8 @@ namespace PlatformNavigation2D.Editor.Debug
             EditorPrefs.SetBool(KeyShowSurfaceAngles, _showSurfaceAngles);
             EditorPrefs.SetBool(KeyShowDiagnostics, _showDiagnostics);
             EditorPrefs.SetBool(KeyShowUnselectedSurfaces, _showUnselectedSurfaces);
+            EditorPrefs.SetBool(KeyShowOnlySelectedAgentRuntime, _showOnlySelectedAgentRuntime);
+            EditorPrefs.SetBool(KeyShowLinkSnapPreview, _showLinkSnapPreview);
             EditorPrefs.SetFloat(KeyNormalLength, _normalLength);
             EditorPrefs.SetFloat(KeyMaxLabelDistance, _maxLabelDistance);
             EditorPrefs.SetFloat(KeyMaxFloorAngleDegrees, _maxFloorAngleDegrees);
@@ -570,6 +607,8 @@ namespace PlatformNavigation2D.Editor.Debug
                 case SurfaceDebugDisplayMode.Walkability:
                 case SurfaceDebugDisplayMode.Clearance:
                 case SurfaceDebugDisplayMode.Graph:
+                case SurfaceDebugDisplayMode.Links:
+                case SurfaceDebugDisplayMode.Runtime:
                     return mode;
                 default:
                     return SurfaceDebugDisplayMode.Geometry;

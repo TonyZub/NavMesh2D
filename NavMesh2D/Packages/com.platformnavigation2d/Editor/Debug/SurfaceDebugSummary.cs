@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Tony. Licensed under the MIT License.
 // Package: com.platformnavigation2d
-// Purpose: Holds aggregated span orientation, graph topology, and diagnostic counts for Scene View overlays.
+// Purpose: Holds aggregated span orientation, graph topology, link, agent, and diagnostic counts for overlays.
 
 namespace PlatformNavigation2D.Editor.Debug
 {
     /// <summary>
-    /// Aggregated span, graph topology, and diagnostic counts displayed in the Scene View debug overlay.
+    /// Aggregated span, graph topology, link, agent, and diagnostic counts displayed in the Scene View overlay.
     /// </summary>
     internal readonly struct SurfaceDebugSummary
     {
@@ -27,6 +27,10 @@ namespace PlatformNavigation2D.Editor.Debug
 
         public int EdgeCount { get; }
 
+        public int LinkCount { get; }
+
+        public int ActiveAgentCount { get; }
+
         public bool HasBakedGraph { get; }
 
         public bool HasLivePreviewGraph { get; }
@@ -41,6 +45,8 @@ namespace PlatformNavigation2D.Editor.Debug
             int subspanCount = 0,
             int nodeCount = 0,
             int edgeCount = 0,
+            int linkCount = 0,
+            int activeAgentCount = 0,
             bool hasBakedGraph = false,
             bool hasLivePreviewGraph = false)
         {
@@ -53,6 +59,8 @@ namespace PlatformNavigation2D.Editor.Debug
             SubspanCount = subspanCount;
             NodeCount = nodeCount;
             EdgeCount = edgeCount;
+            LinkCount = linkCount;
+            ActiveAgentCount = activeAgentCount;
             HasBakedGraph = hasBakedGraph;
             HasLivePreviewGraph = hasLivePreviewGraph;
         }
@@ -69,6 +77,8 @@ namespace PlatformNavigation2D.Editor.Debug
                 SubspanCount + other.SubspanCount,
                 NodeCount + other.NodeCount,
                 EdgeCount + other.EdgeCount,
+                LinkCount + other.LinkCount,
+                ActiveAgentCount + other.ActiveAgentCount,
                 HasBakedGraph || other.HasBakedGraph,
                 HasLivePreviewGraph || other.HasLivePreviewGraph);
         }

@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Tony. Licensed under the MIT License.
 // Package: com.platformnavigation2d
-// Purpose: Coordinates Scene View callbacks and geometry/graph cache invalidation for NavigationSurface2D gizmos.
+// Purpose: Coordinates Scene View callbacks and geometry/graph/link cache invalidation for debug gizmos.
 
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -11,22 +12,23 @@ using PlatformNavigation2D.Core.Geometry;
 using PlatformNavigation2D.Core.Graph;
 using PlatformNavigation2D.Core.Profiles;
 using PlatformNavigation2D.Unity.Components;
-using PlatformNavigation2D.Unity.World;
 
 namespace PlatformNavigation2D.Editor.Debug
 {
     /// <summary>
     /// Automatically hooks into <see cref="SceneView.duringSceneGui"/> to render diagnostic
-    /// <see cref="DirectedSurfaceSpan"/> and <see cref="SurfaceGraph"/> gizmos for active or
-    /// selected <see cref="NavigationSurface2D"/> roots.
+    /// <see cref="DirectedSurfaceSpan"/>, <see cref="SurfaceGraph"/>, <see cref="NavigationLink2D"/>,
+    /// and runtime <see cref="NavigationAgent2D"/> gizmos.
     /// </summary>
     [InitializeOnLoad]
     internal static class NavigationSurfaceSceneDrawer
     {
         private static readonly SurfaceDebugGeometryCache GeometryCache = new SurfaceDebugGeometryCache();
         private static readonly List<NavigationSurface2D> SceneSurfaces = new List<NavigationSurface2D>(16);
+        private static readonly List<NavigationLink2D> SceneLinks = new List<NavigationLink2D>(32);
+        private static readonly HashSet<int> DrawnBakedLinkSourceIds = new HashSet<int>();
 
-        private static bool _isSurfaceListDirty = true;
+        private static bool _isSceneCacheDirty = true;
 
         public static int GeometryVersion => GeometryCache.Version;
 
@@ -56,14 +58,14 @@ namespace PlatformNavigation2D.Editor.Debug
 
         public static void ForceRefreshAll()
         {
-            _isSurfaceListDirty = true;
+            _isSceneCacheDirty = true;
             GeometryCache.InvalidateAll();
             SceneView.RepaintAll();
         }
 
         public static NavigationSurface2D GetPrimaryInspectedSurface()
         {
-            EnsureSurfaceListUpToDate();
+            EnsureSceneCacheUpToDate();
             NavigationSurface2D firstDrawable = null;
 
             for (int i = 0; i < SceneSurfaces.Count; i++)
@@ -79,7 +81,7 @@ namespace PlatformNavigation2D.Editor.Debug
                     firstDrawable = surface;
                 }
 
-                if (IsSurfaceSelected(surface))
+                if (IsTransformSelected(surface.transform))
                 {
                     return surface;
                 }
@@ -88,17 +90,16 @@ namespace PlatformNavigation2D.Editor.Debug
             return firstDrawable;
         }
 
-        public static SurfaceDebugSummary GetCurrentSummary(out int surfaceCount, out bool isSelectionScoped)
+        public static bool TryFindNearestSurfacePoint(
+            Vector2 worldPoint,
+            float maxDistance,
+            out SurfacePoint bestProjection)
         {
-            EnsureSurfaceListUpToDate();
+            EnsureSceneCacheUpToDate();
 
-            SurfaceDebugSummary total = default;
-            surfaceCount = 0;
-            bool hasSelectedSurface = HasAnySelectedSurface();
-            isSelectionScoped = hasSelectedSurface;
-
-            SurfaceDebugDisplayMode mode = SurfaceDebugSettings.DisplayMode;
-            bool needGraph = mode != SurfaceDebugDisplayMode.Geometry;
+            bestProjection = SurfacePoint.Invalid;
+            float bestDistance = maxDistance;
+            bool foundAny = false;
             bool preferBaked = SurfaceDebugSettings.PreferBakedGraphs;
 
             for (int i = 0; i < SceneSurfaces.Count; i++)
@@ -109,7 +110,48 @@ namespace PlatformNavigation2D.Editor.Debug
                     continue;
                 }
 
-                if (hasSelectedSurface && !IsSurfaceSelected(surface))
+                AgentProfile profile = SurfaceDebugSettings.ResolveEffectiveProfile(surface, out _, out _);
+                if (!GeometryCache.TryGetGraph(surface, profile, preferBaked, out SurfaceGraph graph, out _))
+                {
+                    continue;
+                }
+
+                if (graph.TryFindNearestSurfacePoint(worldPoint, bestDistance, AgentProfile.AllAreasMask, out SurfacePoint hit))
+                {
+                    if (!foundAny || hit.Distance < bestDistance)
+                    {
+                        bestProjection = hit;
+                        bestDistance = hit.Distance;
+                        foundAny = true;
+                    }
+                }
+            }
+
+            return foundAny;
+        }
+
+        public static SurfaceDebugSummary GetCurrentSummary(out int surfaceCount, out bool isSelectionScoped)
+        {
+            EnsureSceneCacheUpToDate();
+
+            SurfaceDebugSummary total = default;
+            surfaceCount = 0;
+            bool hasSelectedSurface = HasAnySelectedSurface();
+            isSelectionScoped = hasSelectedSurface;
+
+            SurfaceDebugDisplayMode mode = SurfaceDebugSettings.DisplayMode;
+            bool needGraph = mode != SurfaceDebugDisplayMode.Geometry && mode != SurfaceDebugDisplayMode.Runtime;
+            bool preferBaked = SurfaceDebugSettings.PreferBakedGraphs;
+
+            for (int i = 0; i < SceneSurfaces.Count; i++)
+            {
+                NavigationSurface2D surface = SceneSurfaces[i];
+                if (!IsSurfaceDrawable(surface))
+                {
+                    continue;
+                }
+
+                if (hasSelectedSurface && !IsTransformSelected(surface.transform))
                 {
                     continue;
                 }
@@ -126,10 +168,7 @@ namespace PlatformNavigation2D.Editor.Debug
                 bool isFromBaked = false;
                 if (needGraph)
                 {
-                    AgentProfile profile = SurfaceDebugSettings.ResolveEffectiveProfile(
-                        surface,
-                        out _,
-                        out _);
+                    AgentProfile profile = SurfaceDebugSettings.ResolveEffectiveProfile(surface, out _, out _);
                     GeometryCache.TryGetGraph(surface, profile, preferBaked, out graph, out isFromBaked);
                 }
 
@@ -146,7 +185,24 @@ namespace PlatformNavigation2D.Editor.Debug
                 surfaceCount++;
             }
 
-            return total;
+            int sceneLinkCount = CountDrawableSceneLinks();
+            int effectiveLinkCount = Math.Max(total.LinkCount, sceneLinkCount);
+            int activeAgentCount = NavigationAgent2D.ActiveAgents.Count;
+
+            return new SurfaceDebugSummary(
+                total.TotalSpans,
+                total.FloorSpans,
+                total.WallSpans,
+                total.CeilingSpans,
+                total.HoleSpans,
+                total.DiagnosticCount,
+                total.SubspanCount,
+                total.NodeCount,
+                total.EdgeCount,
+                effectiveLinkCount,
+                activeAgentCount,
+                total.HasBakedGraph,
+                total.HasLivePreviewGraph);
         }
 
         private static void HandleSceneGui(SceneView sceneView)
@@ -162,14 +218,41 @@ namespace PlatformNavigation2D.Editor.Debug
                 return;
             }
 
-            EnsureSurfaceListUpToDate();
+            EnsureSceneCacheUpToDate();
+
+            SurfaceDebugDisplayMode mode = SurfaceDebugSettings.DisplayMode;
+            if (mode == SurfaceDebugDisplayMode.Runtime)
+            {
+                SurfaceRuntimeGizmoRenderer.DrawActiveAgents(
+                    sceneView,
+                    SurfaceDebugSettings.ShowOnlySelectedAgentRuntime);
+                return;
+            }
+
+            if (mode == SurfaceDebugDisplayMode.Links)
+            {
+                DrawLinksMode(sceneView);
+            }
+            else
+            {
+                DrawSurfacesForMode(mode, sceneView);
+            }
+
+            // Always show selected agent paths in PlayMode even when inspecting Geometry/Graph/Links.
+            if (EditorApplication.isPlaying)
+            {
+                SurfaceRuntimeGizmoRenderer.DrawActiveAgents(sceneView, onlySelected: true);
+            }
+        }
+
+        private static void DrawSurfacesForMode(SurfaceDebugDisplayMode mode, SceneView sceneView)
+        {
             if (SceneSurfaces.Count == 0)
             {
                 return;
             }
 
             bool showUnselected = SurfaceDebugSettings.ShowUnselectedSurfaces;
-            SurfaceDebugDisplayMode mode = SurfaceDebugSettings.DisplayMode;
             bool preferBaked = SurfaceDebugSettings.PreferBakedGraphs;
 
             for (int i = 0; i < SceneSurfaces.Count; i++)
@@ -180,13 +263,77 @@ namespace PlatformNavigation2D.Editor.Debug
                     continue;
                 }
 
-                bool isSelected = IsSurfaceSelected(surface);
+                bool isSelected = IsTransformSelected(surface.transform);
                 if (!isSelected && !showUnselected)
                 {
                     continue;
                 }
 
                 DrawSurfaceForMode(surface, mode, preferBaked, sceneView, isSelected);
+            }
+        }
+
+        private static void DrawLinksMode(SceneView sceneView)
+        {
+            DrawnBakedLinkSourceIds.Clear();
+            bool preferBaked = SurfaceDebugSettings.PreferBakedGraphs;
+            bool showUnselected = SurfaceDebugSettings.ShowUnselectedSurfaces;
+            Vector2 effectiveGravity = SurfaceOrientationMath.DefaultGravityDirection;
+
+            for (int i = 0; i < SceneSurfaces.Count; i++)
+            {
+                NavigationSurface2D surface = SceneSurfaces[i];
+                if (!IsSurfaceDrawable(surface))
+                {
+                    continue;
+                }
+
+                effectiveGravity = surface.EffectiveGravityDirection;
+                bool isSelected = IsTransformSelected(surface.transform);
+                if (!isSelected && !showUnselected)
+                {
+                    continue;
+                }
+
+                AgentProfile profile = SurfaceDebugSettings.ResolveEffectiveProfile(surface, out _, out _);
+                if (!GeometryCache.TryGetGraph(surface, profile, preferBaked, out SurfaceGraph graph, out _))
+                {
+                    continue;
+                }
+
+                SurfaceLinkGizmoRenderer.DrawBakedLinks(surface, graph, sceneView, isSelected);
+                ReadOnlySpan<OffMeshLink2D> bakedLinks = graph.Links;
+                for (int l = 0; l < bakedLinks.Length; l++)
+                {
+                    DrawnBakedLinkSourceIds.Add(bakedLinks[l].SourceId);
+                }
+            }
+
+            for (int i = 0; i < SceneLinks.Count; i++)
+            {
+                NavigationLink2D link = SceneLinks[i];
+                if (link == null || !link.gameObject.scene.IsValid() || !link.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                bool isSelected = IsTransformSelected(link.transform);
+                if (DrawnBakedLinkSourceIds.Contains(link.GetInstanceID()) && !isSelected)
+                {
+                    continue;
+                }
+
+                if (!isSelected && !showUnselected)
+                {
+                    continue;
+                }
+
+                SurfaceLinkGizmoRenderer.DrawSceneLink(
+                    link,
+                    effectiveGravity,
+                    sceneView,
+                    isSelected,
+                    drawSnapPreview: true);
             }
         }
 
@@ -236,33 +383,33 @@ namespace PlatformNavigation2D.Editor.Debug
 
         private static void HandleObjectChanges(ref ObjectChangeEventStream stream)
         {
-            _isSurfaceListDirty = true;
+            _isSceneCacheDirty = true;
             GeometryCache.InvalidateAll();
         }
 
         private static void HandleHierarchyChanged()
         {
-            _isSurfaceListDirty = true;
+            _isSceneCacheDirty = true;
             GeometryCache.InvalidateAll();
         }
 
         private static void HandleSceneInvalidated()
         {
-            _isSurfaceListDirty = true;
+            _isSceneCacheDirty = true;
             GeometryCache.InvalidateAll();
             SceneView.RepaintAll();
         }
 
         private static void HandleSceneOpened(Scene scene, OpenSceneMode mode)
         {
-            _isSurfaceListDirty = true;
+            _isSceneCacheDirty = true;
             GeometryCache.Clear();
             SceneView.RepaintAll();
         }
 
         private static void HandleSceneClosed(Scene scene)
         {
-            _isSurfaceListDirty = true;
+            _isSceneCacheDirty = true;
             GeometryCache.Clear();
         }
 
@@ -271,26 +418,49 @@ namespace PlatformNavigation2D.Editor.Debug
             SceneView.RepaintAll();
         }
 
-        private static void EnsureSurfaceListUpToDate()
+        private static void EnsureSceneCacheUpToDate()
         {
-            if (!_isSurfaceListDirty)
+            if (!_isSceneCacheDirty)
             {
                 return;
             }
 
-            _isSurfaceListDirty = false;
+            _isSceneCacheDirty = false;
             SceneSurfaces.Clear();
+            SceneLinks.Clear();
 
-            NavigationSurface2D[] found = UnityEngine.Object.FindObjectsByType<NavigationSurface2D>(
+            NavigationSurface2D[] foundSurfaces = UnityEngine.Object.FindObjectsByType<NavigationSurface2D>(
                 FindObjectsInactive.Exclude,
                 FindObjectsSortMode.None);
-
-            for (int i = 0; i < found.Length; i++)
+            for (int i = 0; i < foundSurfaces.Length; i++)
             {
-                SceneSurfaces.Add(found[i]);
+                SceneSurfaces.Add(foundSurfaces[i]);
+            }
+
+            NavigationLink2D[] foundLinks = UnityEngine.Object.FindObjectsByType<NavigationLink2D>(
+                FindObjectsInactive.Exclude,
+                FindObjectsSortMode.None);
+            for (int i = 0; i < foundLinks.Length; i++)
+            {
+                SceneLinks.Add(foundLinks[i]);
             }
 
             GeometryCache.PruneDestroyed();
+        }
+
+        private static int CountDrawableSceneLinks()
+        {
+            int count = 0;
+            for (int i = 0; i < SceneLinks.Count; i++)
+            {
+                NavigationLink2D link = SceneLinks[i];
+                if (link != null && link.gameObject.scene.IsValid() && link.gameObject.activeInHierarchy)
+                {
+                    count++;
+                }
+            }
+
+            return count;
         }
 
         private static bool IsSurfaceDrawable(NavigationSurface2D surface)
@@ -303,7 +473,7 @@ namespace PlatformNavigation2D.Editor.Debug
             for (int i = 0; i < SceneSurfaces.Count; i++)
             {
                 NavigationSurface2D surface = SceneSurfaces[i];
-                if (IsSurfaceDrawable(surface) && IsSurfaceSelected(surface))
+                if (IsSurfaceDrawable(surface) && IsTransformSelected(surface.transform))
                 {
                     return true;
                 }
@@ -312,19 +482,18 @@ namespace PlatformNavigation2D.Editor.Debug
             return false;
         }
 
-        private static bool IsSurfaceSelected(NavigationSurface2D surface)
+        private static bool IsTransformSelected(Transform targetTransform)
         {
             Transform[] selectedTransforms = Selection.transforms;
-            if (selectedTransforms == null || selectedTransforms.Length == 0)
+            if (selectedTransforms == null || selectedTransforms.Length == 0 || targetTransform == null)
             {
                 return false;
             }
 
-            Transform surfaceTransform = surface.transform;
             for (int i = 0; i < selectedTransforms.Length; i++)
             {
                 Transform selected = selectedTransforms[i];
-                if (selected == surfaceTransform || selected.IsChildOf(surfaceTransform))
+                if (selected == targetTransform || selected.IsChildOf(targetTransform))
                 {
                     return true;
                 }
