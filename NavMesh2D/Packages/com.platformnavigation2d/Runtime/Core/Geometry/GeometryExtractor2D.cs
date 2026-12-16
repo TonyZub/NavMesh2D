@@ -90,6 +90,44 @@ namespace PlatformNavigation2D.Core.Geometry
         }
 
         /// <summary>
+        /// Extracts, transforms, and normalizes spans from array-backed box and contour sources.
+        /// Either <paramref name="boxes"/> or <paramref name="contours"/> may be <c>null</c>.
+        /// </summary>
+        /// <param name="boxes">Optional array of raw box sources.</param>
+        /// <param name="contours">Optional array of raw contour paths.</param>
+        /// <param name="filter">Layer, trigger, and enabled inclusion filter.</param>
+        /// <param name="normalizationOptions">Contour cleanup and simplification tolerances.</param>
+        /// <param name="destination">Output buffer cleared and populated with dense-ID spans.</param>
+        /// <param name="diagnostics">Optional output buffer cleared and populated with sorted diagnostics.</param>
+        /// <remarks>
+        /// Exact array overload resolving C# 9.0 overload ambiguity (<c>CS0121</c>) between
+        /// <see cref="ReadOnlySpan{T}"/> and <see cref="IReadOnlyList{T}"/> (see ADR-004 section 3.3).
+        /// </remarks>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="destination"/> is <c>null</c>.</exception>
+        public void Extract(
+            RawBoxSource2D[] boxes,
+            RawContourSource2D[] contours,
+            in GeometryExtractionFilter filter,
+            in ContourNormalizationOptions normalizationOptions,
+            List<DirectedSurfaceSpan> destination,
+            List<GeometryDiagnostic> diagnostics = null)
+        {
+            ReadOnlySpan<RawBoxSource2D> boxSpan = boxes != null ? boxes.AsSpan() : ReadOnlySpan<RawBoxSource2D>.Empty;
+            ReadOnlySpan<RawContourSource2D> contourSpan = contours != null
+                ? contours.AsSpan()
+                : ReadOnlySpan<RawContourSource2D>.Empty;
+
+            Extract(
+                boxSpan,
+                contourSpan,
+                ReadOnlySpan<RawEdgeSource2D>.Empty,
+                filter,
+                normalizationOptions,
+                destination,
+                diagnostics);
+        }
+
+        /// <summary>
         /// Extracts, transforms, and normalizes spans from span-backed box and contour sources.
         /// </summary>
         /// <param name="boxes">Raw box sources (e.g. from <c>BoxCollider2D</c>).</param>
@@ -102,6 +140,36 @@ namespace PlatformNavigation2D.Core.Geometry
         public void Extract(
             ReadOnlySpan<RawBoxSource2D> boxes,
             ReadOnlySpan<RawContourSource2D> contours,
+            in GeometryExtractionFilter filter,
+            in ContourNormalizationOptions normalizationOptions,
+            List<DirectedSurfaceSpan> destination,
+            List<GeometryDiagnostic> diagnostics = null)
+        {
+            Extract(
+                boxes,
+                contours,
+                ReadOnlySpan<RawEdgeSource2D>.Empty,
+                filter,
+                normalizationOptions,
+                destination,
+                diagnostics);
+        }
+
+        /// <summary>
+        /// Extracts, transforms, and normalizes spans from span-backed box, contour, and open edge sources.
+        /// </summary>
+        /// <param name="boxes">Raw box sources (e.g. from <c>BoxCollider2D</c>).</param>
+        /// <param name="contours">Raw contour paths (e.g. from <c>PolygonCollider2D</c> or <c>CompositeCollider2D</c>).</param>
+        /// <param name="edges">Raw open polyline sources (e.g. from <c>EdgeCollider2D</c>).</param>
+        /// <param name="filter">Layer, trigger, and enabled inclusion filter.</param>
+        /// <param name="normalizationOptions">Contour cleanup and simplification tolerances.</param>
+        /// <param name="destination">Output buffer cleared and populated with dense-ID spans.</param>
+        /// <param name="diagnostics">Optional output buffer cleared and populated with sorted diagnostics.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="destination"/> is <c>null</c>.</exception>
+        public void Extract(
+            ReadOnlySpan<RawBoxSource2D> boxes,
+            ReadOnlySpan<RawContourSource2D> contours,
+            ReadOnlySpan<RawEdgeSource2D> edges,
             in GeometryExtractionFilter filter,
             in ContourNormalizationOptions normalizationOptions,
             List<DirectedSurfaceSpan> destination,
@@ -125,6 +193,11 @@ namespace PlatformNavigation2D.Core.Geometry
                 ProcessContourSource(contours[i], filter, collectDiagnostics);
             }
 
+            for (int i = 0; i < edges.Length; i++)
+            {
+                ProcessEdgeSource(edges[i], filter, collectDiagnostics);
+            }
+
             FinalizeExtraction(normalizationOptions, destination, diagnostics);
         }
 
@@ -142,6 +215,37 @@ namespace PlatformNavigation2D.Core.Geometry
         public void Extract(
             IReadOnlyList<RawBoxSource2D> boxes,
             IReadOnlyList<RawContourSource2D> contours,
+            in GeometryExtractionFilter filter,
+            in ContourNormalizationOptions normalizationOptions,
+            List<DirectedSurfaceSpan> destination,
+            List<GeometryDiagnostic> diagnostics = null)
+        {
+            ExtractFromLists(
+                boxes,
+                contours,
+                edges: null,
+                filter,
+                normalizationOptions,
+                destination,
+                diagnostics);
+        }
+
+        /// <summary>
+        /// Extracts, transforms, and normalizes spans from list-backed box, contour, and edge sources.
+        /// Any source list may be <c>null</c>.
+        /// </summary>
+        /// <param name="boxes">Optional list of raw box sources.</param>
+        /// <param name="contours">Optional list of raw contour paths.</param>
+        /// <param name="edges">Optional list of raw open edge sources.</param>
+        /// <param name="filter">Layer, trigger, and enabled inclusion filter.</param>
+        /// <param name="normalizationOptions">Contour cleanup and simplification tolerances.</param>
+        /// <param name="destination">Output buffer cleared and populated with dense-ID spans.</param>
+        /// <param name="diagnostics">Optional output buffer cleared and populated with sorted diagnostics.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="destination"/> is <c>null</c>.</exception>
+        public void ExtractFromLists(
+            IReadOnlyList<RawBoxSource2D> boxes,
+            IReadOnlyList<RawContourSource2D> contours,
+            IReadOnlyList<RawEdgeSource2D> edges,
             in GeometryExtractionFilter filter,
             in ContourNormalizationOptions normalizationOptions,
             List<DirectedSurfaceSpan> destination,
@@ -168,6 +272,14 @@ namespace PlatformNavigation2D.Core.Geometry
                 for (int i = 0; i < contours.Count; i++)
                 {
                     ProcessContourSource(contours[i], filter, collectDiagnostics);
+                }
+            }
+
+            if (edges != null)
+            {
+                for (int i = 0; i < edges.Count; i++)
+                {
+                    ProcessEdgeSource(edges[i], filter, collectDiagnostics);
                 }
             }
 
@@ -282,6 +394,7 @@ namespace PlatformNavigation2D.Core.Geometry
                 isMirrored,
                 box.BaseFlags,
                 box.Effector,
+                cancelSharedInternalEdges: false,
                 vertexStart,
                 BoxCornerCount));
         }
@@ -359,8 +472,96 @@ namespace PlatformNavigation2D.Core.Geometry
                 isMirrored,
                 contour.BaseFlags,
                 contour.Effector,
+                contour.CancelSharedInternalEdges,
                 vertexStart,
                 localVertices.Length));
+        }
+
+        private void ProcessEdgeSource(
+            in RawEdgeSource2D edge,
+            in GeometryExtractionFilter filter,
+            bool collectDiagnostics)
+        {
+            if (!filter.ShouldInclude(edge.IsEnabled, edge.IsTrigger, edge.Layer))
+            {
+                return;
+            }
+
+            if (!ValidateTransform(edge.LocalToWorld, edge.SourceId, collectDiagnostics, out bool isMirrored))
+            {
+                return;
+            }
+
+            if (!IsFinite(edge.Offset))
+            {
+                AddExtractionDiagnostic(
+                    collectDiagnostics,
+                    GeometryDiagnosticCode.DegenerateContour,
+                    GeometryDiagnosticSeverity.Error,
+                    edge.SourceId,
+                    ExtractTranslation(edge.LocalToWorld),
+                    "Edge source has non-finite offset.");
+                return;
+            }
+
+            ReadOnlySpan<Vector2> localPoints = edge.LocalPoints.Span;
+            if (localPoints.Length < 2)
+            {
+                AddExtractionDiagnostic(
+                    collectDiagnostics,
+                    GeometryDiagnosticCode.DegenerateContour,
+                    GeometryDiagnosticSeverity.Warning,
+                    edge.SourceId,
+                    ExtractTranslation(edge.LocalToWorld),
+                    "Edge source has fewer than 2 points.");
+                return;
+            }
+
+            if (edge.EdgeRadius > 0f)
+            {
+                AddExtractionDiagnostic(
+                    collectDiagnostics,
+                    GeometryDiagnosticCode.UnsupportedEdgeRadius,
+                    GeometryDiagnosticSeverity.Warning,
+                    edge.SourceId,
+                    TransformLocalPoint2D(localPoints[0], edge.Offset, edge.LocalToWorld),
+                    "EdgeCollider2D.edgeRadius > 0 is not expanded in v1; extracting centerline open chain.");
+            }
+
+            int vertexStart = ReserveVertices(localPoints.Length);
+            for (int i = 0; i < localPoints.Length; i++)
+            {
+                Vector2 localPoint = localPoints[i];
+                if (!IsFinite(localPoint))
+                {
+                    _transformedVertexCount = vertexStart;
+                    AddExtractionDiagnostic(
+                        collectDiagnostics,
+                        GeometryDiagnosticCode.DegenerateContour,
+                        GeometryDiagnosticSeverity.Error,
+                        edge.SourceId,
+                        ExtractTranslation(edge.LocalToWorld),
+                        "Edge source contains NaN or Infinity point coordinates.");
+                    return;
+                }
+
+                _transformedVertexPool[vertexStart + i] = TransformLocalPoint2D(
+                    localPoint,
+                    edge.Offset,
+                    edge.LocalToWorld);
+            }
+
+            _pendingContours.Add(new PendingContour(
+                edge.SourceId,
+                edge.AreaId,
+                ContourKind.OpenChain,
+                edge.EdgePolicy,
+                isMirrored,
+                edge.BaseFlags,
+                edge.Effector,
+                cancelSharedInternalEdges: false,
+                vertexStart,
+                localPoints.Length));
         }
 
         private void FinalizeExtraction(
@@ -385,7 +586,8 @@ namespace PlatformNavigation2D.Core.Geometry
                     pending.EdgePolicy,
                     pending.IsMirrored,
                     pending.BaseFlags,
-                    pending.Effector));
+                    pending.Effector,
+                    pending.CancelSharedInternalEdges));
             }
 
             List<GeometryDiagnostic> normalizerDiagnostics = diagnostics != null ? _normalizerDiagnostics : null;
@@ -555,6 +757,7 @@ namespace PlatformNavigation2D.Core.Geometry
             public bool IsMirrored { get; }
             public SurfaceSpanFlags BaseFlags { get; }
             public OneWayEffectorInfo Effector { get; }
+            public bool CancelSharedInternalEdges { get; }
             public int VertexStart { get; }
             public int VertexCount { get; }
 
@@ -566,6 +769,7 @@ namespace PlatformNavigation2D.Core.Geometry
                 bool isMirrored,
                 SurfaceSpanFlags baseFlags,
                 OneWayEffectorInfo effector,
+                bool cancelSharedInternalEdges,
                 int vertexStart,
                 int vertexCount)
             {
@@ -576,6 +780,7 @@ namespace PlatformNavigation2D.Core.Geometry
                 IsMirrored = isMirrored;
                 BaseFlags = baseFlags;
                 Effector = effector;
+                CancelSharedInternalEdges = cancelSharedInternalEdges;
                 VertexStart = vertexStart;
                 VertexCount = vertexCount;
             }

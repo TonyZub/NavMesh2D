@@ -37,6 +37,17 @@ namespace PlatformNavigation2D.Core.Geometry
         /// <summary>
         /// Source collider uses a non-zero edge radius not yet approximated in the current extraction pass.
         /// </summary>
-        UnsupportedEdgeRadius = 5
+        UnsupportedEdgeRadius = 5,
+
+        /// <summary>
+        /// Source collider type is not directly supported without a composite wrapper (for example standalone TilemapCollider2D).
+        /// </summary>
+        UnsupportedColliderType = 6,
+
+        /// <summary>
+        /// Composite polygon sub-paths left an open or non-manifold boundary after shared-edge cancellation;
+        /// switching CompositeCollider2D to GeometryType.Outlines is recommended.
+        /// </summary>
+        UnresolvedCompositeSeam = 7
     }
 }

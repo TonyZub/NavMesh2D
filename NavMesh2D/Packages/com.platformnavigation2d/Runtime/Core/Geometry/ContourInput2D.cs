@@ -57,6 +57,12 @@ namespace PlatformNavigation2D.Core.Geometry
         public ReadOnlyMemory<Vector2> Vertices { get; }
 
         /// <summary>
+        /// When <c>true</c>, closed sub-polygons sharing the same <see cref="SourceId"/> undergo
+        /// shared internal edge cancellation before hole nesting (used for <c>CompositeCollider2D.GeometryType.Polygons</c>).
+        /// </summary>
+        public bool CancelSharedInternalEdges { get; }
+
+        /// <summary>
         /// Initializes a new <see cref="ContourInput2D"/> descriptor.
         /// </summary>
         /// <param name="sourceId">Originating source identifier used for diagnostics and hole grouping.</param>
@@ -67,6 +73,10 @@ namespace PlatformNavigation2D.Core.Geometry
         /// <param name="isMirrored">Whether the source transform inverted handedness (<c>det(A) &lt; 0</c>).</param>
         /// <param name="baseFlags">Base flags propagated to emitted spans.</param>
         /// <param name="effector">Optional one-way effector filter in target graph space.</param>
+        /// <param name="cancelSharedInternalEdges">
+        /// When <c>true</c>, merges abutting convex sub-polygons of the same <paramref name="sourceId"/>
+        /// by cancelling opposing shared half-edges (see ADR-004).
+        /// </param>
         public ContourInput2D(
             int sourceId,
             ReadOnlyMemory<Vector2> vertices,
@@ -75,7 +85,8 @@ namespace PlatformNavigation2D.Core.Geometry
             EdgeSurfacePolicy edgePolicy = EdgeSurfacePolicy.BothSides,
             bool isMirrored = false,
             SurfaceSpanFlags baseFlags = SurfaceSpanFlags.None,
-            OneWayEffectorInfo effector = default)
+            OneWayEffectorInfo effector = default,
+            bool cancelSharedInternalEdges = false)
         {
             SourceId = sourceId;
             Vertices = vertices;
@@ -85,6 +96,7 @@ namespace PlatformNavigation2D.Core.Geometry
             IsMirrored = isMirrored;
             BaseFlags = baseFlags;
             Effector = effector;
+            CancelSharedInternalEdges = cancelSharedInternalEdges;
         }
     }
 }

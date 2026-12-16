@@ -79,6 +79,12 @@ namespace PlatformNavigation2D.Core.Geometry
         public ReadOnlyMemory<Vector2> LocalVertices { get; }
 
         /// <summary>
+        /// When <c>true</c>, closed sub-polygons sharing the same <see cref="SourceId"/> undergo
+        /// shared internal edge cancellation (for <c>CompositeCollider2D.GeometryType.Polygons</c>, see ADR-004).
+        /// </summary>
+        public bool CancelSharedInternalEdges { get; }
+
+        /// <summary>
         /// Initializes a new <see cref="RawContourSource2D"/> descriptor.
         /// </summary>
         /// <param name="sourceId">Originating source identifier used for diagnostics and hole grouping.</param>
@@ -93,6 +99,9 @@ namespace PlatformNavigation2D.Core.Geometry
         /// <param name="layer">Layer index in <c>[0, 31]</c>.</param>
         /// <param name="effector">Optional one-way effector filter.</param>
         /// <param name="baseFlags">Base flags propagated to emitted spans.</param>
+        /// <param name="cancelSharedInternalEdges">
+        /// When <c>true</c>, cancels abutting internal half-edges among sub-polygons with the same <paramref name="sourceId"/>.
+        /// </param>
         public RawContourSource2D(
             int sourceId,
             ReadOnlyMemory<Vector2> localVertices,
@@ -105,7 +114,8 @@ namespace PlatformNavigation2D.Core.Geometry
             bool isTrigger = false,
             int layer = 0,
             OneWayEffectorInfo effector = default,
-            SurfaceSpanFlags baseFlags = SurfaceSpanFlags.None)
+            SurfaceSpanFlags baseFlags = SurfaceSpanFlags.None,
+            bool cancelSharedInternalEdges = false)
         {
             SourceId = sourceId;
             LocalVertices = localVertices;
@@ -119,6 +129,7 @@ namespace PlatformNavigation2D.Core.Geometry
             Layer = layer;
             Effector = effector;
             BaseFlags = baseFlags;
+            CancelSharedInternalEdges = cancelSharedInternalEdges;
         }
     }
 }

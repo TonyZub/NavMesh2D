@@ -37,6 +37,12 @@ namespace PlatformNavigation2D.Core.Geometry
         private readonly List<IndexRange> _simplificationStack = new List<IndexRange>();
         private readonly List<DirectedSurfaceSpan> _openContourSpanBuffer = new List<DirectedSurfaceSpan>();
         private readonly ContourInput2D[] _singleInputBuffer = new ContourInput2D[1];
+        private readonly CompositeEdgeCanceller _compositeCanceller = new CompositeEdgeCanceller();
+        private readonly List<WorkingContour> _compositeGroupBuffer = new List<WorkingContour>();
+        private readonly List<List<Vector2>> _compositeSubPolygons = new List<List<Vector2>>();
+        private readonly List<List<Vector2>> _compositeStitchedLoops = new List<List<Vector2>>();
+        private readonly List<WorkingContour> _resolvedWorkingContours = new List<WorkingContour>();
+        private readonly List<bool> _compositeProcessedFlags = new List<bool>();
 
         /// <summary>
         /// Normalizes a single target-space contour into canonical <see cref="DirectedSurfaceSpan"/> entries.
@@ -54,6 +60,34 @@ namespace PlatformNavigation2D.Core.Geometry
         {
             _singleInputBuffer[0] = input;
             Normalize(_singleInputBuffer.AsSpan(), options, destination, diagnostics);
+        }
+
+        /// <summary>
+        /// Normalizes an array of target-space contours into a canonically ordered list of spans.
+        /// </summary>
+        /// <param name="inputs">Array of target-space contours to normalize.</param>
+        /// <param name="options">Tolerance and validation settings.</param>
+        /// <param name="destination">Output buffer cleared and populated with dense-ID spans (<c>Id == index</c>).</param>
+        /// <param name="diagnostics">Optional output buffer cleared and populated with sorted diagnostics.</param>
+        /// <remarks>
+        /// Exact array overload resolving C# 9.0 overload ambiguity (<c>CS0121</c>) between
+        /// <see cref="ReadOnlySpan{T}"/> and <see cref="IReadOnlyList{T}"/> (see ADR-004 section 3.3).
+        /// </remarks>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="inputs"/> or <paramref name="destination"/> is <c>null</c>.
+        /// </exception>
+        public void Normalize(
+            ContourInput2D[] inputs,
+            in ContourNormalizationOptions options,
+            List<DirectedSurfaceSpan> destination,
+            List<GeometryDiagnostic> diagnostics = null)
+        {
+            if (inputs == null)
+            {
+                throw new ArgumentNullException(nameof(inputs));
+            }
+
+            Normalize(inputs.AsSpan(), options, destination, diagnostics);
         }
 
         /// <summary>
@@ -325,6 +359,7 @@ namespace PlatformNavigation2D.Core.Geometry
             working.IsMirrored = input.IsMirrored;
             working.Flags = input.BaseFlags;
             working.Effector = input.Effector;
+            working.CancelSharedInternalEdges = input.CancelSharedInternalEdges;
             working.SignedArea = signedArea;
             working.Bounds = ComputeBounds(working.Vertices);
             _workingContours.Add(working);
@@ -335,6 +370,13 @@ namespace PlatformNavigation2D.Core.Geometry
             List<DirectedSurfaceSpan> destination,
             List<GeometryDiagnostic> diagnostics)
         {
+            if (_workingContours.Count == 0)
+            {
+                SortDiagnostics(diagnostics);
+                return;
+            }
+
+            ResolveCompositeSharedEdges(options, diagnostics);
             if (_workingContours.Count == 0)
             {
                 SortDiagnostics(diagnostics);
@@ -353,6 +395,150 @@ namespace PlatformNavigation2D.Core.Geometry
             _workingContours.Sort(WorkingContourComparison);
             EmitDirectedSpans(destination);
             SortDiagnostics(diagnostics);
+        }
+
+        private void ResolveCompositeSharedEdges(
+            in ContourNormalizationOptions options,
+            List<GeometryDiagnostic> diagnostics)
+        {
+            bool hasAnyCompositeGroup = false;
+            for (int i = 0; i < _workingContours.Count; i++)
+            {
+                WorkingContour contour = _workingContours[i];
+                if (contour.Kind == ContourKind.ClosedSolid && contour.CancelSharedInternalEdges)
+                {
+                    hasAnyCompositeGroup = true;
+                    break;
+                }
+            }
+
+            if (!hasAnyCompositeGroup)
+            {
+                return;
+            }
+
+            _resolvedWorkingContours.Clear();
+            _compositeProcessedFlags.Clear();
+            for (int i = 0; i < _workingContours.Count; i++)
+            {
+                _compositeProcessedFlags.Add(false);
+            }
+
+            for (int i = 0; i < _workingContours.Count; i++)
+            {
+                if (_compositeProcessedFlags[i])
+                {
+                    continue;
+                }
+
+                WorkingContour seed = _workingContours[i];
+                if (seed.Kind != ContourKind.ClosedSolid || !seed.CancelSharedInternalEdges)
+                {
+                    _compositeProcessedFlags[i] = true;
+                    _resolvedWorkingContours.Add(seed);
+                    continue;
+                }
+
+                CollectCompositeGroup(i, seed);
+                ProcessCompositeGroup(seed, options, diagnostics);
+            }
+
+            _workingContours.Clear();
+            for (int i = 0; i < _resolvedWorkingContours.Count; i++)
+            {
+                _workingContours.Add(_resolvedWorkingContours[i]);
+            }
+
+            _resolvedWorkingContours.Clear();
+        }
+
+        private void CollectCompositeGroup(int startIndex, WorkingContour seed)
+        {
+            _compositeGroupBuffer.Clear();
+            _compositeSubPolygons.Clear();
+
+            for (int j = startIndex; j < _workingContours.Count; j++)
+            {
+                if (_compositeProcessedFlags[j])
+                {
+                    continue;
+                }
+
+                WorkingContour candidate = _workingContours[j];
+                if (candidate.Kind != ContourKind.ClosedSolid
+                    || !candidate.CancelSharedInternalEdges
+                    || candidate.SourceId != seed.SourceId
+                    || candidate.AreaId != seed.AreaId
+                    || candidate.Flags != seed.Flags
+                    || !candidate.Effector.Equals(seed.Effector))
+                {
+                    continue;
+                }
+
+                _compositeProcessedFlags[j] = true;
+                _compositeGroupBuffer.Add(candidate);
+                _compositeSubPolygons.Add(candidate.Vertices);
+            }
+        }
+
+        private void ProcessCompositeGroup(
+            WorkingContour template,
+            in ContourNormalizationOptions options,
+            List<GeometryDiagnostic> diagnostics)
+        {
+            if (_compositeGroupBuffer.Count == 1)
+            {
+                _resolvedWorkingContours.Add(_compositeGroupBuffer[0]);
+                return;
+            }
+
+            _compositeStitchedLoops.Clear();
+            _compositeCanceller.CancelAndStitchLoops(
+                _compositeSubPolygons,
+                options.VertexMergeEpsilon,
+                template.SourceId,
+                _compositeStitchedLoops,
+                diagnostics);
+
+            for (int k = 0; k < _compositeGroupBuffer.Count; k++)
+            {
+                ReturnWorkingContour(_compositeGroupBuffer[k]);
+            }
+
+            for (int k = 0; k < _compositeStitchedLoops.Count; k++)
+            {
+                List<Vector2> loop = _compositeStitchedLoops[k];
+                WorkingContour stitched = RentWorkingContour();
+                for (int v = 0; v < loop.Count; v++)
+                {
+                    stitched.Vertices.Add(CanonicalizeVector(loop[v]));
+                }
+
+                RemoveShortEdges(stitched.Vertices, isClosed: true, options.MinEdgeLength);
+                if (!ValidateCleanedContour(
+                    stitched.Vertices,
+                    isClosed: true,
+                    options,
+                    template.SourceId,
+                    diagnostics,
+                    out float signedArea))
+                {
+                    ReturnWorkingContour(stitched);
+                    continue;
+                }
+
+                stitched.SourceId = template.SourceId;
+                stitched.AreaId = template.AreaId;
+                stitched.Kind = ContourKind.ClosedSolid;
+                stitched.EdgePolicy = template.EdgePolicy;
+                stitched.IsMirrored = template.IsMirrored;
+                stitched.Flags = template.Flags;
+                stitched.Effector = template.Effector;
+                stitched.CancelSharedInternalEdges = false;
+                stitched.SignedArea = signedArea;
+                stitched.Bounds = ComputeBounds(stitched.Vertices);
+                _resolvedWorkingContours.Add(stitched);
+            }
         }
 
         private void ResolveHolesAndWinding()
@@ -1514,6 +1700,7 @@ namespace PlatformNavigation2D.Core.Geometry
             public bool IsMirrored;
             public SurfaceSpanFlags Flags;
             public OneWayEffectorInfo Effector;
+            public bool CancelSharedInternalEdges;
             public float SignedArea;
             public Rect Bounds;
         }
