@@ -1,0 +1,19 @@
+{
+    "name": "PlatformNavigation2D.Editor",
+    "rootNamespace": "PlatformNavigation2D.Editor",
+    "references": [
+        "PlatformNavigation2D.Core",
+        "PlatformNavigation2D.Unity"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
