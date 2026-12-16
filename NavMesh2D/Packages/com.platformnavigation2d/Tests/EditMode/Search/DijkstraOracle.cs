@@ -102,7 +102,7 @@ namespace PlatformNavigation2D.Tests.EditMode.Search
                 }
 
                 SurfaceNode node = graph.GetNode(current);
-                if (current == goalSubspan.StartNodeId || current == goalSubspan.EndNodeId)
+                if (node.SubspanId == goalHit.SubspanId)
                 {
                     double toGoal = Vector2.Distance(node.Position, goalHit.Position) * goalAreaCost;
                     Relax(dist, virtualGoal, currentDist + toGoal);
@@ -112,12 +112,18 @@ namespace PlatformNavigation2D.Tests.EditMode.Search
                 for (int i = 0; i < edgeCount; i++)
                 {
                     GraphEdge edge = graph.GetEdge(edgeStart + i);
-                    if (!edge.IsEnabled)
+                    if (!graph.IsEdgeTraversable(edge))
                     {
                         continue;
                     }
 
                     if ((areaMask & (1 << edge.AreaId)) == 0)
+                    {
+                        continue;
+                    }
+
+                    if (edge.CapabilityMask != 0U
+                        && (profile.TraversalCapabilityMask & edge.CapabilityMask) != edge.CapabilityMask)
                     {
                         continue;
                     }
@@ -141,13 +147,19 @@ namespace PlatformNavigation2D.Tests.EditMode.Search
             int virtualGoal,
             double[] dist)
         {
-            SurfaceNode startNode = graph.GetNode(startSubspan.StartNodeId);
-            SurfaceNode endNode = graph.GetNode(startSubspan.EndNodeId);
+            // Connect virtualStart to every routing node lying on startSubspan (endpoints plus any
+            // injected OffMeshLink2D anchor nodes) so Dijkstra evaluates the exact same linear topology as A*.
+            for (int nodeId = 0; nodeId < graph.NodeCount; nodeId++)
+            {
+                SurfaceNode node = graph.GetNode(nodeId);
+                if (node.SubspanId != startSubspan.Id)
+                {
+                    continue;
+                }
 
-            double toStartNode = Vector2.Distance(startHit.Position, startNode.Position) * startAreaCost;
-            double toEndNode = Vector2.Distance(startHit.Position, endNode.Position) * startAreaCost;
-            Relax(dist, startSubspan.StartNodeId, toStartNode);
-            Relax(dist, startSubspan.EndNodeId, toEndNode);
+                double toNode = Vector2.Distance(startHit.Position, node.Position) * startAreaCost;
+                Relax(dist, nodeId, toNode);
+            }
 
             if (startHit.SubspanId == goalHit.SubspanId)
             {
