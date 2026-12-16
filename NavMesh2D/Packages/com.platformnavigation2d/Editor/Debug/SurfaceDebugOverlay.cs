@@ -1,26 +1,38 @@
 // Copyright (c) 2026 Tony. Licensed under the MIT License.
 // Package: com.platformnavigation2d
-// Purpose: Provides a compact Scene View overlay to toggle surface geometry debug visualization.
+// Purpose: Provides a compact Scene View overlay to switch display modes, agent profiles, and noise controls.
 
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.Overlays;
+using PlatformNavigation2D.Unity.Components;
+using PlatformNavigation2D.Unity.World;
 
 namespace PlatformNavigation2D.Editor.Debug
 {
     /// <summary>
-    /// Compact collapsible Scene View overlay exposing noise-control toggles and distance culling
-    /// parameters for <see cref="SurfaceSpanGizmoRenderer"/>.
+    /// Compact collapsible Scene View overlay exposing display mode selection
+    /// (<c>Geometry</c>, <c>Walkability</c>, <c>Clearance</c>, <c>Graph</c>), active
+    /// <see cref="NavigationAgentType2D"/> selection, and noise-control toggles.
     /// </summary>
     [Overlay(typeof(SceneView), OverlayId, OverlayTitle, defaultDisplay = false)]
     internal sealed class SurfaceDebugOverlay : IMGUIOverlay
     {
         private const string OverlayId = "platform-navigation-2d-surface-debug";
         private const string OverlayTitle = "Surface Debug";
-        private const float PanelWidth = 228f;
-        private const float ToggleColumnWidth = 108f;
+        private const float PanelWidth = 248f;
+        private const float ToggleColumnWidth = 118f;
         private const float SliderLabelWidth = 72f;
         private const float SectionSpacing = 3f;
+
+        private static readonly string[] DisplayModeLabels = new string[]
+        {
+            "Geom",
+            "Walk",
+            "Clear",
+            "Graph"
+        };
 
         /// <inheritdoc />
         public override void OnGUI()
@@ -34,6 +46,8 @@ namespace PlatformNavigation2D.Editor.Debug
 
                 using (new EditorGUI.DisabledScope(!SurfaceDebugSettings.IsEnabled))
                 {
+                    DrawDisplayModeSelector();
+                    DrawAgentProfileSection();
                     DrawVisibilityToggles();
                     DrawNumericControls();
                     DrawSummarySection();
@@ -53,20 +67,91 @@ namespace PlatformNavigation2D.Editor.Debug
                 EditorStyles.boldLabel);
         }
 
-        private static void DrawVisibilityToggles()
+        private static void DrawDisplayModeSelector()
         {
             EditorGUILayout.Space(SectionSpacing);
+            int current = (int)SurfaceDebugSettings.DisplayMode;
+            int selected = GUILayout.Toolbar(current, DisplayModeLabels, EditorStyles.miniButton);
+            if (selected != current)
+            {
+                SurfaceDebugSettings.DisplayMode = (SurfaceDebugDisplayMode)selected;
+            }
+        }
+
+        private static void DrawAgentProfileSection()
+        {
+            if (SurfaceDebugSettings.DisplayMode == SurfaceDebugDisplayMode.Geometry)
+            {
+                return;
+            }
+
+            EditorGUILayout.Space(SectionSpacing);
+            NavigationAgentType2D selected = (NavigationAgentType2D)EditorGUILayout.ObjectField(
+                "Profile",
+                SurfaceDebugSettings.ActiveAgentType,
+                typeof(NavigationAgentType2D),
+                false);
+            SurfaceDebugSettings.ActiveAgentType = selected;
+
+            DrawSurfaceProfileQuickButtons();
+
+            SurfaceDebugSettings.PreferBakedGraphs = EditorGUILayout.ToggleLeft(
+                "Prefer Baked Graph Variants",
+                SurfaceDebugSettings.PreferBakedGraphs);
+        }
+
+        private static void DrawSurfaceProfileQuickButtons()
+        {
+            NavigationSurface2D primary = NavigationSurfaceSceneDrawer.GetPrimaryInspectedSurface();
+            if (primary == null)
+            {
+                return;
+            }
+
+            IReadOnlyList<NavigationAgentType2D> surfaceTypes = primary.AgentTypes;
+            if (surfaceTypes == null || surfaceTypes.Count == 0)
+            {
+                return;
+            }
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                SurfaceDebugSettings.ShowContours = EditorGUILayout.ToggleLeft(
-                    "Contours",
-                    SurfaceDebugSettings.ShowContours,
-                    GUILayout.Width(ToggleColumnWidth));
-                SurfaceDebugSettings.ShowTraversalDirection = EditorGUILayout.ToggleLeft(
-                    "Direction",
-                    SurfaceDebugSettings.ShowTraversalDirection,
-                    GUILayout.Width(ToggleColumnWidth));
+                for (int i = 0; i < surfaceTypes.Count; i++)
+                {
+                    NavigationAgentType2D agentType = surfaceTypes[i];
+                    if (agentType == null)
+                    {
+                        continue;
+                    }
+
+                    bool isActive = ReferenceEquals(SurfaceDebugSettings.ActiveAgentType, agentType);
+                    string shortName = ShortenProfileName(agentType.name);
+                    if (GUILayout.Toggle(isActive, shortName, EditorStyles.miniButton) && !isActive)
+                    {
+                        SurfaceDebugSettings.ActiveAgentType = agentType;
+                    }
+                }
+            }
+        }
+
+        private static void DrawVisibilityToggles()
+        {
+            EditorGUILayout.Space(SectionSpacing);
+            bool isGeometryMode = SurfaceDebugSettings.DisplayMode == SurfaceDebugDisplayMode.Geometry;
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                using (new EditorGUI.DisabledScope(!isGeometryMode))
+                {
+                    SurfaceDebugSettings.ShowContours = EditorGUILayout.ToggleLeft(
+                        "Contours",
+                        SurfaceDebugSettings.ShowContours,
+                        GUILayout.Width(ToggleColumnWidth));
+                    SurfaceDebugSettings.ShowTraversalDirection = EditorGUILayout.ToggleLeft(
+                        "Direction",
+                        SurfaceDebugSettings.ShowTraversalDirection,
+                        GUILayout.Width(ToggleColumnWidth));
+                }
             }
 
             using (new EditorGUILayout.HorizontalScope())
@@ -76,14 +161,14 @@ namespace PlatformNavigation2D.Editor.Debug
                     SurfaceDebugSettings.ShowOutwardNormals,
                     GUILayout.Width(ToggleColumnWidth));
                 SurfaceDebugSettings.ShowSpanIds = EditorGUILayout.ToggleLeft(
-                    "Span IDs",
+                    isGeometryMode ? "Span IDs" : "Labels",
                     SurfaceDebugSettings.ShowSpanIds,
                     GUILayout.Width(ToggleColumnWidth));
             }
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                using (new EditorGUI.DisabledScope(!SurfaceDebugSettings.ShowSpanIds))
+                using (new EditorGUI.DisabledScope(!isGeometryMode || !SurfaceDebugSettings.ShowSpanIds))
                 {
                     SurfaceDebugSettings.ShowSurfaceAngles = EditorGUILayout.ToggleLeft(
                         "Angles (\u00B0)",
@@ -134,12 +219,24 @@ namespace PlatformNavigation2D.Editor.Debug
                 scopeLabel + " (" + surfaceCount + "): " + summary.TotalSpans + " spans",
                 EditorStyles.miniBoldLabel);
 
+            if (SurfaceDebugSettings.DisplayMode == SurfaceDebugDisplayMode.Geometry)
+            {
+                EditorGUILayout.LabelField(
+                    "F:" + summary.FloorSpans
+                    + "  W:" + summary.WallSpans
+                    + "  C:" + summary.CeilingSpans
+                    + "  H:" + summary.HoleSpans
+                    + "  Diag:" + summary.DiagnosticCount,
+                    EditorStyles.miniLabel);
+                return;
+            }
+
+            string sourceTag = ResolveGraphSourceLabel(summary);
             EditorGUILayout.LabelField(
-                "F:" + summary.FloorSpans
-                + "  W:" + summary.WallSpans
-                + "  C:" + summary.CeilingSpans
-                + "  H:" + summary.HoleSpans
-                + "  Diag:" + summary.DiagnosticCount,
+                "Sub:" + summary.SubspanCount
+                + "  N:" + summary.NodeCount
+                + "  E:" + summary.EdgeCount
+                + "  [" + sourceTag + "]",
                 EditorStyles.miniLabel);
         }
 
@@ -158,6 +255,41 @@ namespace PlatformNavigation2D.Editor.Debug
                     SurfaceDebugSettings.ResetToDefaults();
                 }
             }
+        }
+
+        private static string ResolveGraphSourceLabel(in SurfaceDebugSummary summary)
+        {
+            if (summary.HasBakedGraph && summary.HasLivePreviewGraph)
+            {
+                return "Mixed";
+            }
+
+            if (summary.HasBakedGraph)
+            {
+                return "Baked";
+            }
+
+            if (summary.HasLivePreviewGraph)
+            {
+                return "Live";
+            }
+
+            return "None";
+        }
+
+        private static string ShortenProfileName(string rawName)
+        {
+            if (string.IsNullOrEmpty(rawName))
+            {
+                return "Agent";
+            }
+
+            const string prefix = "Agent_";
+            string trimmed = rawName.StartsWith(prefix, System.StringComparison.Ordinal)
+                ? rawName.Substring(prefix.Length)
+                : rawName;
+
+            return trimmed.Length > 10 ? trimmed.Substring(0, 10) : trimmed;
         }
     }
 }

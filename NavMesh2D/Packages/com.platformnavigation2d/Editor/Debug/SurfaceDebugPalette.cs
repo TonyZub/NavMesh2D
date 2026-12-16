@@ -4,6 +4,7 @@
 
 using UnityEngine;
 using PlatformNavigation2D.Core.Geometry;
+using PlatformNavigation2D.Core.Graph;
 
 namespace PlatformNavigation2D.Editor.Debug
 {
@@ -38,12 +39,47 @@ namespace PlatformNavigation2D.Editor.Debug
         public const float DiagnosticMarkerWorldRadius = 0.22f;
         public const float DiagnosticLabelOffsetY = 0.32f;
 
+        public const float WalkabilitySelectedWidth = 4.0f;
+        public const float WalkabilityUnselectedWidth = 2.2f;
+        public const float WalkabilityEndTickHalfLength = 0.12f;
+        public const float BlockedHatchSpacingWorld = 0.65f;
+        public const float BlockedHatchCrossSize = 0.10f;
+
+        public const float ClearanceTightHeightMultiplier = 1.35f;
+        public const float ClearanceMaxVisualHeightMultiplier = 2.5f;
+        public const float ClearanceCapTickSpacingWorld = 0.90f;
+        public const float ClearanceTightDoubleBarOffset = 0.07f;
+        public const float ClearanceBlockedOutlineHeightRatio = 0.65f;
+
+        public const float GraphEdgeNormalOffset = 0.09f;
+        public const float GraphNodeRadiusSelected = 0.11f;
+        public const float GraphNodeRadiusUnselected = 0.08f;
+        public const float GraphEdgeWidthSelected = 2.5f;
+        public const float GraphEdgeWidthUnselected = 1.5f;
+        public const float GraphEdgeArrowLength = 0.18f;
+        public const float GraphEdgeArrowHalfWidth = 0.09f;
+        public const float GraphStepArcLift = 0.18f;
+
         public static readonly Color FloorColor = new Color(0.18f, 0.90f, 0.54f, 1.0f);
         public static readonly Color WallColor = new Color(1.00f, 0.68f, 0.20f, 1.0f);
         public static readonly Color CeilingColor = new Color(0.86f, 0.42f, 1.00f, 1.0f);
         public static readonly Color HoleAccentColor = new Color(0.30f, 0.92f, 1.00f, 1.0f);
         public static readonly Color OneWayAccentColor = new Color(0.55f, 0.85f, 1.00f, 1.0f);
         public static readonly Color TraversalChevronColor = new Color(0.98f, 0.98f, 0.98f, 0.92f);
+
+        public static readonly Color WalkableSubspanColor = new Color(0.14f, 0.94f, 0.54f, 1.0f);
+        public static readonly Color BlockedBySlopeColor = new Color(0.48f, 0.54f, 0.62f, 0.72f);
+        public static readonly Color BlockedByClearanceColor = new Color(1.00f, 0.30f, 0.30f, 0.96f);
+
+        public static readonly Color ClearanceComfortColor = new Color(0.18f, 0.90f, 0.78f, 0.92f);
+        public static readonly Color ClearanceTightColor = new Color(1.00f, 0.72f, 0.16f, 0.98f);
+        public static readonly Color ClearanceBlockedColor = new Color(1.00f, 0.28f, 0.32f, 0.95f);
+
+        public static readonly Color GraphNodeColor = new Color(0.98f, 0.99f, 1.00f, 1.0f);
+        public static readonly Color GraphWalkEdgeColor = new Color(0.24f, 0.76f, 1.00f, 0.96f);
+        public static readonly Color GraphStepEdgeColor = new Color(1.00f, 0.84f, 0.18f, 1.0f);
+        public static readonly Color GraphOneWayEdgeColor = new Color(0.96f, 0.44f, 0.72f, 1.0f);
+        public static readonly Color GraphDisabledEdgeColor = new Color(0.45f, 0.50f, 0.56f, 0.65f);
 
         public static readonly Color DiagnosticErrorColor = new Color(1.00f, 0.28f, 0.28f, 1.0f);
         public static readonly Color DiagnosticWarningColor = new Color(1.00f, 0.82f, 0.20f, 1.0f);
@@ -85,6 +121,29 @@ namespace PlatformNavigation2D.Editor.Debug
                 default:
                     baseColor = DiagnosticInfoColor;
                     break;
+            }
+
+            return ApplySelectionAlpha(baseColor, isSelected);
+        }
+
+        public static Color GetGraphEdgeColor(in GraphEdge edge, bool isSelected)
+        {
+            Color baseColor;
+            if (!edge.IsEnabled)
+            {
+                baseColor = GraphDisabledEdgeColor;
+            }
+            else if (edge.Kind == TraversalKind.Step)
+            {
+                baseColor = GraphStepEdgeColor;
+            }
+            else if (edge.IsOneWay)
+            {
+                baseColor = GraphOneWayEdgeColor;
+            }
+            else
+            {
+                baseColor = GraphWalkEdgeColor;
             }
 
             return ApplySelectionAlpha(baseColor, isSelected);

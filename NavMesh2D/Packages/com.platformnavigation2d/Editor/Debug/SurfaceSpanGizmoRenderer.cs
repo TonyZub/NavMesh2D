@@ -122,6 +122,34 @@ namespace PlatformNavigation2D.Editor.Debug
         }
 
         /// <summary>
+        /// Evaluates whether a point-anchored <c>Handles.Label</c> (such as a graph node or diagnostic tag)
+        /// passes camera distance culling and viewport visibility checks.
+        /// </summary>
+        /// <param name="camera">Active Scene View camera.</param>
+        /// <param name="worldPoint">Label anchor point in world XY coordinates.</param>
+        /// <param name="planeZ">World Z coordinate of the 2D navigation plane.</param>
+        /// <param name="maxDistance">Maximum effective camera distance in world units.</param>
+        /// <returns><c>true</c> if the label should be rendered.</returns>
+        public static bool ShouldDrawPointLabel(
+            Camera camera,
+            Vector2 worldPoint,
+            float planeZ,
+            float maxDistance)
+        {
+            if (camera == null || maxDistance <= 0f)
+            {
+                return false;
+            }
+
+            if (ComputeEffectiveViewDistance(camera, worldPoint, planeZ) > maxDistance)
+            {
+                return false;
+            }
+
+            return IsInsideViewport(camera, ToWorld3D(worldPoint, planeZ));
+        }
+
+        /// <summary>
         /// Computes a 2D- and 3D-compatible effective camera distance in world units for culling.
         /// </summary>
         /// <param name="camera">Active Scene View camera.</param>
@@ -493,6 +521,11 @@ namespace PlatformNavigation2D.Editor.Debug
                 && viewportPoint.x <= 1f + margin
                 && viewportPoint.y >= -margin
                 && viewportPoint.y <= 1f + margin;
+        }
+
+        internal static GUIStyle GetSharedLabelStyle()
+        {
+            return GetLabelStyle();
         }
 
         private static GUIStyle GetLabelStyle()

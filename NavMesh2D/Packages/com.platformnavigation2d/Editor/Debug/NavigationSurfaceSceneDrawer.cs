@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Tony. Licensed under the MIT License.
 // Package: com.platformnavigation2d
-// Purpose: Coordinates Scene View callbacks and geometry cache invalidation for NavigationSurface2D gizmos.
+// Purpose: Coordinates Scene View callbacks and geometry/graph cache invalidation for NavigationSurface2D gizmos.
 
 using System.Collections.Generic;
 using UnityEngine;
@@ -8,13 +8,17 @@ using UnityEngine.SceneManagement;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using PlatformNavigation2D.Core.Geometry;
+using PlatformNavigation2D.Core.Graph;
+using PlatformNavigation2D.Core.Profiles;
 using PlatformNavigation2D.Unity.Components;
+using PlatformNavigation2D.Unity.World;
 
 namespace PlatformNavigation2D.Editor.Debug
 {
     /// <summary>
     /// Automatically hooks into <see cref="SceneView.duringSceneGui"/> to render diagnostic
-    /// <see cref="DirectedSurfaceSpan"/> gizmos for active or selected <see cref="NavigationSurface2D"/> roots.
+    /// <see cref="DirectedSurfaceSpan"/> and <see cref="SurfaceGraph"/> gizmos for active or
+    /// selected <see cref="NavigationSurface2D"/> roots.
     /// </summary>
     [InitializeOnLoad]
     internal static class NavigationSurfaceSceneDrawer
@@ -23,6 +27,8 @@ namespace PlatformNavigation2D.Editor.Debug
         private static readonly List<NavigationSurface2D> SceneSurfaces = new List<NavigationSurface2D>(16);
 
         private static bool _isSurfaceListDirty = true;
+
+        public static int GeometryVersion => GeometryCache.Version;
 
         static NavigationSurfaceSceneDrawer()
         {
@@ -55,16 +61,45 @@ namespace PlatformNavigation2D.Editor.Debug
             SceneView.RepaintAll();
         }
 
+        public static NavigationSurface2D GetPrimaryInspectedSurface()
+        {
+            EnsureSurfaceListUpToDate();
+            NavigationSurface2D firstDrawable = null;
+
+            for (int i = 0; i < SceneSurfaces.Count; i++)
+            {
+                NavigationSurface2D surface = SceneSurfaces[i];
+                if (!IsSurfaceDrawable(surface))
+                {
+                    continue;
+                }
+
+                if (firstDrawable == null)
+                {
+                    firstDrawable = surface;
+                }
+
+                if (IsSurfaceSelected(surface))
+                {
+                    return surface;
+                }
+            }
+
+            return firstDrawable;
+        }
+
         public static SurfaceDebugSummary GetCurrentSummary(out int surfaceCount, out bool isSelectionScoped)
         {
             EnsureSurfaceListUpToDate();
 
             SurfaceDebugSummary total = default;
             surfaceCount = 0;
-            isSelectionScoped = false;
-
             bool hasSelectedSurface = HasAnySelectedSurface();
             isSelectionScoped = hasSelectedSurface;
+
+            SurfaceDebugDisplayMode mode = SurfaceDebugSettings.DisplayMode;
+            bool needGraph = mode != SurfaceDebugDisplayMode.Geometry;
+            bool preferBaked = SurfaceDebugSettings.PreferBakedGraphs;
 
             for (int i = 0; i < SceneSurfaces.Count; i++)
             {
@@ -87,9 +122,22 @@ namespace PlatformNavigation2D.Editor.Debug
                     continue;
                 }
 
+                SurfaceGraph graph = null;
+                bool isFromBaked = false;
+                if (needGraph)
+                {
+                    AgentProfile profile = SurfaceDebugSettings.ResolveEffectiveProfile(
+                        surface,
+                        out _,
+                        out _);
+                    GeometryCache.TryGetGraph(surface, profile, preferBaked, out graph, out isFromBaked);
+                }
+
                 SurfaceDebugSummary surfaceSummary = SurfaceDebugGeometryCache.ComputeSummary(
                     spans,
                     diagnostics,
+                    graph,
+                    isFromBaked,
                     surface.EffectiveGravityDirection,
                     SurfaceDebugSettings.MaxFloorAngleDegrees,
                     SurfaceDebugSettings.MinCeilingAngleDegrees);
@@ -121,6 +169,9 @@ namespace PlatformNavigation2D.Editor.Debug
             }
 
             bool showUnselected = SurfaceDebugSettings.ShowUnselectedSurfaces;
+            SurfaceDebugDisplayMode mode = SurfaceDebugSettings.DisplayMode;
+            bool preferBaked = SurfaceDebugSettings.PreferBakedGraphs;
+
             for (int i = 0; i < SceneSurfaces.Count; i++)
             {
                 NavigationSurface2D surface = SceneSurfaces[i];
@@ -135,16 +186,52 @@ namespace PlatformNavigation2D.Editor.Debug
                     continue;
                 }
 
+                DrawSurfaceForMode(surface, mode, preferBaked, sceneView, isSelected);
+            }
+        }
+
+        private static void DrawSurfaceForMode(
+            NavigationSurface2D surface,
+            SurfaceDebugDisplayMode mode,
+            bool preferBaked,
+            SceneView sceneView,
+            bool isSelected)
+        {
+            if (mode == SurfaceDebugDisplayMode.Geometry)
+            {
                 if (!GeometryCache.TryGetGeometry(
                     surface,
                     out IReadOnlyList<DirectedSurfaceSpan> spans,
                     out IReadOnlyList<GeometryDiagnostic> diagnostics))
                 {
-                    continue;
+                    return;
                 }
 
                 SurfaceSpanGizmoRenderer.DrawSurface(surface, spans, diagnostics, sceneView, isSelected);
+                return;
             }
+
+            AgentProfile profile = SurfaceDebugSettings.ResolveEffectiveProfile(surface, out _, out _);
+            if (!GeometryCache.TryGetGraph(surface, profile, preferBaked, out SurfaceGraph graph, out _))
+            {
+                return;
+            }
+
+            IReadOnlyList<GeometryDiagnostic> liveDiagnostics = null;
+            if (SurfaceDebugSettings.ShowDiagnostics
+                && GeometryCache.TryGetGeometry(surface, out _, out IReadOnlyList<GeometryDiagnostic> cachedDiags))
+            {
+                liveDiagnostics = cachedDiags;
+            }
+
+            SurfaceGraphGizmoRenderer.DrawGraphMode(
+                surface,
+                graph,
+                profile,
+                liveDiagnostics,
+                mode,
+                sceneView,
+                isSelected);
         }
 
         private static void HandleObjectChanges(ref ObjectChangeEventStream stream)
