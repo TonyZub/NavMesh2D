@@ -1,6 +1,6 @@
 # Platform Navigation 2D — Technical Design & Development Roadmap
 
-**Версия документа:** 0.5 (Sprint 4 architecture contract: ADR-007 Dynamic World — Local Islands, Obstacles/Doors, Multi-Island A* & Selective Invalidation)  
+**Версия документа:** 0.6 (Sprint 5 architecture baseline: ADR-008 PathRequestScheduler, Jobs/Burst evaluation, Navigation2DWindow & v0.1.0 release criteria — all 10 ADR questions resolved)  
 **Дата:** 16 декабря 2026  
 **Статус:** актуальная архитектурная спецификация (изменения публичных контрактов — через ADR)  
 **Аудитория:** разработчик проекта, команда ролей ai-crew, технические ревьюеры
@@ -190,7 +190,7 @@ Sprint DoD: открывается в выбранной Unity 6 версии, �
 6) ~~Динамические коллайдеры: bake локальных островов в Editor и runtime transform; где граница поддержки runtime topology changes?~~ **Решено (M4):** локально запечённые `NavigationIsland` (`SurfaceMobility.DynamicIsland`) обновляют `IslandTransform2D`, мировой `AABB`, ориентацию по гравитации и динамические меж-островные мосты без пересборки CSR; двери/преграды (`NavigationObstacle2D`) переключают рёбра за `0 B GC` без `GeometryExtractor2D`; деформация формы коллайдеров и смена масштаба требуют локального `RequestLocalRebuild()` только этого острова — см. [ADR-007](adr/ADR-007-dynamic-world-islands-obstacles-and-invalidation.md).
 7) ~~Как определяется area cost для переходов разной природы?~~ **Решено (M2–M3):** метрические переходы (`Walk`/`Step`/`Jump`/`Drop`/`Climb`) используют `BaseDistance * CostMultiplier * AreaCostMultiplier(AreaId)` с допустимой эвристикой; неметрические и `Teleport`-линки выставляют `IsNonMetric = true`, переводя A* в безопасный режим `heuristicScale = 0` при активных неметрических рёбрах ([ADR-005](adr/ADR-005-surface-graph-clearance-and-astar.md), [ADR-006](adr/ADR-006-traversal-links-state-machine-and-agent-api.md)).
 8) ~~Как репланировать при изменении geometry version и отмене traversal?~~ **Решено (M3–M4):** батчевый `FlushDynamicUpdates` с `WorldTopologyVersion` + кольцевым `WorldChangeSet` и селективной проверкой `SurfacePathFollower.IsRemainingPathAffected` (инвалидирует только затронутые оставшиеся сегменты без спама A* у далёких агентов), плюс токен-защищённая отмена `CancelTraversal()`, `TraversalFailurePolicy` и `RepathScheduler` — см. [ADR-006](adr/ADR-006-traversal-links-state-machine-and-agent-api.md) и [ADR-007](adr/ADR-007-dynamic-world-islands-obstacles-and-invalidation.md).
-9) Какие функции должны быть публичными API, а какие experimental?
-10) Какой набор benchmark scenes считать публичным эталоном?
+9) ~~Какие функции должны быть публичными API, а какие experimental?~~ **Решено (M5 / v0.1.0):** матрица стабильного публичного API `0.1.0` (`Unity.Components/World/Adapters`, `Core.*`) vs точек расширения (`IJumpReachabilityValidator`, будущий опциональный Burst-бэкенд `0.2.0+`, отдельный пакет M6 NPC AI) и изоляция `Samples` зафиксированы в [ADR-008](adr/ADR-008-path-scheduler-burst-evaluation-and-v01-release.md).
+10) ~~Какой набор benchmark scenes считать публичным эталоном?~~ **Решено (M5 / v0.1.0):** утверждён канонический публичный Benchmark Suite из 5 воспроизводимых сценариев (`M0_ComplexPolygon224v`, `M2_PathfindingBaseline`, `M3_AgentSteadyStateFollowing`, `M4_DynamicUpdateBaseline`, `M5_Scaling_10_100_500_1000`) + удельная память `SurfaceGraph.EstimateMemoryBytes()` — см. [ADR-008](adr/ADR-008-path-scheduler-burst-evaluation-and-v01-release.md).
 
-Эти вопросы не должны блокировать создание каркаса пакета, но должны быть решены до M2/M3.
+Все 10 исходных архитектурных вопросов закрыты записями `ADR-001`–`ADR-008` для релиза `v0.1.0`.
