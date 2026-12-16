@@ -48,6 +48,9 @@ namespace PlatformNavigation2D.Samples.World
         [Tooltip("Trigger BoxCollider2D allowing the player to grab and climb this ladder.")]
         [SerializeField] private BoxCollider2D _climbTrigger;
 
+        [Tooltip("Optional one-way PlatformEffector2D hatch collider capping the top of the ladder shaft.")]
+        [SerializeField] private Collider2D _topHatchCollider;
+
         /// <summary>
         /// Number of middle vertical sections between bottom and top caps.
         /// </summary>
@@ -79,26 +82,38 @@ namespace PlatformNavigation2D.Samples.World
         public NavigationLink2D NavigationLink => _navigationLink;
 
         /// <summary>
-        /// Configures modular section count and sprites, then rebuilds child visuals, trigger bounds,
-        /// and <see cref="NavigationLink2D"/> anchors cleanly.
+        /// Optional one-way top hatch <see cref="Collider2D"/> temporarily ignored when descending from top.
+        /// </summary>
+        public Collider2D TopHatchCollider
+        {
+            get => _topHatchCollider;
+            set => _topHatchCollider = value;
+        }
+
+        /// <summary>
+        /// Configures modular section count, sprites, and optional one-way top hatch collider, then
+        /// rebuilds child visuals, trigger bounds, and <see cref="NavigationLink2D"/> anchors cleanly.
         /// </summary>
         /// <param name="middleSectionCount">Number of middle vertical sections (&gt;= 1).</param>
         /// <param name="bottomSprite">Bottom cap sprite.</param>
         /// <param name="middleSprite">Tiled middle section sprite.</param>
         /// <param name="topSprite">Top cap sprite.</param>
         /// <param name="sectionHeight">Height per section in world units.</param>
+        /// <param name="topHatchCollider">Optional one-way PlatformEffector2D hatch collider at TopY.</param>
         public void Configure(
             int middleSectionCount,
             Sprite bottomSprite,
             Sprite middleSprite,
             Sprite topSprite,
-            float sectionHeight = DefaultSectionHeight)
+            float sectionHeight = DefaultSectionHeight,
+            Collider2D topHatchCollider = null)
         {
             _middleSectionCount = Mathf.Max(1, middleSectionCount);
             _sectionHeight = Mathf.Max(0.25f, sectionHeight);
             _bottomSprite = bottomSprite;
             _middleSprite = middleSprite;
             _topSprite = topSprite;
+            _topHatchCollider = topHatchCollider;
             RebuildLadder();
         }
 
@@ -176,9 +191,10 @@ namespace PlatformNavigation2D.Samples.World
                 _climbTrigger = gameObject.AddComponent<BoxCollider2D>();
             }
 
+            // Extend the trigger slightly above TopY so standing on top of the one-way hatch overlaps it.
             _climbTrigger.isTrigger = true;
-            _climbTrigger.size = new Vector2(DefaultTriggerWidth, totalHeight + 0.35f);
-            _climbTrigger.offset = new Vector2(0f, totalHeight * 0.5f);
+            _climbTrigger.size = new Vector2(DefaultTriggerWidth + 0.15f, totalHeight + 0.85f);
+            _climbTrigger.offset = new Vector2(0f, (totalHeight * 0.5f) + 0.25f);
         }
 
         private void SyncNavigationLink(float totalHeight)
@@ -190,8 +206,8 @@ namespace PlatformNavigation2D.Samples.World
 
             _navigationLink.TraversalKind = TraversalKind.Ladder;
             _navigationLink.IsBidirectional = true;
-            _navigationLink.StartOffset = new Vector2(0f, 0.05f);
-            _navigationLink.EndOffset = new Vector2(0f, totalHeight + 0.05f);
+            _navigationLink.StartOffset = new Vector2(0f, 0.02f);
+            _navigationLink.EndOffset = new Vector2(0f, totalHeight + 0.02f);
             _navigationLink.MaxAnchorSnapDistance = 1.25f;
             _navigationLink.SetCustomCapabilities(TraversalCapabilities.Ladder);
         }

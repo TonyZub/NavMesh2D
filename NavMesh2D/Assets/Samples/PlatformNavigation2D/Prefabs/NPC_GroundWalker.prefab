@@ -283,7 +283,7 @@ MonoBehaviour:
   _playerTarget: {fileID: 0}
   _targetBeacon: {fileID: 0}
   _patrolPoints:
-  - {x: -6.2, y: 1}
+  - {x: -7.5, y: 1}
   - {x: 7.5, y: -4}
   _patrolDwellSeconds: 0.6
 --- !u!1 &4539837585083175518

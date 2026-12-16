@@ -41,9 +41,11 @@ namespace PlatformNavigation2D.Samples.Visuals
     [DisallowMultipleComponent]
     public sealed class SampleCharacterAnimator2D : MonoBehaviour
     {
-        private const float MoveThreshold = 0.08f;
-        private const float FlipThreshold = 0.04f;
+        private const float MoveThreshold = 0.10f;
+        private const float PlayerMoveThreshold = 0.18f;
+        private const float FlipThreshold = 0.06f;
         private const float DefaultFramesPerSecond = 8f;
+        private const float IdleFramesPerSecond = 6f;
 
         [Header("Renderers")]
         [Tooltip("Primary body SpriteRenderer (tinted per archetype for Spirit characters).")]
@@ -103,7 +105,7 @@ namespace PlatformNavigation2D.Samples.Visuals
             Vector2 velocity = ComputeObservedVelocity(deltaTime);
             SampleAnimationState nextState = ResolveAnimationState(velocity);
             UpdateFacing(velocity, nextState);
-            StepAnimationClip(nextState, deltaTime);
+            StepAnimationClip(nextState, velocity, deltaTime);
         }
 
         /// <summary>
@@ -180,14 +182,14 @@ namespace PlatformNavigation2D.Samples.Visuals
                     return SampleAnimationState.ClimbLadder;
                 }
 
-                if (!_player.IsGrounded)
+                if (!_player.IsVisuallyGrounded)
                 {
-                    return velocity.y >= 0f ? SampleAnimationState.Jump : SampleAnimationState.Fall;
+                    return velocity.y >= 0.15f ? SampleAnimationState.Jump : SampleAnimationState.Fall;
                 }
 
-                return Mathf.Abs(velocity.x) > MoveThreshold
-                    ? SampleAnimationState.Run
-                    : SampleAnimationState.Idle;
+                bool hasPlayerHorizontalMotion = Mathf.Abs(_player.HorizontalInput) > 0.05f
+                    || Mathf.Abs(velocity.x) > PlayerMoveThreshold;
+                return hasPlayerHorizontalMotion ? SampleAnimationState.Run : SampleAnimationState.Idle;
             }
 
             if (_agent != null)
@@ -225,17 +227,32 @@ namespace PlatformNavigation2D.Samples.Visuals
                 return;
             }
 
-            // Project velocity onto local right axis so inverted ceiling crawlers flip accurately.
-            Vector3 localRight3 = transform.right;
-            float tangentSpeed = (worldVelocity.x * localRight3.x) + (worldVelocity.y * localRight3.y);
-
-            if (tangentSpeed > FlipThreshold)
+            if (_player != null)
             {
-                _facingLeft = false;
+                float inputX = _player.HorizontalInput;
+                if (inputX > 0.05f)
+                {
+                    _facingLeft = false;
+                }
+                else if (inputX < -0.05f)
+                {
+                    _facingLeft = true;
+                }
             }
-            else if (tangentSpeed < -FlipThreshold)
+            else
             {
-                _facingLeft = true;
+                // Project velocity onto local right axis so inverted ceiling crawlers flip accurately.
+                Vector3 localRight3 = transform.right;
+                float tangentSpeed = (worldVelocity.x * localRight3.x) + (worldVelocity.y * localRight3.y);
+
+                if (tangentSpeed > FlipThreshold)
+                {
+                    _facingLeft = false;
+                }
+                else if (tangentSpeed < -FlipThreshold)
+                {
+                    _facingLeft = true;
+                }
             }
 
             if (_bodyRenderer != null)
@@ -249,7 +266,7 @@ namespace PlatformNavigation2D.Samples.Visuals
             }
         }
 
-        private void StepAnimationClip(SampleAnimationState nextState, float deltaTime)
+        private void StepAnimationClip(SampleAnimationState nextState, Vector2 velocity, float deltaTime)
         {
             if (nextState != _currentState)
             {
@@ -260,13 +277,22 @@ namespace PlatformNavigation2D.Samples.Visuals
                 return;
             }
 
+            if (_player != null && _currentState == SampleAnimationState.ClimbLadder
+                && Mathf.Abs(velocity.y) < 0.10f)
+            {
+                return;
+            }
+
             Sprite[] activeClip = ResolveBodyClip(_currentState);
             if (activeClip.Length <= 1)
             {
                 return;
             }
 
-            float frameDuration = 1f / Mathf.Max(1f, _framesPerSecond);
+            float effectiveFps = _currentState == SampleAnimationState.Idle
+                ? Mathf.Min(IdleFramesPerSecond, _framesPerSecond)
+                : _framesPerSecond;
+            float frameDuration = 1f / Mathf.Max(1f, effectiveFps);
             _frameTimer += deltaTime;
             if (_frameTimer < frameDuration)
             {
