@@ -102,6 +102,14 @@ namespace PlatformNavigation2D.Core.Traversal
             _state = TraversalState.Pending;
         }
 
+        internal void UpdateActiveSegmentPose(in TraversalSegment updatedSegment)
+        {
+            if (IsActive)
+            {
+                _currentSegment = updatedSegment;
+            }
+        }
+
         /// <summary>
         /// Advances approach toward <see cref="TraversalSegment.StartPosition"/> and starts execution
         /// once within <paramref name="arrivalRadius"/>.

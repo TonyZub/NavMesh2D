@@ -76,6 +76,57 @@ namespace PlatformNavigation2D.Core.Traversal
         public float Length { get; }
 
         /// <summary>
+        /// Owning <see cref="NavigationIsland.IslandId"/> at the segment start (<c>0</c> = static world, see ADR-007).
+        /// </summary>
+        public int StartIslandId { get; }
+
+        /// <summary>
+        /// Owning <see cref="NavigationIsland.IslandId"/> at the segment end (<c>0</c> = static world, see ADR-007).
+        /// </summary>
+        public int EndIslandId { get; }
+
+        /// <summary>
+        /// Supporting <see cref="WalkableSubspan"/> index at the segment start, or <see cref="WalkableSubspan.InvalidId"/>.
+        /// </summary>
+        public int StartSubspanId { get; }
+
+        /// <summary>
+        /// Supporting <see cref="WalkableSubspan"/> index at the segment end, or <see cref="WalkableSubspan.InvalidId"/>.
+        /// </summary>
+        public int EndSubspanId { get; }
+
+        /// <summary>
+        /// Segment start position in <see cref="StartIslandId"/>'s local graph coordinates.
+        /// </summary>
+        public Vector2 StartLocalPosition { get; }
+
+        /// <summary>
+        /// Segment end position in <see cref="EndIslandId"/>'s local graph coordinates.
+        /// </summary>
+        public Vector2 EndLocalPosition { get; }
+
+        /// <summary>
+        /// Unit outward normal at <see cref="StartLocalPosition"/> in <see cref="StartIslandId"/>'s local graph coordinates.
+        /// </summary>
+        public Vector2 StartLocalNormal { get; }
+
+        /// <summary>
+        /// Unit outward normal at <see cref="EndLocalPosition"/> in <see cref="EndIslandId"/>'s local graph coordinates.
+        /// </summary>
+        public Vector2 EndLocalNormal { get; }
+
+        /// <summary>
+        /// Returns <c>true</c> if this segment transitions between two distinct islands.
+        /// </summary>
+        public bool CrossesIslands => StartIslandId != EndIslandId;
+
+        /// <summary>
+        /// Returns <c>true</c> if either endpoint belongs to a dynamic island (<c>IslandId != 0</c>).
+        /// </summary>
+        public bool ReferencesDynamicIsland =>
+            StartIslandId != NavigationIsland.StaticIslandId || EndIslandId != NavigationIsland.StaticIslandId;
+
+        /// <summary>
         /// Returns <c>true</c> for continuous surface locomotion (<see cref="TraversalKind.Walk"/> or <see cref="TraversalKind.Step"/>).
         /// </summary>
         public bool IsLinearSurfaceMotion => Kind == TraversalKind.Walk || Kind == TraversalKind.Step;
@@ -87,7 +138,7 @@ namespace PlatformNavigation2D.Core.Traversal
         public bool RequiresExternalExecutor => !IsLinearSurfaceMotion;
 
         /// <summary>
-        /// Initializes a new <see cref="TraversalSegment"/>.
+        /// Initializes a static-world <see cref="TraversalSegment"/> (backwards-compatible with M3 callers).
         /// </summary>
         public TraversalSegment(
             int index,
@@ -102,6 +153,54 @@ namespace PlatformNavigation2D.Core.Traversal
             int startSpanId,
             int endSpanId,
             float length)
+            : this(
+                index,
+                kind,
+                linkId,
+                executorId,
+                areaId,
+                startPosition,
+                endPosition,
+                startNormal,
+                endNormal,
+                startSpanId,
+                endSpanId,
+                length,
+                NavigationIsland.StaticIslandId,
+                NavigationIsland.StaticIslandId,
+                WalkableSubspan.InvalidId,
+                WalkableSubspan.InvalidId,
+                startPosition,
+                endPosition,
+                startNormal,
+                endNormal)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a multi-island <see cref="TraversalSegment"/> preserving both world-space and island-local anchors.
+        /// </summary>
+        public TraversalSegment(
+            int index,
+            TraversalKind kind,
+            int linkId,
+            int executorId,
+            byte areaId,
+            Vector2 startPosition,
+            Vector2 endPosition,
+            Vector2 startNormal,
+            Vector2 endNormal,
+            int startSpanId,
+            int endSpanId,
+            float length,
+            int startIslandId,
+            int endIslandId,
+            int startSubspanId,
+            int endSubspanId,
+            Vector2 startLocalPosition,
+            Vector2 endLocalPosition,
+            Vector2 startLocalNormal,
+            Vector2 endLocalNormal)
         {
             Index = index;
             Kind = kind;
@@ -115,6 +214,46 @@ namespace PlatformNavigation2D.Core.Traversal
             StartSpanId = startSpanId;
             EndSpanId = endSpanId;
             Length = length;
+            StartIslandId = startIslandId;
+            EndIslandId = endIslandId;
+            StartSubspanId = startSubspanId;
+            EndSubspanId = endSubspanId;
+            StartLocalPosition = startLocalPosition;
+            EndLocalPosition = endLocalPosition;
+            StartLocalNormal = startLocalNormal;
+            EndLocalNormal = endLocalNormal;
+        }
+
+        /// <summary>
+        /// Returns a copy of this segment with updated world-space endpoints and normals resolved from live island transforms.
+        /// </summary>
+        public TraversalSegment WithWorldPose(
+            Vector2 startPosition,
+            Vector2 endPosition,
+            Vector2 startNormal,
+            Vector2 endNormal)
+        {
+            return new TraversalSegment(
+                Index,
+                Kind,
+                LinkId,
+                ExecutorId,
+                AreaId,
+                startPosition,
+                endPosition,
+                startNormal,
+                endNormal,
+                StartSpanId,
+                EndSpanId,
+                Vector2.Distance(startPosition, endPosition),
+                StartIslandId,
+                EndIslandId,
+                StartSubspanId,
+                EndSubspanId,
+                StartLocalPosition,
+                EndLocalPosition,
+                StartLocalNormal,
+                EndLocalNormal);
         }
 
         /// <inheritdoc />
@@ -131,7 +270,15 @@ namespace PlatformNavigation2D.Core.Traversal
                 && EndNormal.Equals(other.EndNormal)
                 && StartSpanId == other.StartSpanId
                 && EndSpanId == other.EndSpanId
-                && Length.Equals(other.Length);
+                && Length.Equals(other.Length)
+                && StartIslandId == other.StartIslandId
+                && EndIslandId == other.EndIslandId
+                && StartSubspanId == other.StartSubspanId
+                && EndSubspanId == other.EndSubspanId
+                && StartLocalPosition.Equals(other.StartLocalPosition)
+                && EndLocalPosition.Equals(other.EndLocalPosition)
+                && StartLocalNormal.Equals(other.StartLocalNormal)
+                && EndLocalNormal.Equals(other.EndLocalNormal);
         }
 
         /// <inheritdoc />
@@ -156,6 +303,14 @@ namespace PlatformNavigation2D.Core.Traversal
             hash.Add(StartSpanId);
             hash.Add(EndSpanId);
             hash.Add(Length);
+            hash.Add(StartIslandId);
+            hash.Add(EndIslandId);
+            hash.Add(StartSubspanId);
+            hash.Add(EndSubspanId);
+            hash.Add(StartLocalPosition);
+            hash.Add(EndLocalPosition);
+            hash.Add(StartLocalNormal);
+            hash.Add(EndLocalNormal);
             return hash.ToHashCode();
         }
     }

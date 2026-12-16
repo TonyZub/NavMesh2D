@@ -150,6 +150,44 @@ namespace PlatformNavigation2D.Core.Traversal
         }
 
         /// <summary>
+        /// Loads a new multi-island calculated path, safely cancelling any active traversal first.
+        /// </summary>
+        /// <param name="path">Calculated multi-island path result.</param>
+        /// <param name="world">Owning <see cref="DynamicNavigationWorld"/> used to resolve per-island link executor metadata.</param>
+        public void SetPath(
+            NavigationPathResult path,
+            DynamicNavigationWorld world,
+            bool resolvePerIslandExecutors = true)
+        {
+            SetPath(path, world, out _, resolvePerIslandExecutors);
+        }
+
+        /// <summary>
+        /// Loads a new multi-island calculated path, safely cancelling any active traversal and returning
+        /// its snapshot if an external adapter must be notified via <c>CancelTraversal</c>.
+        /// </summary>
+        /// <param name="path">Calculated multi-island path result.</param>
+        /// <param name="world">Owning <see cref="DynamicNavigationWorld"/> used to resolve per-island link executor metadata.</param>
+        /// <param name="cancelledTraversal">Populated when an executing traversal was interrupted.</param>
+        /// <param name="resolvePerIslandExecutors">When <c>true</c> (default), resolves custom link executor IDs from each island's local graph.</param>
+        /// <returns><c>true</c> if an executing traversal was cancelled during path replacement; otherwise <c>false</c>.</returns>
+        public bool SetPath(
+            NavigationPathResult path,
+            DynamicNavigationWorld world,
+            out ActiveTraversalInfo cancelledTraversal,
+            bool resolvePerIslandExecutors = true)
+        {
+            bool cancelledExecuting = CancelActiveTraversal(out cancelledTraversal);
+            _stateMachine.Reset();
+            _pendingFailureReplan = false;
+            _failureCooldownRemaining = 0f;
+
+            int builtCount = TraversalSegmentBuilder.Build(path, world, _segments, resolvePerIslandExecutors);
+            ApplyBuiltPathState(path, builtCount);
+            return cancelledExecuting;
+        }
+
+        /// <summary>
         /// Loads a new calculated path, safely cancelling any active traversal and returning its snapshot
         /// if an external adapter must be notified via <c>CancelTraversal</c>.
         /// </summary>
@@ -168,6 +206,12 @@ namespace PlatformNavigation2D.Core.Traversal
             _failureCooldownRemaining = 0f;
 
             int builtCount = TraversalSegmentBuilder.Build(path, graph, _segments);
+            ApplyBuiltPathState(path, builtCount);
+            return cancelledExecuting;
+        }
+
+        private void ApplyBuiltPathState(NavigationPathResult path, int builtCount)
+        {
             _currentSegmentIndex = 0;
 
             if (builtCount > 0)
@@ -190,8 +234,6 @@ namespace PlatformNavigation2D.Core.Traversal
                 _isArrived = false;
                 _remainingDistance = 0f;
             }
-
-            return cancelledExecuting;
         }
 
         /// <summary>
@@ -324,6 +366,23 @@ namespace PlatformNavigation2D.Core.Traversal
         /// <returns>A <see cref="SurfaceFollowCommand"/> describing the action for this frame.</returns>
         public SurfaceFollowCommand Tick(Vector2 currentPosition, float deltaTime)
         {
+            return Tick(currentPosition, deltaTime, transformProvider: null);
+        }
+
+        /// <summary>
+        /// Advances path following for one frame using <paramref name="transformProvider"/> to resolve live
+        /// world-space coordinates and normals for moving <see cref="NavigationIsland"/> segments (strictly 0 B GC,
+        /// see ADR-007 section 3.4.2).
+        /// </summary>
+        /// <param name="currentPosition">Agent's current world-space position.</param>
+        /// <param name="deltaTime">Elapsed frame time in seconds.</param>
+        /// <param name="transformProvider">Optional island transform provider (e.g. <see cref="DynamicNavigationWorld"/>).</param>
+        /// <returns>A <see cref="SurfaceFollowCommand"/> describing the action for this frame.</returns>
+        public SurfaceFollowCommand Tick(
+            Vector2 currentPosition,
+            float deltaTime,
+            IIslandTransformProvider transformProvider)
+        {
             if (_pendingFailureReplan)
             {
                 return TickFailureReplan(deltaTime);
@@ -344,16 +403,86 @@ namespace PlatformNavigation2D.Core.Traversal
 
             if (_currentSegmentIndex >= _segments.Count)
             {
-                return CompleteArrival(currentPosition);
+                return CompleteArrival(currentPosition, transformProvider);
             }
 
             TraversalSegment activeSegment = _segments.GetSegment(_currentSegmentIndex);
             if (activeSegment.IsLinearSurfaceMotion)
             {
-                return TickLinearSegment(currentPosition);
+                return TickLinearSegment(currentPosition, transformProvider);
             }
 
-            return TickOffMeshSegment(activeSegment, currentPosition, deltaTime);
+            return TickOffMeshSegment(activeSegment, currentPosition, deltaTime, transformProvider);
+        }
+
+        /// <summary>
+        /// Evaluates whether topology changes recorded in <paramref name="world"/> since
+        /// <paramref name="lastObservedVersion"/> affect this follower's remaining path segments or
+        /// potentially unblock an <see cref="PathStatus.Unreachable"/>/<see cref="PathStatus.Partial"/> query
+        /// (strictly 0 B GC, see ADR-007 section 3.4.3).
+        /// </summary>
+        /// <param name="world">Composite dynamic navigation world.</param>
+        /// <param name="lastObservedVersion">Topology version previously observed by the agent.</param>
+        /// <param name="currentPathStatus">Current path status held by the agent.</param>
+        /// <param name="goalPosition">Current world-space destination requested by the agent.</param>
+        /// <returns><c>true</c> if the agent should trigger a replan; <c>false</c> if unaffected.</returns>
+        public bool IsRemainingPathAffected(
+            DynamicNavigationWorld world,
+            int lastObservedVersion,
+            PathStatus currentPathStatus,
+            Vector2 goalPosition)
+        {
+            if (world == null)
+            {
+                return false;
+            }
+
+            int currentVersion = world.WorldTopologyVersion;
+            if (lastObservedVersion == currentVersion)
+            {
+                return false;
+            }
+
+            WorldChangeSet changeSet = world.Changes;
+            if (!changeSet.HasCompleteHistorySince(lastObservedVersion, currentVersion))
+            {
+                return true;
+            }
+
+            const WorldChangeFlags OpeningFlags =
+                WorldChangeFlags.IslandActivated
+                | WorldChangeFlags.BridgesChanged
+                | WorldChangeFlags.ObstacleOpened
+                | WorldChangeFlags.LinkToggled;
+
+            if (currentPathStatus == PathStatus.Unreachable || currentPathStatus == PathStatus.Partial)
+            {
+                if (HasAnyNewRecordWithFlags(changeSet, lastObservedVersion, OpeningFlags))
+                {
+                    return true;
+                }
+
+                if (currentPathStatus == PathStatus.Unreachable)
+                {
+                    return false;
+                }
+            }
+
+            if (!_hasActivePath || _currentSegmentIndex >= _segments.Count)
+            {
+                return false;
+            }
+
+            for (int i = _currentSegmentIndex; i < _segments.Count; i++)
+            {
+                TraversalSegment segment = _segments.GetSegment(i);
+                if (IsSegmentAffectedByChanges(world, changeSet, lastObservedVersion, segment))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private SurfaceFollowCommand TickFailureReplan(float deltaTime)
@@ -390,7 +519,9 @@ namespace PlatformNavigation2D.Core.Traversal
                 _stateMachine.CurrentInfo);
         }
 
-        private SurfaceFollowCommand TickLinearSegment(Vector2 currentPosition)
+        private SurfaceFollowCommand TickLinearSegment(
+            Vector2 currentPosition,
+            IIslandTransformProvider transformProvider)
         {
             float arrivalRadius = WaypointArrivalRadius > 0f ? WaypointArrivalRadius : 0f;
             float arrivalRadiusSq = arrivalRadius * arrivalRadius;
@@ -400,10 +531,15 @@ namespace PlatformNavigation2D.Core.Traversal
                 TraversalSegment segment = _segments.GetSegment(_currentSegmentIndex);
                 if (!segment.IsLinearSurfaceMotion)
                 {
-                    return TickOffMeshSegment(segment, currentPosition, deltaTime: 0f);
+                    return TickOffMeshSegment(segment, currentPosition, deltaTime: 0f, transformProvider);
                 }
 
-                Vector2 toEnd = segment.EndPosition - currentPosition;
+                if (!TryResolveSegmentWorldPose(segment, transformProvider, out TraversalSegment resolved))
+                {
+                    return AbortForUnavailableIsland(segment, currentPosition);
+                }
+
+                Vector2 toEnd = resolved.EndPosition - currentPosition;
                 float distSq = toEnd.sqrMagnitude;
                 if (distSq <= arrivalRadiusSq)
                 {
@@ -413,60 +549,70 @@ namespace PlatformNavigation2D.Core.Traversal
 
                 float distanceToEnd = Mathf.Sqrt(distSq);
                 Vector2 direction = toEnd / distanceToEnd;
-                Vector2 desiredNormal = ComputeInterpolatedNormal(segment, currentPosition);
+                Vector2 desiredNormal = ComputeInterpolatedNormal(resolved, currentPosition);
                 _remainingDistance = distanceToEnd + _segments.GetRemainingDistanceAfterSegment(_currentSegmentIndex);
 
                 return new SurfaceFollowCommand(
                     SurfaceFollowCommandKind.MoveAlongSurface,
                     direction,
                     desiredNormal,
-                    segment.EndPosition,
+                    resolved.EndPosition,
                     _remainingDistance,
-                    segment.Kind,
+                    resolved.Kind,
                     ActiveTraversalInfo.None);
             }
 
-            return CompleteArrival(currentPosition);
+            return CompleteArrival(currentPosition, transformProvider);
         }
 
         private SurfaceFollowCommand TickOffMeshSegment(
             in TraversalSegment segment,
             Vector2 currentPosition,
-            float deltaTime)
+            float deltaTime,
+            IIslandTransformProvider transformProvider)
         {
+            if (!TryResolveSegmentWorldPose(segment, transformProvider, out TraversalSegment resolved))
+            {
+                return AbortForUnavailableIsland(segment, currentPosition);
+            }
+
             float suffixDistance = _segments.GetRemainingDistanceAfterSegment(_currentSegmentIndex);
 
             if (!_stateMachine.IsActive)
             {
-                _stateMachine.QueueSegment(segment, DefaultTraversalTimeoutSeconds);
+                _stateMachine.QueueSegment(resolved, DefaultTraversalTimeoutSeconds);
+            }
+            else if (transformProvider != null && resolved.ReferencesDynamicIsland)
+            {
+                _stateMachine.UpdateActiveSegmentPose(resolved);
             }
 
             if (_stateMachine.State == TraversalState.Pending || _stateMachine.State == TraversalState.Approaching)
             {
                 if (_stateMachine.StepApproach(currentPosition, LinkApproachRadius, out ActiveTraversalInfo started))
                 {
-                    _remainingDistance = segment.Length + suffixDistance;
-                    Vector2 linkDir = ComputeSafeDirection(segment.StartPosition, segment.EndPosition);
+                    _remainingDistance = resolved.Length + suffixDistance;
+                    Vector2 linkDir = ComputeSafeDirection(resolved.StartPosition, resolved.EndPosition);
                     return new SurfaceFollowCommand(
                         SurfaceFollowCommandKind.StartTraversal,
                         linkDir,
-                        segment.EndNormal,
-                        segment.EndPosition,
+                        resolved.EndNormal,
+                        resolved.EndPosition,
                         _remainingDistance,
-                        segment.Kind,
+                        resolved.Kind,
                         started);
                 }
 
-                Vector2 toStart = segment.StartPosition - currentPosition;
+                Vector2 toStart = resolved.StartPosition - currentPosition;
                 float distToStart = toStart.magnitude;
                 Vector2 approachDir = distToStart > 1e-5f ? toStart / distToStart : Vector2.zero;
-                _remainingDistance = distToStart + segment.Length + suffixDistance;
+                _remainingDistance = distToStart + resolved.Length + suffixDistance;
 
                 return new SurfaceFollowCommand(
                     SurfaceFollowCommandKind.MoveAlongSurface,
                     approachDir,
-                    segment.StartNormal,
-                    segment.StartPosition,
+                    resolved.StartNormal,
+                    resolved.StartPosition,
                     _remainingDistance,
                     TraversalKind.Walk,
                     _stateMachine.CurrentInfo);
@@ -478,24 +624,24 @@ namespace PlatformNavigation2D.Core.Traversal
                 return new SurfaceFollowCommand(
                     SurfaceFollowCommandKind.CancelTraversal,
                     Vector2.zero,
-                    segment.EndNormal,
-                    segment.EndPosition,
+                    resolved.EndNormal,
+                    resolved.EndPosition,
                     0f,
-                    segment.Kind,
+                    resolved.Kind,
                     timedOut);
             }
 
-            float remainingToEnd = Vector2.Distance(currentPosition, segment.EndPosition);
+            float remainingToEnd = Vector2.Distance(currentPosition, resolved.EndPosition);
             _remainingDistance = remainingToEnd + suffixDistance;
-            Vector2 execDir = ComputeSafeDirection(currentPosition, segment.EndPosition);
+            Vector2 execDir = ComputeSafeDirection(currentPosition, resolved.EndPosition);
 
             return new SurfaceFollowCommand(
                 SurfaceFollowCommandKind.ContinueTraversal,
                 execDir,
-                segment.EndNormal,
-                segment.EndPosition,
+                resolved.EndNormal,
+                resolved.EndPosition,
                 _remainingDistance,
-                segment.Kind,
+                resolved.Kind,
                 _stateMachine.CurrentInfo);
         }
 
@@ -520,14 +666,49 @@ namespace PlatformNavigation2D.Core.Traversal
                 : 0f;
         }
 
-        private SurfaceFollowCommand CompleteArrival(Vector2 currentPosition)
+        private SurfaceFollowCommand AbortForUnavailableIsland(in TraversalSegment segment, Vector2 currentPosition)
+        {
+            CancelActiveTraversal(out ActiveTraversalInfo cancelled);
+            _stateMachine.Reset();
+            _hasActivePath = false;
+            _isArrived = false;
+            _pendingFailureReplan = false;
+            _failureCooldownRemaining = 0f;
+            _remainingDistance = 0f;
+
+            return new SurfaceFollowCommand(
+                SurfaceFollowCommandKind.RequestReplan,
+                Vector2.zero,
+                Vector2.up,
+                currentPosition,
+                0f,
+                segment.Kind,
+                cancelled);
+        }
+
+        private SurfaceFollowCommand CompleteArrival(
+            Vector2 currentPosition,
+            IIslandTransformProvider transformProvider)
         {
             _hasActivePath = false;
             _isArrived = true;
             _remainingDistance = 0f;
-            Vector2 finalNormal = _segments.Count > 0
-                ? _segments.GetSegment(_segments.Count - 1).EndNormal
-                : Vector2.up;
+            Vector2 finalNormal = Vector2.up;
+
+            if (_segments.Count > 0)
+            {
+                TraversalSegment lastSegment = _segments.GetSegment(_segments.Count - 1);
+                if (transformProvider != null
+                    && lastSegment.EndIslandId != NavigationIsland.StaticIslandId
+                    && transformProvider.TryGetIslandTransform(lastSegment.EndIslandId, out IslandTransform2D endTransform))
+                {
+                    finalNormal = endTransform.LocalToWorldDirection(lastSegment.EndLocalNormal);
+                }
+                else
+                {
+                    finalNormal = lastSegment.EndNormal;
+                }
+            }
 
             return new SurfaceFollowCommand(
                 SurfaceFollowCommandKind.Arrived,
@@ -537,6 +718,162 @@ namespace PlatformNavigation2D.Core.Traversal
                 0f,
                 TraversalKind.Walk,
                 ActiveTraversalInfo.None);
+        }
+
+        private static bool TryResolveSegmentWorldPose(
+            in TraversalSegment segment,
+            IIslandTransformProvider transformProvider,
+            out TraversalSegment resolved)
+        {
+            if (transformProvider == null)
+            {
+                resolved = segment;
+                return true;
+            }
+
+            if (!transformProvider.TryGetIslandTransform(segment.StartIslandId, out IslandTransform2D startTransform))
+            {
+                resolved = segment;
+                return false;
+            }
+
+            IslandTransform2D endTransform = startTransform;
+            if (segment.EndIslandId != segment.StartIslandId
+                && !transformProvider.TryGetIslandTransform(segment.EndIslandId, out endTransform))
+            {
+                resolved = segment;
+                return false;
+            }
+
+            if (startTransform.IsIdentity && endTransform.IsIdentity)
+            {
+                resolved = segment;
+                return true;
+            }
+
+            Vector2 worldStart = startTransform.LocalToWorldPoint(segment.StartLocalPosition);
+            Vector2 worldEnd = endTransform.LocalToWorldPoint(segment.EndLocalPosition);
+            Vector2 worldStartNormal = startTransform.LocalToWorldDirection(segment.StartLocalNormal);
+            Vector2 worldEndNormal = endTransform.LocalToWorldDirection(segment.EndLocalNormal);
+
+            resolved = segment.WithWorldPose(worldStart, worldEnd, worldStartNormal, worldEndNormal);
+            return true;
+        }
+
+        private static bool HasAnyNewRecordWithFlags(
+            WorldChangeSet changeSet,
+            int lastObservedVersion,
+            WorldChangeFlags targetFlags)
+        {
+            int count = changeSet.Count;
+            for (int i = count - 1; i >= 0; i--)
+            {
+                WorldChangeRecord record = changeSet.GetRecordChronological(i);
+                if (record.Version <= lastObservedVersion)
+                {
+                    break;
+                }
+
+                if ((record.Flags & targetFlags) != 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsSegmentAffectedByChanges(
+            DynamicNavigationWorld world,
+            WorldChangeSet changeSet,
+            int lastObservedVersion,
+            in TraversalSegment segment)
+        {
+            if (!world.TryGetIsland(segment.StartIslandId, out NavigationIsland startIsland) || !startIsland.IsActive
+                || !world.TryGetIsland(segment.EndIslandId, out NavigationIsland endIsland) || !endIsland.IsActive)
+            {
+                return true;
+            }
+
+            if (segment.StartSubspanId >= 0 && !startIsland.IsSubspanRotationValid(segment.StartSubspanId))
+            {
+                return true;
+            }
+
+            if (segment.EndSubspanId >= 0 && !endIsland.IsSubspanRotationValid(segment.EndSubspanId))
+            {
+                return true;
+            }
+
+            if (segment.LinkId >= 0 && !endIsland.IsLinkEnabled(segment.LinkId))
+            {
+                return true;
+            }
+
+            Vector2 worldStart = startIsland.Transform.LocalToWorldPoint(segment.StartLocalPosition);
+            Vector2 worldEnd = endIsland.Transform.LocalToWorldPoint(segment.EndLocalPosition);
+            bool crossesIslands = segment.CrossesIslands;
+
+            int recordCount = changeSet.Count;
+            for (int i = recordCount - 1; i >= 0; i--)
+            {
+                WorldChangeRecord record = changeSet.GetRecordChronological(i);
+                if (record.Version <= lastObservedVersion)
+                {
+                    break;
+                }
+
+                WorldChangeFlags flags = record.Flags;
+                bool matchesEndpointIsland = record.IslandId == segment.StartIslandId
+                    || record.IslandId == segment.EndIslandId;
+
+                if (matchesEndpointIsland
+                    && (flags & (WorldChangeFlags.IslandDeactivated | WorldChangeFlags.IslandRebuilt)) != 0)
+                {
+                    return true;
+                }
+
+                if (crossesIslands)
+                {
+                    if (matchesEndpointIsland && (flags & WorldChangeFlags.IslandTransformChanged) != 0)
+                    {
+                        return true;
+                    }
+
+                    if ((flags & WorldChangeFlags.BridgesChanged) != 0
+                        && SegmentBoundsOverlapRect(worldStart, worldEnd, InflateRect(record.DirtyWorldBounds, 0.5f)))
+                    {
+                        return true;
+                    }
+                }
+
+                if ((flags & WorldChangeFlags.ObstacleClosed) != 0
+                    && SegmentBoundsOverlapRect(worldStart, worldEnd, record.DirtyWorldBounds)
+                    && world.IsSegmentBlockedByActiveObstacleForArea(worldStart, worldEnd, segment.AreaId))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool SegmentBoundsOverlapRect(Vector2 a, Vector2 b, Rect rect)
+        {
+            float minX = a.x < b.x ? a.x : b.x;
+            float maxX = a.x > b.x ? a.x : b.x;
+            float minY = a.y < b.y ? a.y : b.y;
+            float maxY = a.y > b.y ? a.y : b.y;
+            return maxX >= rect.xMin && minX <= rect.xMax && maxY >= rect.yMin && minY <= rect.yMax;
+        }
+
+        private static Rect InflateRect(Rect rect, float padding)
+        {
+            return Rect.MinMaxRect(
+                rect.xMin - padding,
+                rect.yMin - padding,
+                rect.xMax + padding,
+                rect.yMax + padding);
         }
 
         private static Vector2 ComputeInterpolatedNormal(in TraversalSegment segment, Vector2 currentPosition)
