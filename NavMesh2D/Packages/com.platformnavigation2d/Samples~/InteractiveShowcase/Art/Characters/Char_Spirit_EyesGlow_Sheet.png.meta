@@ -1,0 +1,679 @@
+fileFormatVersion: 2
+guid: 3a525bd7ac84e17488154cb53656f58f
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 7932202625341494225
+    second: Char_Spirit_EyesGlow_Sheet_0
+  - first:
+      213: 5561621961929698640
+    second: Char_Spirit_EyesGlow_Sheet_1
+  - first:
+      213: 3974202210537301096
+    second: Char_Spirit_EyesGlow_Sheet_2
+  - first:
+      213: 1510042479420059171
+    second: Char_Spirit_EyesGlow_Sheet_3
+  - first:
+      213: -9901949631892845
+    second: Char_Spirit_EyesGlow_Sheet_4
+  - first:
+      213: -7000540930415912499
+    second: Char_Spirit_EyesGlow_Sheet_5
+  - first:
+      213: 3953236264966666568
+    second: Char_Spirit_EyesGlow_Sheet_6
+  - first:
+      213: -5794798003748835672
+    second: Char_Spirit_EyesGlow_Sheet_7
+  - first:
+      213: 5467939346778347348
+    second: Char_Spirit_EyesGlow_Sheet_8
+  - first:
+      213: 5561940688585810675
+    second: Char_Spirit_EyesGlow_Sheet_9
+  - first:
+      213: 8773577362510197167
+    second: Char_Spirit_EyesGlow_Sheet_10
+  - first:
+      213: 6711759711771413439
+    second: Char_Spirit_EyesGlow_Sheet_11
+  - first:
+      213: -2452707141532014437
+    second: Char_Spirit_EyesGlow_Sheet_12
+  - first:
+      213: 4831995418111667910
+    second: Char_Spirit_EyesGlow_Sheet_13
+  - first:
+      213: -5568175705206206591
+    second: Char_Spirit_EyesGlow_Sheet_14
+  - first:
+      213: -3747624699548618907
+    second: Char_Spirit_EyesGlow_Sheet_15
+  - first:
+      213: 1471539685458250159
+    second: Char_Spirit_EyesGlow_Sheet_16
+  - first:
+      213: -5419883573752492142
+    second: Char_Spirit_EyesGlow_Sheet_17
+  - first:
+      213: 5879549233160282839
+    second: Char_Spirit_EyesGlow_Sheet_18
+  - first:
+      213: 2666568980227208780
+    second: Char_Spirit_EyesGlow_Sheet_19
+  - first:
+      213: -1839857153499384688
+    second: Char_Spirit_EyesGlow_Sheet_20
+  - first:
+      213: -7843719066139621277
+    second: Char_Spirit_EyesGlow_Sheet_21
+  - first:
+      213: 1307373229746164903
+    second: Char_Spirit_EyesGlow_Sheet_22
+  - first:
+      213: -5572265308431359061
+    second: Char_Spirit_EyesGlow_Sheet_23
+  - first:
+      213: -2695591876694419389
+    second: Char_Spirit_EyesGlow_Sheet_24
+  - first:
+      213: 8329533908416969831
+    second: Char_Spirit_EyesGlow_Sheet_25
+  - first:
+      213: 5503373708586686659
+    second: Char_Spirit_EyesGlow_Sheet_26
+  - first:
+      213: 259168132873714287
+    second: Char_Spirit_EyesGlow_Sheet_27
+  - first:
+      213: 3409295121977583739
+    second: Char_Spirit_EyesGlow_Sheet_28
+  - first:
+      213: -5943226121180291257
+    second: Char_Spirit_EyesGlow_Sheet_29
+  - first:
+      213: 1744945438422007953
+    second: Char_Spirit_EyesGlow_Sheet_30
+  - first:
+      213: 3432417963220289572
+    second: Char_Spirit_EyesGlow_Sheet_31
+  - first:
+      213: 6618764299255662248
+    second: Char_Spirit_EyesGlow_Sheet_32
+  - first:
+      213: -4444923618187927222
+    second: Char_Spirit_EyesGlow_Sheet_33
+  - first:
+      213: 2093385404132379254
+    second: Char_Spirit_EyesGlow_Sheet_34
+  - first:
+      213: -123799922883898518
+    second: Char_Spirit_EyesGlow_Sheet_35
+  - first:
+      213: 1711667095219477194
+    second: Char_Spirit_EyesGlow_Sheet_36
+  - first:
+      213: -62310001312206086
+    second: Char_Spirit_EyesGlow_Sheet_37
+  - first:
+      213: 1469078847381332995
+    second: Char_Spirit_EyesGlow_Sheet_38
+  - first:
+      213: -2917198433038194573
+    second: Char_Spirit_EyesGlow_Sheet_39
+  - first:
+      213: -3735806938264251374
+    second: Char_Spirit_EyesGlow_Sheet_40
+  - first:
+      213: 402456316191564187
+    second: Char_Spirit_EyesGlow_Sheet_41
+  - first:
+      213: 7319960359752954853
+    second: Char_Spirit_EyesGlow_Sheet_42
+  - first:
+      213: 4525066095190623193
+    second: Char_Spirit_EyesGlow_Sheet_43
+  - first:
+      213: -2250697769874385787
+    second: Char_Spirit_EyesGlow_Sheet_44
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 9
+  spritePivot: {x: 0.5, y: 0.08}
+  spritePixelsToUnits: 128
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Spirit_Glow_Idle_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 25220bce7023e14478aa590537851217
+      internalID: -1201011067
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Idle_1
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e5faac976d4f2894b8583bf218cf4de0
+      internalID: 24967838
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Idle_2
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 78127b55d75fd6b438df2ab70e86a5dc
+      internalID: -1847351831
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Idle_3
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 384
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ad2d0727fdd23574297e9abe8a5b8fdb
+      internalID: -1945083369
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Run_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 739ee725be01b6d45a1fff75dd318184
+      internalID: -68469092
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Run_1
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ae9ef8c0a6cd9174b89f6dac8a8bf1a8
+      internalID: 434045231
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Run_2
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a5211c41f0daa8542811280d336093dd
+      internalID: 477114636
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Run_3
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5b9f2d824f865b64894c1ac3243bdb8c
+      internalID: 1699165703
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Run_4
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d0a6c1b64e23bf148a88fb26c8bf07a9
+      internalID: 284570177
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Run_5
+      rect:
+        serializedVersion: 2
+        x: 640
+        y: 256
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a69097d3f17456d4abcf39a65cef3fcc
+      internalID: -617994686
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Jump_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3321ca80e619e984abbd4456ff310952
+      internalID: 1707539436
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Jump_1
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b3c637909cc3c87439b577dc0e0ae726
+      internalID: 1442322089
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Fall_0
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9eed5763d13699a4abd1c67da0f9940b
+      internalID: 395798240
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Fall_1
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 128
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: de29fb9c711d6d343a37dae3cefe7117
+      internalID: -264259059
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Climb_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: eaea6b0b1eb8311488b833371332de46
+      internalID: 1179873110
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Climb_1
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7429f0e2f9f9f4f48967f58b4239cb64
+      internalID: -182930920
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Climb_2
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 15e4789ae9ab3224295b5ccc0ab6ed25
+      internalID: 1538491793
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Spirit_Glow_Climb_3
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 0
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0.5, y: 0.08}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cbc7a9dd247a4fe438c5089ebf5bd2d9
+      internalID: 822824714
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: a6fe8586e9a369c489230b4eb89fa493
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      Spirit_Glow_Climb_0: 1179873110
+      Spirit_Glow_Climb_1: -182930920
+      Spirit_Glow_Climb_2: 1538491793
+      Spirit_Glow_Climb_3: 822824714
+      Spirit_Glow_Fall_0: 395798240
+      Spirit_Glow_Fall_1: -264259059
+      Spirit_Glow_Idle_0: -1201011067
+      Spirit_Glow_Idle_1: 24967838
+      Spirit_Glow_Idle_2: -1847351831
+      Spirit_Glow_Idle_3: -1945083369
+      Spirit_Glow_Jump_0: 1707539436
+      Spirit_Glow_Jump_1: 1442322089
+      Spirit_Glow_Run_0: -68469092
+      Spirit_Glow_Run_1: 434045231
+      Spirit_Glow_Run_2: 477114636
+      Spirit_Glow_Run_3: 1699165703
+      Spirit_Glow_Run_4: 284570177
+      Spirit_Glow_Run_5: -617994686
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
