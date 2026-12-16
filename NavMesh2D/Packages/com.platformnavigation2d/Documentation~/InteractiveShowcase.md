@@ -9,7 +9,7 @@ The **Interactive Showcase** (`Samples~/InteractiveShowcase`) is a self-containe
 ### From Unity Package Manager (Consumer Projects)
 1. Open **Window → Package Manager** and select **Platform Navigation 2D**.
 2. Expand the **Samples** tab and click **Import** next to **Interactive Showcase**.
-3. Open `Assets/Samples/Platform Navigation 2D/0.1.0-preview.1/Interactive Showcase/Scenes/InteractiveShowcase.unity` and press **Play**.
+3. Open `Assets/Samples/Platform Navigation 2D/0.1.0/Interactive Showcase/Scenes/InteractiveShowcase.unity` and press **Play**.
 
 ### Inside the Development Repository
 - Open `NavMesh2D/Assets/Samples/PlatformNavigation2D/Scenes/InteractiveShowcase.unity` directly and press **Play**.

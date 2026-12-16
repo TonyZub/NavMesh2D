@@ -1,6 +1,6 @@
 {
   "name": "com.platformnavigation2d",
-  "version": "0.1.0-preview.1",
+  "version": "0.1.0",
   "displayName": "Platform Navigation 2D",
   "description": "Production-oriented surface-based 2D navigation package for Unity 6 platformers: deterministic contour extraction, directed surface graphs, orientation-aware pathfinding, and controller-independent traversal.",
   "unity": "6000.3",
