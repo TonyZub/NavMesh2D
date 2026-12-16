@@ -51,6 +51,7 @@ namespace PlatformNavigation2D.Unity.World
         private readonly List<NavigationSurface2D> _resolvedSurfaces = new List<NavigationSurface2D>();
         private readonly List<SurfaceGraphCacheEntry> _graphCache = new List<SurfaceGraphCacheEntry>();
         private readonly List<DirectedSurfaceSpan> _fallbackSpanScratch = new List<DirectedSurfaceSpan>();
+        private readonly List<RawOffMeshLink2D> _fallbackLinkScratch = new List<RawOffMeshLink2D>();
 
         /// <summary>
         /// First currently active <see cref="NavigationWorld2D"/> in loaded scenes, or <c>null</c>.
@@ -183,6 +184,132 @@ namespace PlatformNavigation2D.Unity.World
         public void InvalidateCache()
         {
             _graphCache.Clear();
+        }
+
+        /// <summary>
+        /// Toggles an off-mesh link's runtime enabled state across all cached <see cref="SurfaceGraph"/>
+        /// variants matching <paramref name="linkSourceId"/> in <c>O(1)</c> per graph with 0 B GC
+        /// (see ADR-006 section 3.3.5).
+        /// </summary>
+        /// <param name="linkSourceId">Originating <see cref="NavigationLink2D"/> instance ID.</param>
+        /// <param name="enabled">Desired runtime enabled state.</param>
+        /// <returns><c>true</c> if at least one cached graph updated its link state; otherwise <c>false</c>.</returns>
+        public bool SetLinkEnabledBySourceId(int linkSourceId, bool enabled)
+        {
+            bool changedAny = false;
+            for (int i = 0; i < _graphCache.Count; i++)
+            {
+                SurfaceGraph graph = _graphCache[i].Graph;
+                if (graph != null
+                    && graph.TryFindLinkBySourceId(linkSourceId, out int linkId)
+                    && graph.SetLinkEnabled(linkId, enabled))
+                {
+                    changedAny = true;
+                }
+            }
+
+            return changedAny;
+        }
+
+        /// <summary>
+        /// Toggles an off-mesh link's runtime enabled state across all cached <see cref="SurfaceGraph"/>
+        /// variants, matching first by <paramref name="linkSourceId"/> and falling back to anchor proximity
+        /// so toggles remain valid across Unity restarts and player builds (0 B GC).
+        /// </summary>
+        /// <param name="linkSourceId">Originating <see cref="NavigationLink2D"/> instance ID.</param>
+        /// <param name="worldStart">World-space start anchor position.</param>
+        /// <param name="worldEnd">World-space end anchor position.</param>
+        /// <param name="kind">Semantic traversal kind of the link.</param>
+        /// <param name="maxSnapDistance">Maximum anchor tolerance in world units for fallback matching.</param>
+        /// <param name="enabled">Desired runtime enabled state.</param>
+        /// <returns><c>true</c> if at least one cached graph updated its link state; otherwise <c>false</c>.</returns>
+        public bool SetLinkEnabled(
+            int linkSourceId,
+            Vector2 worldStart,
+            Vector2 worldEnd,
+            TraversalKind kind,
+            float maxSnapDistance,
+            bool enabled)
+        {
+            if (SetLinkEnabledBySourceId(linkSourceId, enabled))
+            {
+                return true;
+            }
+
+            float tolerance = Mathf.Max(maxSnapDistance, 0.25f) + 0.05f;
+            float maxDistSq = tolerance * tolerance;
+            bool changedAny = false;
+
+            for (int i = 0; i < _graphCache.Count; i++)
+            {
+                SurfaceGraph graph = _graphCache[i].Graph;
+                if (graph == null)
+                {
+                    continue;
+                }
+
+                int linkCount = graph.LinkCount;
+                for (int linkId = 0; linkId < linkCount; linkId++)
+                {
+                    OffMeshLink2D link = graph.GetLink(linkId);
+                    if (link.Kind != kind)
+                    {
+                        continue;
+                    }
+
+                    if ((link.StartSurface.Position - worldStart).sqrMagnitude <= maxDistSq
+                        && (link.EndSurface.Position - worldEnd).sqrMagnitude <= maxDistSq
+                        && graph.SetLinkEnabled(linkId, enabled))
+                    {
+                        changedAny = true;
+                        break;
+                    }
+                }
+            }
+
+            return changedAny;
+        }
+
+        /// <summary>
+        /// Returns the current graph topology version and bake asset revision for <paramref name="agentType"/>
+        /// in <c>O(1)</c> with 0 B GC so agents can detect stale paths (see ADR-006 section 3.3.5).
+        /// </summary>
+        /// <param name="agentType">
+        /// Target agent type asset, or <c>null</c> to use <see cref="AgentProfile.DefaultGroundWalker"/>.
+        /// </param>
+        /// <param name="topologyVersion">Current <see cref="SurfaceGraph.TopologyVersion"/>.</param>
+        /// <param name="bakeRevision">
+        /// Current <see cref="NavigationBakeAsset2D.Revision"/> (or <c>0</c> if unbaked).
+        /// </param>
+        /// <returns><c>true</c> if a matching graph is resolved; otherwise <c>false</c>.</returns>
+        public bool TryGetGraphTopologyVersion(
+            NavigationAgentType2D agentType,
+            out int topologyVersion,
+            out int bakeRevision)
+        {
+            AgentProfile profile = ResolveProfile(agentType);
+            BakeHash128 profileHash = ResolveProfileHash(agentType, profile);
+            EnsureResolvedSurfacesReady();
+
+            for (int i = 0; i < _resolvedSurfaces.Count; i++)
+            {
+                NavigationSurface2D surface = _resolvedSurfaces[i];
+                if (surface == null)
+                {
+                    continue;
+                }
+
+                if (TryResolveSurfaceGraph(surface, profile, profileHash, out SurfaceGraph graph))
+                {
+                    topologyVersion = graph.TopologyVersion;
+                    bakeRevision = surface.BakedAsset != null ? surface.BakedAsset.Revision : 0;
+                    return true;
+                }
+            }
+
+            topologyVersion = 0;
+            bakeRevision = 0;
+            return false;
         }
 
         /// <summary>
@@ -674,7 +801,12 @@ namespace PlatformNavigation2D.Unity.World
                 if (_allowRuntimeGraphFallback)
                 {
                     data.CopySpansTo(_fallbackSpanScratch);
-                    return _graphBuilder.BuildFromList(_fallbackSpanScratch, profile, data.Header.GravityDirection);
+                    surface.CollectRawLinks(_fallbackLinkScratch);
+                    return _graphBuilder.BuildFromLists(
+                        _fallbackSpanScratch,
+                        _fallbackLinkScratch,
+                        profile,
+                        data.Header.GravityDirection);
                 }
 
                 return null;
@@ -686,8 +818,10 @@ namespace PlatformNavigation2D.Unity.World
             }
 
             surface.ExtractSpans(_fallbackSpanScratch);
-            return _graphBuilder.BuildFromList(
+            surface.CollectRawLinks(_fallbackLinkScratch);
+            return _graphBuilder.BuildFromLists(
                 _fallbackSpanScratch,
+                _fallbackLinkScratch,
                 profile,
                 surface.EffectiveGravityDirection);
         }
@@ -843,6 +977,7 @@ namespace PlatformNavigation2D.Unity.World
             _graphCache.Clear();
             _resolvedSurfaces.Clear();
             _fallbackSpanScratch.Clear();
+            _fallbackLinkScratch.Clear();
         }
 
         private readonly struct SurfaceGraphCacheEntry

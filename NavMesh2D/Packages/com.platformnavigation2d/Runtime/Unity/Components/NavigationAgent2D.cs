@@ -1,0 +1,720 @@
+// Copyright (c) 2026 Tony. Licensed under the MIT License.
+// Package: com.platformnavigation2d
+// Purpose: Controller-independent 2D navigation agent orchestrating debounced repathing and traversal.
+
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using PlatformNavigation2D.Core.Graph;
+using PlatformNavigation2D.Core.Profiles;
+using PlatformNavigation2D.Core.Search;
+using PlatformNavigation2D.Core.Traversal;
+using PlatformNavigation2D.Unity.Adapters;
+using PlatformNavigation2D.Unity.World;
+
+namespace PlatformNavigation2D.Unity.Components
+{
+    /// <summary>
+    /// Runtime navigation agent that queries <see cref="NavigationWorld2D"/>, applies debounced repath
+    /// scheduling, follows surface segments via <see cref="SurfacePathFollower"/>, and delegates actual
+    /// locomotion to an <see cref="IMovementAdapter2D"/> without requiring <see cref="Rigidbody2D"/>
+    /// (see ADR-006 section 3.3.4).
+    /// </summary>
+    /// <remarks>
+    /// <c>Update</c> is strictly a thin orchestrator with 0 B GC allocations in steady-state.
+    /// Static registries reset on <see cref="RuntimeInitializeLoadType.SubsystemRegistration"/> for
+    /// safe execution when Unity Enter Play Mode Options disable domain reload.
+    /// </remarks>
+    [DisallowMultipleComponent]
+    [AddComponentMenu("Platform Navigation 2D/Navigation Agent 2D")]
+    public sealed class NavigationAgent2D : MonoBehaviour
+    {
+        private static readonly List<NavigationAgent2D> RegisteredAgents = new List<NavigationAgent2D>();
+
+        [Header("Navigation Identity")]
+        [Tooltip("Agent profile asset specifying dimensions, orientation mode, and traversal capabilities.")]
+        [SerializeField] private NavigationAgentType2D _agentType;
+
+        [Tooltip("Optional explicit NavigationWorld2D reference (defaults to NavigationWorld2D.Active).")]
+        [SerializeField] private NavigationWorld2D _world;
+
+        [Tooltip("32-bit navigation area mask override (defaults to all areas).")]
+        [SerializeField] private int _areaMask = AgentProfile.AllAreasMask;
+
+        [Header("Pathing & Debounce Policy")]
+        [Tooltip("Maximum distance in world units for projecting start and destination onto walkable surfaces.")]
+        [Min(0.1f)]
+        [SerializeField] private float _maxProjectionDistance = PathRequest.DefaultMaxProjectionDistance;
+
+        [Tooltip("Allow partial paths to the closest reachable node when destination is unreachable.")]
+        [SerializeField] private bool _allowPartialPath = false;
+
+        [Tooltip("Minimum interval in seconds between consecutive debounced A* queries.")]
+        [Min(0f)]
+        [SerializeField] private float _minRepathIntervalSeconds = RepathPolicy.DefaultMinRepathIntervalSeconds;
+
+        [Tooltip("Minimum destination movement in world units before triggering a debounced repath.")]
+        [Min(0f)]
+        [SerializeField] private float _destinationChangeThreshold = RepathPolicy.DefaultDestinationChangeThreshold;
+
+        [Tooltip("Defer pending repaths while an off-mesh traversal is actively executing.")]
+        [SerializeField] private bool _deferRepathDuringTraversal = true;
+
+        [Header("Path Following & Traversal")]
+        [Tooltip("Arrival radius in world units for linear Walk/Step waypoints.")]
+        [Min(0.01f)]
+        [SerializeField] private float _waypointArrivalRadius = SurfacePathFollower.DefaultWaypointArrivalRadius;
+
+        [Tooltip("Approach radius in world units before handing off an off-mesh link to the movement adapter.")]
+        [Min(0.01f)]
+        [SerializeField] private float _linkApproachRadius = SurfacePathFollower.DefaultLinkApproachRadius;
+
+        [Tooltip("Timeout in seconds for active off-mesh traversals (0 = unlimited).")]
+        [Min(0f)]
+        [SerializeField] private float _traversalTimeoutSeconds = SurfacePathFollower.DefaultTimeoutSeconds;
+
+        [Tooltip("Recovery strategy applied when an off-mesh traversal fails or times out.")]
+        [SerializeField] private TraversalFailurePolicy _failurePolicy = TraversalFailurePolicy.ReplanImmediately;
+
+        [Tooltip("Cooldown in seconds before replanning after a failure when ReplanAfterCooldown is selected.")]
+        [Min(0f)]
+        [SerializeField] private float _failureReplanCooldownSeconds =
+            SurfacePathFollower.DefaultFailureCooldownSeconds;
+
+        [Tooltip("Maximum consecutive traversal failures before automatic retries stop (0 = unlimited).")]
+        [Min(0)]
+        [SerializeField] private int _maxConsecutiveFailures = SurfacePathFollower.DefaultMaxConsecutiveFailures;
+
+        private NavigationPathBuffer2D _currentPath;
+        private SurfacePathFollower _pathFollower;
+        private RepathScheduler _repathScheduler;
+        private IMovementAdapter2D _movementAdapter;
+        private Action<int> _onAdapterCompleted;
+        private Action<int> _onAdapterFailed;
+
+        private bool _isInitialized;
+        private bool _isStopped;
+        private bool _hasTrackedGraphVersion;
+        private int _trackedTopologyVersion;
+        private int _trackedBakeRevision;
+
+        /// <summary>
+        /// Raised whenever a pathfinding query completes with its resulting <see cref="PathStatus"/>.
+        /// </summary>
+        public event Action<NavigationAgent2D, PathStatus> PathCalculated;
+
+        /// <summary>
+        /// Raised once when an off-mesh traversal transitions into <see cref="TraversalState.Executing"/>.
+        /// </summary>
+        public event Action<NavigationAgent2D, ActiveTraversalInfo> TraversalStarted;
+
+        /// <summary>
+        /// Raised strictly once when an executing traversal ends (<c>Completed</c>, <c>Failed</c>,
+        /// <c>Cancelled</c>, or <c>TimedOut</c>).
+        /// </summary>
+        public event Action<NavigationAgent2D, ActiveTraversalInfo, TraversalOutcome> TraversalFinished;
+
+        /// <summary>
+        /// Raised when the backing <see cref="SurfaceGraph"/> topology version or bake revision changes
+        /// while the agent holds an active path.
+        /// </summary>
+        public event Action<NavigationAgent2D> PathInvalidated;
+
+        /// <summary>
+        /// Read-only list of currently enabled <see cref="NavigationAgent2D"/> instances for editor gizmos.
+        /// </summary>
+        public static IReadOnlyList<NavigationAgent2D> ActiveAgents => RegisteredAgents;
+
+        /// <summary>
+        /// Configured <see cref="NavigationAgentType2D"/> profile asset.
+        /// </summary>
+        public NavigationAgentType2D AgentType
+        {
+            get => _agentType;
+            set
+            {
+                if (ReferenceEquals(_agentType, value))
+                {
+                    return;
+                }
+
+                _agentType = value;
+                _hasTrackedGraphVersion = false;
+                if (_isInitialized && _repathScheduler.HasDestination)
+                {
+                    _repathScheduler.ForceRepath();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Target <see cref="NavigationWorld2D"/> service (falls back to <see cref="NavigationWorld2D.Active"/>).
+        /// </summary>
+        public NavigationWorld2D World
+        {
+            get => _world != null ? _world : NavigationWorld2D.Active;
+            set
+            {
+                _world = value;
+                _hasTrackedGraphVersion = false;
+            }
+        }
+
+        /// <summary>
+        /// 32-bit runtime navigation area mask applied to pathfinding queries.
+        /// </summary>
+        public int AreaMask
+        {
+            get => _areaMask;
+            set => _areaMask = value;
+        }
+
+        /// <summary>
+        /// Current pathfinding status of <see cref="CurrentPath"/>.
+        /// </summary>
+        public PathStatus PathStatus => _currentPath != null ? _currentPath.Status : PathStatus.InvalidGraph;
+
+        /// <summary>
+        /// Remaining Euclidean path distance in world units (0 B GC).
+        /// </summary>
+        public float RemainingDistance => _pathFollower != null ? _pathFollower.RemainingDistance : 0f;
+
+        /// <summary>
+        /// Returns <c>true</c> while the agent holds a valid usable path.
+        /// </summary>
+        public bool HasPath => _currentPath != null && _currentPath.HasPath;
+
+        /// <summary>
+        /// Returns <c>true</c> while movement and path following are paused via <see cref="Stop"/>.
+        /// </summary>
+        public bool IsStopped => _isStopped;
+
+        /// <summary>
+        /// Snapshot of the active or most recent off-mesh traversal.
+        /// </summary>
+        public ActiveTraversalInfo CurrentTraversal =>
+            _pathFollower != null ? _pathFollower.CurrentTraversal : ActiveTraversalInfo.None;
+
+        /// <summary>
+        /// Most recently requested world-space destination.
+        /// </summary>
+        public Vector2 Destination =>
+            _repathScheduler != null ? _repathScheduler.RequestedDestination : Vector2.zero;
+
+        /// <summary>
+        /// Read-only view of this agent's internal path buffer.
+        /// </summary>
+        public NavigationPathBuffer2D CurrentPath
+        {
+            get
+            {
+                EnsureInitialized();
+                return _currentPath;
+            }
+        }
+
+        /// <summary>
+        /// Active repath debounce and retry scheduling policy.
+        /// </summary>
+        public RepathPolicy RepathPolicy
+        {
+            get
+            {
+                EnsureInitialized();
+                return _repathScheduler.Policy;
+            }
+            set
+            {
+                EnsureInitialized();
+                _minRepathIntervalSeconds = value.MinRepathIntervalSeconds;
+                _destinationChangeThreshold = value.DestinationChangeThreshold;
+                _deferRepathDuringTraversal = value.DeferDuringActiveTraversal;
+                _maxConsecutiveFailures = value.MaxConsecutiveFailureRetries;
+                _failureReplanCooldownSeconds = value.FailureRetryCooldownSeconds;
+                _repathScheduler.Policy = value;
+            }
+        }
+
+        /// <summary>
+        /// Failure recovery policy applied on traversal failure or timeout.
+        /// </summary>
+        public TraversalFailurePolicy FailurePolicy
+        {
+            get => _failurePolicy;
+            set
+            {
+                _failurePolicy = value;
+                if (_pathFollower != null)
+                {
+                    _pathFollower.FailurePolicy = value;
+                }
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticRegistry()
+        {
+            RegisteredAgents.Clear();
+        }
+
+        private void Awake()
+        {
+            EnsureInitialized();
+        }
+
+        private void OnEnable()
+        {
+            EnsureInitialized();
+            if (!RegisteredAgents.Contains(this))
+            {
+                RegisteredAgents.Add(this);
+            }
+
+            if (_movementAdapter == null)
+            {
+                _movementAdapter = GetComponent<IMovementAdapter2D>();
+            }
+        }
+
+        private void Update()
+        {
+            if (!CanTickAgent())
+            {
+                return;
+            }
+
+            float deltaTime = Time.deltaTime;
+            CheckGraphInvalidation();
+            ProcessScheduledRepath(deltaTime);
+            StepPathFollowing(deltaTime);
+        }
+
+        private void OnDisable()
+        {
+            RegisteredAgents.Remove(this);
+            CancelActiveTraversalInternal(notifyEvent: true);
+            _movementAdapter?.StopMovement();
+        }
+
+        private void OnDestroy()
+        {
+            RegisteredAgents.Remove(this);
+        }
+
+        private void OnValidate()
+        {
+            _maxProjectionDistance = Mathf.Max(0.1f, _maxProjectionDistance);
+            _minRepathIntervalSeconds = Mathf.Max(0f, _minRepathIntervalSeconds);
+            _destinationChangeThreshold = Mathf.Max(0f, _destinationChangeThreshold);
+            _waypointArrivalRadius = Mathf.Max(0.01f, _waypointArrivalRadius);
+            _linkApproachRadius = Mathf.Max(0.01f, _linkApproachRadius);
+            _traversalTimeoutSeconds = Mathf.Max(0f, _traversalTimeoutSeconds);
+            _failureReplanCooldownSeconds = Mathf.Max(0f, _failureReplanCooldownSeconds);
+            _maxConsecutiveFailures = Mathf.Max(0, _maxConsecutiveFailures);
+
+            if (_isInitialized)
+            {
+                ApplySerializedPolicies();
+            }
+        }
+
+        /// <summary>
+        /// Requests navigation toward <paramref name="destination"/> subject to <see cref="RepathPolicy"/>
+        /// debouncing so per-frame calls never spam A* queries.
+        /// </summary>
+        /// <param name="destination">Target world-space destination.</param>
+        public void SetDestination(Vector2 destination)
+        {
+            EnsureInitialized();
+            _isStopped = false;
+            _repathScheduler.RequestDestination(destination);
+        }
+
+        /// <summary>
+        /// Forces a path recalculation toward the current <see cref="Destination"/> on the next eligible tick.
+        /// </summary>
+        public void ForceRepath()
+        {
+            EnsureInitialized();
+            _repathScheduler.ForceRepath();
+        }
+
+        /// <summary>
+        /// Copies the agent's current path into a caller-owned <see cref="NavigationPathBuffer2D"/>
+        /// without GC allocations.
+        /// </summary>
+        /// <param name="destinationBuffer">Reusable buffer cleared and populated with the current path.</param>
+        /// <returns><c>true</c> if the agent currently has a usable path; otherwise <c>false</c>.</returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="destinationBuffer"/> is <c>null</c>.
+        /// </exception>
+        public bool TryGetPath(NavigationPathBuffer2D destinationBuffer)
+        {
+            if (destinationBuffer == null)
+            {
+                throw new ArgumentNullException(nameof(destinationBuffer));
+            }
+
+            EnsureInitialized();
+            if (!_currentPath.HasPath)
+            {
+                destinationBuffer.Clear();
+                return false;
+            }
+
+            destinationBuffer.CopyFrom(_currentPath);
+            return true;
+        }
+
+        /// <summary>
+        /// Returns a read-only reference to the agent's internal <see cref="NavigationPathBuffer2D"/>
+        /// if a valid path is active.
+        /// </summary>
+        /// <param name="path">Agent's path buffer when available; otherwise <c>null</c>.</param>
+        /// <returns><c>true</c> if the agent currently holds a usable path; otherwise <c>false</c>.</returns>
+        public bool TryGetPath(out NavigationPathBuffer2D path)
+        {
+            EnsureInitialized();
+            if (_currentPath.HasPath)
+            {
+                path = _currentPath;
+                return true;
+            }
+
+            path = null;
+            return false;
+        }
+
+        /// <summary>
+        /// Pauses path following, stops the movement adapter, and atomically cancels any active traversal.
+        /// </summary>
+        public void Stop()
+        {
+            EnsureInitialized();
+            _isStopped = true;
+            CancelActiveTraversalInternal(notifyEvent: true);
+            _movementAdapter?.StopMovement();
+        }
+
+        /// <summary>
+        /// Resumes path following after <see cref="Stop"/> and schedules a repath if a destination is set.
+        /// </summary>
+        public void Resume()
+        {
+            EnsureInitialized();
+            if (!_isStopped)
+            {
+                return;
+            }
+
+            _isStopped = false;
+            if (_repathScheduler.HasDestination)
+            {
+                _repathScheduler.ForceRepath();
+            }
+        }
+
+        /// <summary>
+        /// Atomically cancels any active off-mesh traversal, notifies the movement adapter, and raises
+        /// <see cref="TraversalFinished"/> with <see cref="TraversalOutcome.Cancelled"/>.
+        /// </summary>
+        public void CancelTraversal()
+        {
+            EnsureInitialized();
+            CancelActiveTraversalInternal(notifyEvent: true);
+        }
+
+        /// <summary>
+        /// Reports external failure of the currently executing traversal (equivalent to the movement adapter
+        /// invoking its failure callback with the active execution token).
+        /// </summary>
+        public void ReportTraversalFailed()
+        {
+            EnsureInitialized();
+            ActiveTraversalInfo active = _pathFollower.CurrentTraversal;
+            if (active.State == TraversalState.Executing && active.ExecutionToken != 0)
+            {
+                HandleAdapterTraversalFailed(active.ExecutionToken);
+            }
+        }
+
+        /// <summary>
+        /// Assigns a custom <see cref="IMovementAdapter2D"/> implementation at runtime.
+        /// </summary>
+        /// <param name="adapter">Movement adapter instance (may be <c>null</c> to detach).</param>
+        public void SetMovementAdapter(IMovementAdapter2D adapter)
+        {
+            EnsureInitialized();
+            if (ReferenceEquals(_movementAdapter, adapter))
+            {
+                return;
+            }
+
+            CancelActiveTraversalInternal(notifyEvent: true);
+            _movementAdapter?.StopMovement();
+            _movementAdapter = adapter;
+        }
+
+        /// <summary>
+        /// Executes one deterministic agent tick using an explicit <paramref name="deltaTime"/>
+        /// (useful for deterministic PlayMode/EditMode testing without waiting for frame loops).
+        /// </summary>
+        /// <param name="deltaTime">Simulated frame duration in seconds.</param>
+        public void ManualTick(float deltaTime)
+        {
+            EnsureInitialized();
+            if (_isStopped)
+            {
+                return;
+            }
+
+            CheckGraphInvalidation();
+            ProcessScheduledRepath(deltaTime);
+            StepPathFollowing(deltaTime);
+        }
+
+        private bool CanTickAgent()
+        {
+            return _isInitialized && !_isStopped;
+        }
+
+        private void CheckGraphInvalidation()
+        {
+            if (!_hasTrackedGraphVersion || !_currentPath.HasPath)
+            {
+                return;
+            }
+
+            NavigationWorld2D world = World;
+            if (world == null)
+            {
+                return;
+            }
+
+            if (!world.TryGetGraphTopologyVersion(_agentType, out int topologyVersion, out int bakeRevision))
+            {
+                return;
+            }
+
+            if (topologyVersion == _trackedTopologyVersion && bakeRevision == _trackedBakeRevision)
+            {
+                return;
+            }
+
+            _trackedTopologyVersion = topologyVersion;
+            _trackedBakeRevision = bakeRevision;
+            PathInvalidated?.Invoke(this);
+
+            if (_repathScheduler.HasDestination)
+            {
+                _repathScheduler.ForceRepath();
+            }
+        }
+
+        private void ProcessScheduledRepath(float deltaTime)
+        {
+            bool hasValidPath = _currentPath.HasPath && _pathFollower.HasActivePath;
+            if (!_repathScheduler.ShouldRepathNow(
+                deltaTime,
+                hasValidPath,
+                _pathFollower.IsExecutingTraversal,
+                out Vector2 targetDestination))
+            {
+                return;
+            }
+
+            ExecuteRepath(targetDestination);
+        }
+
+        private void ExecuteRepath(Vector2 targetDestination)
+        {
+            NavigationWorld2D world = World;
+            if (world == null)
+            {
+                _currentPath.Clear();
+                _repathScheduler.NotifyRepathCompleted(targetDestination, succeeded: false);
+                PathCalculated?.Invoke(this, PathStatus.InvalidGraph);
+                return;
+            }
+
+            AgentProfile profile = ResolveEffectiveProfile(world);
+            Vector2 startPosition = GetCurrentActorPosition();
+
+            bool hasPath = world.TryCalculatePath(
+                startPosition,
+                targetDestination,
+                profile,
+                _currentPath,
+                _allowPartialPath,
+                _maxProjectionDistance);
+
+            world.TryGetGraph(profile, out SurfaceGraph graph);
+            if (world.TryGetGraphTopologyVersion(_agentType, out int topologyVersion, out int bakeRevision))
+            {
+                _hasTrackedGraphVersion = true;
+                _trackedTopologyVersion = topologyVersion;
+                _trackedBakeRevision = bakeRevision;
+            }
+
+            if (_pathFollower.SetPath(_currentPath.CoreResult, graph, out ActiveTraversalInfo cancelled))
+            {
+                NotifyAdapterCancelled(cancelled);
+            }
+
+            _repathScheduler.NotifyRepathCompleted(targetDestination, hasPath);
+            PathCalculated?.Invoke(this, _currentPath.Status);
+        }
+
+        private void StepPathFollowing(float deltaTime)
+        {
+            Vector2 actorPosition = GetCurrentActorPosition();
+            SurfaceFollowCommand command = _pathFollower.Tick(actorPosition, deltaTime);
+
+            switch (command.Kind)
+            {
+                case SurfaceFollowCommandKind.MoveAlongSurface:
+                    _movementAdapter?.MoveAlongSurface(command, deltaTime);
+                    break;
+
+                case SurfaceFollowCommandKind.StartTraversal:
+                    TraversalStarted?.Invoke(this, command.Traversal);
+                    if (_movementAdapter != null)
+                    {
+                        _movementAdapter.BeginTraversal(command.Traversal, _onAdapterCompleted, _onAdapterFailed);
+                    }
+                    else
+                    {
+                        HandleAdapterTraversalFailed(command.Traversal.ExecutionToken);
+                    }
+                    break;
+
+                case SurfaceFollowCommandKind.ContinueTraversal:
+                    _movementAdapter?.TickTraversal(command.Traversal, deltaTime);
+                    break;
+
+                case SurfaceFollowCommandKind.CancelTraversal:
+                    _movementAdapter?.CancelTraversal(command.Traversal.ExecutionToken);
+                    TraversalFinished?.Invoke(this, command.Traversal, TraversalOutcome.TimedOut);
+                    if (_failurePolicy != TraversalFailurePolicy.StopOnFailure)
+                    {
+                        _repathScheduler.RequestFailureReplan();
+                    }
+                    break;
+
+                case SurfaceFollowCommandKind.Arrived:
+                    _movementAdapter?.StopMovement();
+                    break;
+
+                case SurfaceFollowCommandKind.RequestReplan:
+                    _repathScheduler.ForceRepath();
+                    break;
+            }
+        }
+
+        private void HandleAdapterTraversalCompleted(int executionToken)
+        {
+            if (!_pathFollower.NotifyTraversalCompleted(executionToken, out ActiveTraversalInfo completed))
+            {
+                return;
+            }
+
+            TraversalFinished?.Invoke(this, completed, TraversalOutcome.Completed);
+        }
+
+        private void HandleAdapterTraversalFailed(int executionToken)
+        {
+            if (!_pathFollower.NotifyTraversalFailed(executionToken, out ActiveTraversalInfo failed))
+            {
+                return;
+            }
+
+            _movementAdapter?.CancelTraversal(executionToken);
+            TraversalFinished?.Invoke(this, failed, TraversalOutcome.Failed);
+
+            if (_failurePolicy != TraversalFailurePolicy.StopOnFailure)
+            {
+                _repathScheduler.RequestFailureReplan();
+            }
+        }
+
+        private void CancelActiveTraversalInternal(bool notifyEvent)
+        {
+            if (_pathFollower == null)
+            {
+                return;
+            }
+
+            if (_pathFollower.CancelActiveTraversal(out ActiveTraversalInfo cancelled))
+            {
+                _movementAdapter?.CancelTraversal(cancelled.ExecutionToken);
+                if (notifyEvent)
+                {
+                    TraversalFinished?.Invoke(this, cancelled, TraversalOutcome.Cancelled);
+                }
+            }
+        }
+
+        private void NotifyAdapterCancelled(in ActiveTraversalInfo cancelled)
+        {
+            _movementAdapter?.CancelTraversal(cancelled.ExecutionToken);
+            TraversalFinished?.Invoke(this, cancelled, TraversalOutcome.Cancelled);
+        }
+
+        private AgentProfile ResolveEffectiveProfile(NavigationWorld2D world)
+        {
+            AgentProfile baseProfile = _agentType != null
+                ? _agentType.ToCoreProfile(world.AreaCatalog)
+                : AgentProfile.DefaultGroundWalker;
+
+            int effectiveMask = baseProfile.AreaMask & _areaMask;
+            return effectiveMask == baseProfile.AreaMask
+                ? baseProfile
+                : baseProfile.WithRuntimeAreaSettings(effectiveMask, baseProfile.AreaCosts);
+        }
+
+        private Vector2 GetCurrentActorPosition()
+        {
+            if (_movementAdapter != null)
+            {
+                return _movementAdapter.CurrentPosition;
+            }
+
+            Vector3 pos = transform.position;
+            return new Vector2(pos.x, pos.y);
+        }
+
+        private void EnsureInitialized()
+        {
+            if (_isInitialized)
+            {
+                return;
+            }
+
+            _currentPath = new NavigationPathBuffer2D();
+            _pathFollower = new SurfacePathFollower();
+            _repathScheduler = new RepathScheduler();
+            _onAdapterCompleted = HandleAdapterTraversalCompleted;
+            _onAdapterFailed = HandleAdapterTraversalFailed;
+            _movementAdapter = GetComponent<IMovementAdapter2D>();
+            ApplySerializedPolicies();
+            _isInitialized = true;
+        }
+
+        private void ApplySerializedPolicies()
+        {
+            _repathScheduler.Policy = new RepathPolicy(
+                _minRepathIntervalSeconds,
+                _destinationChangeThreshold,
+                _deferRepathDuringTraversal,
+                _maxConsecutiveFailures,
+                _failureReplanCooldownSeconds);
+
+            _pathFollower.WaypointArrivalRadius = _waypointArrivalRadius;
+            _pathFollower.LinkApproachRadius = _linkApproachRadius;
+            _pathFollower.DefaultTraversalTimeoutSeconds = _traversalTimeoutSeconds;
+            _pathFollower.FailurePolicy = _failurePolicy;
+            _pathFollower.FailureReplanCooldownSeconds = _failureReplanCooldownSeconds;
+            _pathFollower.MaxConsecutiveFailures = _maxConsecutiveFailures;
+        }
+    }
+}

@@ -24,5 +24,6 @@ MonoBehaviour:
   _canClimbWalls: 0
   _canTraverseCeilings: 0
   _maxStepHeight: 0.35
+  _traversalCapabilities: 34
   _areaMask: -1
   _areaCostOverrides: []

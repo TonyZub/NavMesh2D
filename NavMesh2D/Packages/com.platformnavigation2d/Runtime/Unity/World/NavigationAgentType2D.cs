@@ -71,7 +71,10 @@ namespace PlatformNavigation2D.Unity.World
         [Min(0f)]
         [SerializeField] private float _maxStepHeight = 0.40f;
 
-        [Header("Runtime Area Filtering & Cost Overrides")]
+        [Header("Runtime Area Filtering & Capabilities")]
+        [Tooltip("Off-mesh traversal capabilities allowed for this agent type at runtime (see ADR-006).")]
+        [SerializeField] private TraversalCapabilities _traversalCapabilities = TraversalCapabilities.All;
+
         [Tooltip("32-bit navigation area bitmask permitted at runtime (does not require rebaking).")]
         [SerializeField] private int _areaMask = AgentProfile.AllAreasMask;
 
@@ -146,6 +149,15 @@ namespace PlatformNavigation2D.Unity.World
         public float MaxStepHeight => _maxStepHeight;
 
         /// <summary>
+        /// Runtime bitmask of off-mesh <see cref="TraversalCapabilities"/> permitted for this agent type.
+        /// </summary>
+        public TraversalCapabilities TraversalCapabilities
+        {
+            get => _traversalCapabilities;
+            set => _traversalCapabilities = value;
+        }
+
+        /// <summary>
         /// 32-bit runtime navigation area inclusion mask.
         /// </summary>
         public int AreaMask
@@ -218,6 +230,7 @@ namespace PlatformNavigation2D.Unity.World
             _canTraverseCeilings = preset.CanTraverseCeilings;
             _maxStepHeight = preset.MaxStepHeight;
             _areaMask = preset.AreaMask;
+            _traversalCapabilities = (TraversalCapabilities)preset.TraversalCapabilityMask;
             _areaCostOverrides = Array.Empty<AreaCostOverride>();
             SanitizeFields();
             InvalidateCaches();
@@ -239,7 +252,8 @@ namespace PlatformNavigation2D.Unity.World
                 _canClimbWalls,
                 _canTraverseCeilings,
                 _areaMask,
-                areaCosts);
+                areaCosts,
+                (uint)_traversalCapabilities);
         }
 
         private AreaCostTable ResolveAreaCostTable(NavigationAreaCatalog2D catalog)

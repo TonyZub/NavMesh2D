@@ -6,7 +6,9 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using PlatformNavigation2D.Core.Geometry;
+using PlatformNavigation2D.Core.Graph;
 using PlatformNavigation2D.Core.Serialization;
+using PlatformNavigation2D.Unity.Components;
 
 namespace PlatformNavigation2D.Unity.Adapters
 {
@@ -260,7 +262,8 @@ namespace PlatformNavigation2D.Unity.Adapters
             in GeometryExtractionFilter filter,
             in ContourNormalizationOptions normalizationOptions,
             Vector2 gravityDirection,
-            ReadOnlySpan<BakeHash128> profileHashes = default)
+            ReadOnlySpan<BakeHash128> profileHashes = default,
+            IReadOnlyList<RawOffMeshLink2D> links = null)
         {
             if (root == null)
             {
@@ -280,6 +283,7 @@ namespace PlatformNavigation2D.Unity.Adapters
                 _boxSources,
                 _contourSources,
                 _edgeSources,
+                links,
                 filter,
                 normalizationOptions,
                 gravityDirection,
@@ -383,7 +387,8 @@ namespace PlatformNavigation2D.Unity.Adapters
             List<DirectedSurfaceSpan> spansDestination,
             List<BakedSourceRecord> sourceRecordsDestination,
             List<GeometryDiagnostic> diagnostics,
-            out BakeHash128 sourceInputHash)
+            out BakeHash128 sourceInputHash,
+            IReadOnlyList<RawOffMeshLink2D> links = null)
         {
             if (root == null)
             {
@@ -414,6 +419,7 @@ namespace PlatformNavigation2D.Unity.Adapters
                 _boxSources,
                 _contourSources,
                 _edgeSources,
+                links,
                 filter,
                 normalizationOptions,
                 gravityDirection,
@@ -499,21 +505,26 @@ namespace PlatformNavigation2D.Unity.Adapters
                     continue;
                 }
 
+                if (!TryResolveEffectiveAreaId(collider, areaId, out byte effectiveAreaId))
+                {
+                    continue;
+                }
+
                 if (collider is BoxCollider2D boxCollider)
                 {
-                    AppendBoxSource(boxCollider, areaId, filter, collectMetadata);
+                    AppendBoxSource(boxCollider, effectiveAreaId, filter, collectMetadata);
                 }
                 else if (collider is PolygonCollider2D polygonCollider)
                 {
-                    AppendPolygonSources(polygonCollider, areaId, filter, collectMetadata);
+                    AppendPolygonSources(polygonCollider, effectiveAreaId, filter, collectMetadata);
                 }
                 else if (collider is EdgeCollider2D edgeCollider)
                 {
-                    AppendEdgeSource(edgeCollider, areaId, defaultEdgePolicy, filter, collectMetadata);
+                    AppendEdgeSource(edgeCollider, effectiveAreaId, defaultEdgePolicy, filter, collectMetadata);
                 }
                 else if (collider is CompositeCollider2D compositeCollider)
                 {
-                    AppendCompositeSources(compositeCollider, areaId, filter, collectMetadata);
+                    AppendCompositeSources(compositeCollider, effectiveAreaId, filter, collectMetadata);
                 }
                 else if (collectDiagnostics)
                 {
@@ -873,6 +884,42 @@ namespace PlatformNavigation2D.Unity.Adapters
 
             _vertexPoolCount = required;
             return start;
+        }
+
+        private static bool TryResolveEffectiveAreaId(
+            Collider2D collider,
+            byte defaultAreaId,
+            out byte effectiveAreaId)
+        {
+            effectiveAreaId = defaultAreaId;
+            Transform current = collider.transform;
+            bool isSelf = true;
+
+            while (current != null)
+            {
+                if (current.TryGetComponent(out NavigationModifier2D modifier)
+                    && modifier.enabled
+                    && modifier.gameObject.activeInHierarchy
+                    && (isSelf || modifier.ApplyToChildren))
+                {
+                    if (modifier.IgnoreFromNavigation)
+                    {
+                        return false;
+                    }
+
+                    if (modifier.OverrideArea)
+                    {
+                        effectiveAreaId = modifier.AreaId;
+                    }
+
+                    return true;
+                }
+
+                isSelf = false;
+                current = current.parent;
+            }
+
+            return true;
         }
 
         private static bool IsAbsorbedByComposite(Collider2D collider)

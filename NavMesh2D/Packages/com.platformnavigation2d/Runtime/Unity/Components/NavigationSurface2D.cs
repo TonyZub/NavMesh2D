@@ -45,6 +45,9 @@ namespace PlatformNavigation2D.Unity.Components
         [Tooltip("Agent types whose clearance-validated SurfaceGraph variants are included when baking.")]
         [SerializeField] private NavigationAgentType2D[] _agentTypes = Array.Empty<NavigationAgentType2D>();
 
+        [Tooltip("Optional explicit NavigationLink2D components included in addition to child links.")]
+        [SerializeField] private NavigationLink2D[] _links = Array.Empty<NavigationLink2D>();
+
         [Header("Source Collection")]
         [Tooltip("Physics2D layers included when extracting navigation surfaces.")]
         [SerializeField] private LayerMask _includedLayers = GeometryExtractionFilter.AllLayersMask;
@@ -96,6 +99,8 @@ namespace PlatformNavigation2D.Unity.Components
         private readonly List<DirectedSurfaceSpan> _bakeSpanScratch = new List<DirectedSurfaceSpan>();
         private readonly List<BakedSourceRecord> _bakeSourceScratch = new List<BakedSourceRecord>();
         private readonly List<BakedGraphVariantData> _bakeVariantScratch = new List<BakedGraphVariantData>();
+        private readonly List<NavigationLink2D> _linkComponentScratch = new List<NavigationLink2D>();
+        private readonly List<RawOffMeshLink2D> _rawLinkScratch = new List<RawOffMeshLink2D>();
         private BakeHash128[] _profileHashScratch = new BakeHash128[4];
         private bool _hasExtractedSpans;
 
@@ -114,6 +119,12 @@ namespace PlatformNavigation2D.Unity.Components
         /// </summary>
         public IReadOnlyList<NavigationAgentType2D> AgentTypes =>
             _agentTypes ?? Array.Empty<NavigationAgentType2D>();
+
+        /// <summary>
+        /// Explicit <see cref="NavigationLink2D"/> components attached to this surface in addition to child links.
+        /// </summary>
+        public IReadOnlyList<NavigationLink2D> ExplicitLinks =>
+            _links ?? Array.Empty<NavigationLink2D>();
 
         /// <summary>
         /// Layer mask selecting which <see cref="Collider2D"/> components participate in extraction.
@@ -285,6 +296,69 @@ namespace PlatformNavigation2D.Unity.Components
         }
 
         /// <summary>
+        /// Assigns optional explicit <see cref="NavigationLink2D"/> references included alongside child links.
+        /// </summary>
+        /// <param name="links">Explicit link array (may be <c>null</c> or empty).</param>
+        public void SetExplicitLinks(NavigationLink2D[] links)
+        {
+            _links = links ?? Array.Empty<NavigationLink2D>();
+        }
+
+        /// <summary>
+        /// Collects all active <see cref="NavigationLink2D"/> components owned by this surface into
+        /// <paramref name="destination"/> as pure <see cref="RawOffMeshLink2D"/> descriptors.
+        /// </summary>
+        /// <param name="destination">Output buffer cleared and populated with raw links.</param>
+        /// <returns>Number of collected off-mesh links.</returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="destination"/> is <c>null</c>.
+        /// </exception>
+        public int CollectRawLinks(List<RawOffMeshLink2D> destination)
+        {
+            if (destination == null)
+            {
+                throw new ArgumentNullException(nameof(destination));
+            }
+
+            destination.Clear();
+            _linkComponentScratch.Clear();
+
+            if (_includeChildren)
+            {
+                GetComponentsInChildren(includeInactive: false, _linkComponentScratch);
+            }
+            else
+            {
+                GetComponents(_linkComponentScratch);
+            }
+
+            if (_links != null)
+            {
+                for (int i = 0; i < _links.Length; i++)
+                {
+                    NavigationLink2D explicitLink = _links[i];
+                    if (explicitLink != null
+                        && explicitLink.gameObject.activeInHierarchy
+                        && !_linkComponentScratch.Contains(explicitLink))
+                    {
+                        _linkComponentScratch.Add(explicitLink);
+                    }
+                }
+            }
+
+            for (int i = 0; i < _linkComponentScratch.Count; i++)
+            {
+                NavigationLink2D link = _linkComponentScratch[i];
+                if (link != null && link.enabled && link.gameObject.activeInHierarchy)
+                {
+                    destination.Add(link.ToRawLink());
+                }
+            }
+
+            return destination.Count;
+        }
+
+        /// <summary>
         /// Re-extracts current <see cref="DirectedSurfaceSpan"/> records and diagnostics into this
         /// component's reusable internal buffers. Safe to call in both EditMode and PlayMode.
         /// </summary>
@@ -351,6 +425,7 @@ namespace PlatformNavigation2D.Unity.Components
             ReadOnlySpan<BakeHash128> effectiveHashes = profileHashes.IsEmpty
                 ? GatherConfiguredProfileHashes()
                 : profileHashes;
+            CollectRawLinks(_rawLinkScratch);
 
             return adapter.ComputeSourceInputHashFromHierarchy(
                 transform,
@@ -360,7 +435,8 @@ namespace PlatformNavigation2D.Unity.Components
                 filter,
                 options,
                 EffectiveGravityDirection,
-                effectiveHashes);
+                effectiveHashes,
+                _rawLinkScratch);
         }
 
         /// <summary>
@@ -386,6 +462,7 @@ namespace PlatformNavigation2D.Unity.Components
             ReadOnlySpan<BakeHash128> effectiveHashes = profileHashes.IsEmpty
                 ? GatherConfiguredProfileHashes()
                 : profileHashes;
+            CollectRawLinks(_rawLinkScratch);
 
             adapter.ExtractForBakeFromHierarchy(
                 transform,
@@ -399,9 +476,10 @@ namespace PlatformNavigation2D.Unity.Components
                 _bakeSpanScratch,
                 _bakeSourceScratch,
                 diagnostics,
-                out BakeHash128 sourceInputHash);
+                out BakeHash128 sourceInputHash,
+                _rawLinkScratch);
 
-            BuildBakedGraphVariants(_bakeSpanScratch, gravity, _bakeVariantScratch);
+            BuildBakedGraphVariants(_bakeSpanScratch, _rawLinkScratch, gravity, _bakeVariantScratch);
 
             int diagnosticCount = diagnostics != null ? diagnostics.Count : 0;
             return BakedSurfaceData.CreateFromLists(
@@ -475,6 +553,7 @@ namespace PlatformNavigation2D.Unity.Components
 
         private void BuildBakedGraphVariants(
             List<DirectedSurfaceSpan> spans,
+            List<RawOffMeshLink2D> links,
             Vector2 gravity,
             List<BakedGraphVariantData> destination)
         {
@@ -499,7 +578,7 @@ namespace PlatformNavigation2D.Unity.Components
                     }
 
                     AgentProfile profile = agentType.ToCoreProfile();
-                    SurfaceGraph graph = builder.BuildFromList(spans, profile, gravity);
+                    SurfaceGraph graph = builder.BuildFromLists(spans, links, profile, gravity);
                     string profileName = string.IsNullOrEmpty(agentType.name) ? DefaultProfileName : agentType.name;
                     destination.Add(BakedGraphVariantData.FromSurfaceGraph(profileName, graph));
                     addedAny = true;
@@ -508,8 +587,9 @@ namespace PlatformNavigation2D.Unity.Components
 
             if (!addedAny)
             {
-                SurfaceGraph defaultGraph = builder.BuildFromList(
+                SurfaceGraph defaultGraph = builder.BuildFromLists(
                     spans,
+                    links,
                     AgentProfile.DefaultGroundWalker,
                     gravity);
                 destination.Add(BakedGraphVariantData.FromSurfaceGraph(DefaultProfileName, defaultGraph));
