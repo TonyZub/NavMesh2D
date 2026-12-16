@@ -510,6 +510,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: PlatformNavigation2D.Unity::PlatformNavigation2D.Unity.Components.NavigationSurface2D
   _bakedAsset: {fileID: 11400000, guid: 6de51a33aeace7143a336c802c0c80da, type: 2}
+  _agentTypes:
+  - {fileID: 11400000, guid: 65936f8d77759e841b9af8253a78972c, type: 2}
+  - {fileID: 11400000, guid: 48ff092ba2d406340b7709ab63aece28, type: 2}
+  - {fileID: 11400000, guid: df17d8f68b78da04899510dab78f57eb, type: 2}
+  - {fileID: 11400000, guid: c24c35f2eff414f499a491af447a7beb, type: 2}
   _includedLayers:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -543,6 +548,55 @@ Transform:
   - {fileID: 722699799}
   - {fileID: 1999900733}
   - {fileID: 1333513448}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1004781001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1004781003}
+  - component: {fileID: 1004781002}
+  m_Layer: 0
+  m_Name: NavigationWorld
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1004781002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1004781001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e0cdc4385e4ef546ad9b60eeb85d4b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PlatformNavigation2D.Unity::PlatformNavigation2D.Unity.World.NavigationWorld2D
+  _surfaces:
+  - {fileID: 750973680}
+  _areaCatalog: {fileID: 11400000, guid: 8e588e14325775f44a816028f3dfceac, type: 2}
+  _autoCollectActiveSurfaces: 1
+  _allowRuntimeGraphFallback: 1
+--- !u!4 &1004781003
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1004781001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1333513447
@@ -1367,3 +1421,4 @@ SceneRoots:
   m_Roots:
   - {fileID: 522531929}
   - {fileID: 750973681}
+  - {fileID: 1004781003}

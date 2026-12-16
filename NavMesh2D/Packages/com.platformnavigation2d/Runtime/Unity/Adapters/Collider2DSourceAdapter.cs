@@ -320,14 +320,84 @@ namespace PlatformNavigation2D.Unity.Adapters
             List<GeometryDiagnostic> diagnostics = null,
             ReadOnlySpan<BakeHash128> profileHashes = default)
         {
+            ExtractForBakeFromHierarchy(
+                root,
+                includeChildren,
+                areaId,
+                defaultEdgePolicy,
+                filter,
+                normalizationOptions,
+                gravityDirection,
+                profileHashes,
+                extractedSpansBuffer,
+                _sourceRecordsScratch,
+                diagnostics,
+                out BakeHash128 sourceInputHash);
+
+            int diagnosticCount = diagnostics != null ? diagnostics.Count : 0;
+            return BakedSurfaceData.CreateFromLists(
+                extractedSpansBuffer,
+                _sourceRecordsScratch,
+                sourceInputHash,
+                gravityDirection,
+                normalizationOptions,
+                diagnosticCount);
+        }
+
+        /// <summary>
+        /// Collects colliders under <paramref name="root"/>, computes the deterministic source input hash,
+        /// extracts normalized spans, and populates per-source metadata records ready for baking
+        /// <see cref="BakedSurfaceData"/> (including optional per-profile graph variants).
+        /// </summary>
+        /// <param name="root">Root transform whose colliders are collected.</param>
+        /// <param name="includeChildren">Whether descendant transforms are scanned.</param>
+        /// <param name="areaId">Navigation area index in <c>[0, 31]</c>.</param>
+        /// <param name="defaultEdgePolicy">
+        /// Side emission policy applied to <see cref="EdgeCollider2D"/> sources.
+        /// </param>
+        /// <param name="filter">Layer, trigger, and enabled inclusion filter.</param>
+        /// <param name="normalizationOptions">Contour normalization tolerances.</param>
+        /// <param name="gravityDirection">Global world-space gravity direction.</param>
+        /// <param name="profileHashes">
+        /// Structural profile hashes included in <paramref name="sourceInputHash"/>.
+        /// </param>
+        /// <param name="spansDestination">Output buffer cleared and populated with extracted spans.</param>
+        /// <param name="sourceRecordsDestination">
+        /// Output buffer cleared and populated with source summary records.
+        /// </param>
+        /// <param name="diagnostics">Optional buffer cleared and populated with extraction diagnostics.</param>
+        /// <param name="sourceInputHash">Deterministic 128-bit source input hash for stale-bake tracking.</param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="root"/>, <paramref name="spansDestination"/>, or
+        /// <paramref name="sourceRecordsDestination"/> is <c>null</c>.
+        /// </exception>
+        public void ExtractForBakeFromHierarchy(
+            Transform root,
+            bool includeChildren,
+            byte areaId,
+            EdgeSurfacePolicy defaultEdgePolicy,
+            in GeometryExtractionFilter filter,
+            in ContourNormalizationOptions normalizationOptions,
+            Vector2 gravityDirection,
+            ReadOnlySpan<BakeHash128> profileHashes,
+            List<DirectedSurfaceSpan> spansDestination,
+            List<BakedSourceRecord> sourceRecordsDestination,
+            List<GeometryDiagnostic> diagnostics,
+            out BakeHash128 sourceInputHash)
+        {
             if (root == null)
             {
                 throw new ArgumentNullException(nameof(root));
             }
 
-            if (extractedSpansBuffer == null)
+            if (spansDestination == null)
             {
-                throw new ArgumentNullException(nameof(extractedSpansBuffer));
+                throw new ArgumentNullException(nameof(spansDestination));
+            }
+
+            if (sourceRecordsDestination == null)
+            {
+                throw new ArgumentNullException(nameof(sourceRecordsDestination));
             }
 
             CollectHierarchyColliders(root, includeChildren, filter.IncludeDisabled, _colliderScratch);
@@ -340,7 +410,7 @@ namespace PlatformNavigation2D.Unity.Adapters
                 collectDiagnostics,
                 collectMetadata: true);
 
-            BakeHash128 sourceInputHash = BakeHashCalculator.ComputeSourceInputHashFromLists(
+            sourceInputHash = BakeHashCalculator.ComputeSourceInputHashFromLists(
                 _boxSources,
                 _contourSources,
                 _edgeSources,
@@ -355,20 +425,11 @@ namespace PlatformNavigation2D.Unity.Adapters
                 _edgeSources,
                 filter,
                 normalizationOptions,
-                extractedSpansBuffer,
+                spansDestination,
                 diagnostics);
 
             MergeAdapterDiagnostics(diagnostics);
-            BuildBakedSourceRecords(extractedSpansBuffer);
-
-            int diagnosticCount = diagnostics != null ? diagnostics.Count : 0;
-            return BakedSurfaceData.CreateFromLists(
-                extractedSpansBuffer,
-                _sourceRecordsScratch,
-                sourceInputHash,
-                gravityDirection,
-                normalizationOptions,
-                diagnosticCount);
+            BuildBakedSourceRecords(spansDestination, sourceRecordsDestination);
         }
 
         private void PrepareRawSources(
@@ -744,9 +805,11 @@ namespace PlatformNavigation2D.Unity.Adapters
             _collectedMetadata.Add(new SourceMetadata(sourceId, sourceName, kind, areaId));
         }
 
-        private void BuildBakedSourceRecords(List<DirectedSurfaceSpan> spans)
+        private void BuildBakedSourceRecords(
+            List<DirectedSurfaceSpan> spans,
+            List<BakedSourceRecord> destination)
         {
-            _sourceRecordsScratch.Clear();
+            destination.Clear();
             if (_collectedMetadata.Count == 0)
             {
                 return;
@@ -772,7 +835,7 @@ namespace PlatformNavigation2D.Unity.Adapters
             for (int i = 0; i < _collectedMetadata.Count; i++)
             {
                 SourceMetadata meta = _collectedMetadata[i];
-                _sourceRecordsScratch.Add(new BakedSourceRecord(
+                destination.Add(new BakedSourceRecord(
                     meta.SourceId,
                     meta.SourceName,
                     meta.Kind,

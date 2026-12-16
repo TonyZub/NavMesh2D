@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5972d2c2ada86704592e677d4a550d5e, type: 3}
+  m_Name: DefaultAreaCatalog
+  m_EditorClassIdentifier: PlatformNavigation2D.Unity::PlatformNavigation2D.Unity.World.NavigationAreaCatalog2D
+  _areas:
+  - _name: Walkable
+    _costMultiplier: 1
+  - _name: Difficult
+    _costMultiplier: 2
+  - _name: Hazard
+    _costMultiplier: 5
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1
+  - _name: 
+    _costMultiplier: 1

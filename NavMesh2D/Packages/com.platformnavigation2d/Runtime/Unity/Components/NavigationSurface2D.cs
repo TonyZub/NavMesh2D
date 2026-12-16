@@ -6,6 +6,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using PlatformNavigation2D.Core.Geometry;
+using PlatformNavigation2D.Core.Graph;
+using PlatformNavigation2D.Core.Profiles;
 using PlatformNavigation2D.Core.Serialization;
 using PlatformNavigation2D.Unity.Adapters;
 using PlatformNavigation2D.Unity.World;
@@ -16,8 +18,8 @@ namespace PlatformNavigation2D.Unity.Components
     /// Scene component defining a 2D navigation geometry source root for extracting normalized
     /// <see cref="DirectedSurfaceSpan"/> surfaces from Unity <see cref="BoxCollider2D"/>,
     /// <see cref="PolygonCollider2D"/>, <see cref="EdgeCollider2D"/>, and
-    /// <see cref="CompositeCollider2D"/> colliders and tracking static bake staleness
-    /// (see ADR-001, ADR-002, ADR-003, and ADR-004).
+    /// <see cref="CompositeCollider2D"/> colliders and managing per-profile static bakes
+    /// (see ADR-001 through ADR-005).
     /// </summary>
     /// <remarks>
     /// Static surface extraction and baking are pull-driven via <see cref="RefreshSpans"/>,
@@ -34,10 +36,14 @@ namespace PlatformNavigation2D.Unity.Components
         public const int MaxAreaId = 31;
 
         private const float MinAllowedEdgeLength = 1e-6f;
+        private const string DefaultProfileName = "DefaultGroundWalker";
 
-        [Header("Static Bake (ADR-004)")]
+        [Header("Static Bake (ADR-004 / ADR-005)")]
         [Tooltip("Optional ScriptableObject asset holding the serialized static navigation bake.")]
         [SerializeField] private NavigationBakeAsset2D _bakedAsset;
+
+        [Tooltip("Agent types whose clearance-validated SurfaceGraph variants are included when baking.")]
+        [SerializeField] private NavigationAgentType2D[] _agentTypes = Array.Empty<NavigationAgentType2D>();
 
         [Header("Source Collection")]
         [Tooltip("Physics2D layers included when extracting navigation surfaces.")]
@@ -84,9 +90,13 @@ namespace PlatformNavigation2D.Unity.Components
         [SerializeField] private bool _detectSelfIntersections = true;
 
         private Collider2DSourceAdapter _sourceAdapter;
+        private SurfaceGraphBuilder _graphBuilder;
         private readonly List<DirectedSurfaceSpan> _extractedSpans = new List<DirectedSurfaceSpan>();
         private readonly List<GeometryDiagnostic> _diagnostics = new List<GeometryDiagnostic>();
         private readonly List<DirectedSurfaceSpan> _bakeSpanScratch = new List<DirectedSurfaceSpan>();
+        private readonly List<BakedSourceRecord> _bakeSourceScratch = new List<BakedSourceRecord>();
+        private readonly List<BakedGraphVariantData> _bakeVariantScratch = new List<BakedGraphVariantData>();
+        private BakeHash128[] _profileHashScratch = new BakeHash128[4];
         private bool _hasExtractedSpans;
 
         /// <summary>
@@ -97,6 +107,13 @@ namespace PlatformNavigation2D.Unity.Components
             get => _bakedAsset;
             set => _bakedAsset = value;
         }
+
+        /// <summary>
+        /// Read-only list of agent types baked into <see cref="BakedAsset"/> (see ADR-005 section 3.5).
+        /// When empty, <see cref="AgentProfile.DefaultGroundWalker"/> is used during baking.
+        /// </summary>
+        public IReadOnlyList<NavigationAgentType2D> AgentTypes =>
+            _agentTypes ?? Array.Empty<NavigationAgentType2D>();
 
         /// <summary>
         /// Layer mask selecting which <see cref="Collider2D"/> components participate in extraction.
@@ -224,11 +241,22 @@ namespace PlatformNavigation2D.Unity.Components
 
         /// <summary>
         /// Indicates whether the linked static bake is missing, invalid, or out of sync with the
-        /// current scene colliders, settings, or gravity vector (see ADR-004 section 3.2.4).
+        /// current scene colliders, configured agent types, settings, or gravity vector
+        /// (see ADR-004 section 3.2.4 and ADR-005 section 3.5).
         /// </summary>
         public bool IsBakeStale =>
             !HasValidBake
             || !_bakedAsset.SourceInputHash.Equals(ComputeCurrentSourceHash());
+
+        private void OnEnable()
+        {
+            NavigationWorld2D.NotifySurfaceEnabled(this);
+        }
+
+        private void OnDisable()
+        {
+            NavigationWorld2D.NotifySurfaceDisabled(this);
+        }
 
         private void OnValidate()
         {
@@ -245,6 +273,15 @@ namespace PlatformNavigation2D.Unity.Components
             _maxCollinearDeviation = SanitizeNonNegative(
                 _maxCollinearDeviation,
                 ContourNormalizationOptions.DefaultMaxCollinearDeviation);
+        }
+
+        /// <summary>
+        /// Assigns the list of <see cref="NavigationAgentType2D"/> presets baked into this surface.
+        /// </summary>
+        /// <param name="agentTypes">Agent type array (may be <c>null</c> or empty to use the default profile).</param>
+        public void SetAgentTypes(NavigationAgentType2D[] agentTypes)
+        {
+            _agentTypes = agentTypes ?? Array.Empty<NavigationAgentType2D>();
         }
 
         /// <summary>
@@ -298,15 +335,22 @@ namespace PlatformNavigation2D.Unity.Components
         }
 
         /// <summary>
-        /// Computes the deterministic 128-bit input hash for the current colliders, settings, and gravity.
+        /// Computes the deterministic 128-bit input hash for the current colliders, configured
+        /// <see cref="AgentTypes"/>, settings, and gravity.
         /// </summary>
-        /// <param name="profileHashes">Optional agent profile digests included in the hash (M2+).</param>
+        /// <param name="profileHashes">
+        /// Optional explicit agent profile digests; when empty, hashes are collected from <see cref="AgentTypes"/>
+        /// (or <see cref="AgentProfile.DefaultGroundWalker"/> if none are assigned).
+        /// </param>
         /// <returns>Deterministic <see cref="BakeHash128"/> independent of Unity instance IDs.</returns>
         public BakeHash128 ComputeCurrentSourceHash(ReadOnlySpan<BakeHash128> profileHashes = default)
         {
             GeometryExtractionFilter filter = ExtractionFilter;
             ContourNormalizationOptions options = BuildNormalizationOptions();
             Collider2DSourceAdapter adapter = GetOrCreateAdapter();
+            ReadOnlySpan<BakeHash128> effectiveHashes = profileHashes.IsEmpty
+                ? GatherConfiguredProfileHashes()
+                : profileHashes;
 
             return adapter.ComputeSourceInputHashFromHierarchy(
                 transform,
@@ -316,35 +360,58 @@ namespace PlatformNavigation2D.Unity.Components
                 filter,
                 options,
                 EffectiveGravityDirection,
-                profileHashes);
+                effectiveHashes);
         }
 
         /// <summary>
         /// Performs a complete static extraction and builds a versioned, content-hashed
-        /// <see cref="BakedSurfaceData"/> payload ready for storage in <see cref="NavigationBakeAsset2D"/>.
+        /// <see cref="BakedSurfaceData"/> payload including baked per-profile <see cref="SurfaceGraph"/>
+        /// variants for <see cref="AgentTypes"/> (see ADR-004 and ADR-005).
         /// </summary>
         /// <param name="diagnostics">Optional buffer cleared and populated with bake-time diagnostics.</param>
-        /// <param name="profileHashes">Optional agent profile digests included in the source input hash.</param>
-        /// <returns>A newly built <see cref="BakedSurfaceData"/> payload.</returns>
+        /// <param name="profileHashes">
+        /// Optional explicit profile digests; when empty, digests are gathered from <see cref="AgentTypes"/>.
+        /// </param>
+        /// <returns>
+        /// A newly built <see cref="BakedSurfaceData"/> payload ready for <see cref="NavigationBakeAsset2D"/>.
+        /// </returns>
         public BakedSurfaceData BuildBakedData(
             List<GeometryDiagnostic> diagnostics = null,
             ReadOnlySpan<BakeHash128> profileHashes = default)
         {
             GeometryExtractionFilter filter = ExtractionFilter;
             ContourNormalizationOptions options = BuildNormalizationOptions();
+            Vector2 gravity = EffectiveGravityDirection;
             Collider2DSourceAdapter adapter = GetOrCreateAdapter();
+            ReadOnlySpan<BakeHash128> effectiveHashes = profileHashes.IsEmpty
+                ? GatherConfiguredProfileHashes()
+                : profileHashes;
 
-            return adapter.BuildBakedDataFromHierarchy(
+            adapter.ExtractForBakeFromHierarchy(
                 transform,
                 _includeChildren,
                 AreaId,
                 _defaultEdgePolicy,
                 filter,
                 options,
-                EffectiveGravityDirection,
+                gravity,
+                effectiveHashes,
                 _bakeSpanScratch,
+                _bakeSourceScratch,
                 diagnostics,
-                profileHashes);
+                out BakeHash128 sourceInputHash);
+
+            BuildBakedGraphVariants(_bakeSpanScratch, gravity, _bakeVariantScratch);
+
+            int diagnosticCount = diagnostics != null ? diagnostics.Count : 0;
+            return BakedSurfaceData.CreateFromLists(
+                _bakeSpanScratch,
+                _bakeSourceScratch,
+                sourceInputHash,
+                gravity,
+                options,
+                diagnosticCount,
+                _bakeVariantScratch);
         }
 
         /// <summary>
@@ -372,6 +439,83 @@ namespace PlatformNavigation2D.Unity.Components
             return _bakedAsset.CopySpansTo(destination);
         }
 
+        private ReadOnlySpan<BakeHash128> GatherConfiguredProfileHashes()
+        {
+            int count = 0;
+            if (_agentTypes != null)
+            {
+                for (int i = 0; i < _agentTypes.Length; i++)
+                {
+                    NavigationAgentType2D agentType = _agentTypes[i];
+                    if (agentType == null)
+                    {
+                        continue;
+                    }
+
+                    BakeHash128 hash = agentType.BakeProfileHash;
+                    if (ContainsHash(_profileHashScratch, count, hash))
+                    {
+                        continue;
+                    }
+
+                    EnsureProfileHashCapacity(count + 1);
+                    _profileHashScratch[count++] = hash;
+                }
+            }
+
+            if (count == 0)
+            {
+                EnsureProfileHashCapacity(1);
+                _profileHashScratch[0] = AgentProfile.DefaultGroundWalker.ComputeBakeProfileHash();
+                count = 1;
+            }
+
+            return _profileHashScratch.AsSpan(0, count);
+        }
+
+        private void BuildBakedGraphVariants(
+            List<DirectedSurfaceSpan> spans,
+            Vector2 gravity,
+            List<BakedGraphVariantData> destination)
+        {
+            destination.Clear();
+            SurfaceGraphBuilder builder = GetOrCreateGraphBuilder();
+            bool addedAny = false;
+
+            if (_agentTypes != null)
+            {
+                for (int i = 0; i < _agentTypes.Length; i++)
+                {
+                    NavigationAgentType2D agentType = _agentTypes[i];
+                    if (agentType == null)
+                    {
+                        continue;
+                    }
+
+                    BakeHash128 hash = agentType.BakeProfileHash;
+                    if (ContainsVariantHash(destination, hash))
+                    {
+                        continue;
+                    }
+
+                    AgentProfile profile = agentType.ToCoreProfile();
+                    SurfaceGraph graph = builder.BuildFromList(spans, profile, gravity);
+                    string profileName = string.IsNullOrEmpty(agentType.name) ? DefaultProfileName : agentType.name;
+                    destination.Add(BakedGraphVariantData.FromSurfaceGraph(profileName, graph));
+                    addedAny = true;
+                }
+            }
+
+            if (!addedAny)
+            {
+                SurfaceGraph defaultGraph = builder.BuildFromList(
+                    spans,
+                    AgentProfile.DefaultGroundWalker,
+                    gravity);
+                destination.Add(BakedGraphVariantData.FromSurfaceGraph(DefaultProfileName, defaultGraph));
+            }
+        }
+
         private Collider2DSourceAdapter GetOrCreateAdapter()
         {
             if (_sourceAdapter == null)
@@ -380,6 +524,27 @@ namespace PlatformNavigation2D.Unity.Components
             }
 
             return _sourceAdapter;
+        }
+
+        private SurfaceGraphBuilder GetOrCreateGraphBuilder()
+        {
+            if (_graphBuilder == null)
+            {
+                _graphBuilder = new SurfaceGraphBuilder();
+            }
+
+            return _graphBuilder;
+        }
+
+        private void EnsureProfileHashCapacity(int required)
+        {
+            if (_profileHashScratch.Length >= required)
+            {
+                return;
+            }
+
+            int newSize = Math.Max(_profileHashScratch.Length * 2, required);
+            Array.Resize(ref _profileHashScratch, newSize);
         }
 
         private ContourNormalizationOptions BuildNormalizationOptions()
@@ -403,6 +568,32 @@ namespace PlatformNavigation2D.Unity.Components
                 minContourArea,
                 maxCollinearDeviation,
                 _detectSelfIntersections);
+        }
+
+        private static bool ContainsHash(BakeHash128[] buffer, int count, BakeHash128 target)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (buffer[i].Equals(target))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool ContainsVariantHash(List<BakedGraphVariantData> variants, BakeHash128 target)
+        {
+            for (int i = 0; i < variants.Count; i++)
+            {
+                if (variants[i].ProfileHash.Equals(target))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool IsValidDirection(Vector2 vector)
