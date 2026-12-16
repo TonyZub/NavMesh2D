@@ -120,6 +120,53 @@ namespace PlatformNavigation2D.Core.Serialization
         }
 
         /// <summary>
+        /// Computes a deterministic 128-bit structural hash for an agent profile's bake-affecting parameters.
+        /// </summary>
+        /// <param name="radius">Agent half-width in world units.</param>
+        /// <param name="height">Agent clearance height in world units.</param>
+        /// <param name="maxGroundSlopeDegrees">Maximum ground slope in degrees.</param>
+        /// <param name="minWallAngleDegrees">Minimum wall angle in degrees.</param>
+        /// <param name="maxWallAngleDegrees">Maximum wall angle in degrees.</param>
+        /// <param name="minCeilingAngleDegrees">Minimum ceiling angle in degrees.</param>
+        /// <param name="orientationMode">Encoded orientation mode value.</param>
+        /// <param name="attachmentMode">Encoded attachment mode value.</param>
+        /// <param name="canWalkGround">Ground capability flag.</param>
+        /// <param name="canClimbWalls">Wall capability flag.</param>
+        /// <param name="canTraverseCeilings">Ceiling capability flag.</param>
+        /// <param name="maxStepHeight">Maximum step height in world units.</param>
+        /// <returns>Deterministic 128-bit digest uniquely identifying the structural profile variant.</returns>
+        public static BakeHash128 ComputeAgentProfileHash(
+            float radius,
+            float height,
+            float maxGroundSlopeDegrees,
+            float minWallAngleDegrees,
+            float maxWallAngleDegrees,
+            float minCeilingAngleDegrees,
+            byte orientationMode,
+            byte attachmentMode,
+            bool canWalkGround,
+            bool canClimbWalls,
+            bool canTraverseCeilings,
+            float maxStepHeight)
+        {
+            HashStream128 stream = HashStream128.Create();
+            stream.WriteInt32(BakeFormatVersion.Current);
+            stream.WriteFloat(radius);
+            stream.WriteFloat(height);
+            stream.WriteFloat(maxGroundSlopeDegrees);
+            stream.WriteFloat(minWallAngleDegrees);
+            stream.WriteFloat(maxWallAngleDegrees);
+            stream.WriteFloat(minCeilingAngleDegrees);
+            stream.WriteByte(orientationMode);
+            stream.WriteByte(attachmentMode);
+            stream.WriteBool(canWalkGround);
+            stream.WriteBool(canClimbWalls);
+            stream.WriteBool(canTraverseCeilings);
+            stream.WriteFloat(maxStepHeight);
+            return stream.FinalizeHash();
+        }
+
+        /// <summary>
         /// Computes the deterministic content integrity digest of a <see cref="BakedSurfaceData"/> payload.
         /// </summary>
         /// <param name="data">Baked surface data payload.</param>
@@ -186,9 +233,63 @@ namespace PlatformNavigation2D.Core.Serialization
                 stream.WriteByte(1);
                 stream.WriteHash(variant.ProfileHash);
                 stream.WriteString(variant.ProfileName);
+                WriteGraphVariantPayload(ref stream, variant);
             }
 
             return stream.FinalizeHash();
+        }
+
+        private static void WriteGraphVariantPayload(ref HashStream128 stream, BakedGraphVariantData variant)
+        {
+            WriteRect(ref stream, variant.WorldBounds);
+            stream.WriteBool(variant.HasNonMetricEdges);
+
+            SerializedWalkableSubspan[] subspans = variant.RawSubspans ?? Array.Empty<SerializedWalkableSubspan>();
+            stream.WriteInt32(subspans.Length);
+            for (int i = 0; i < subspans.Length; i++)
+            {
+                SerializedWalkableSubspan s = subspans[i];
+                stream.WriteInt32(s.Id);
+                stream.WriteInt32(s.SpanId);
+                stream.WriteFloat(s.StartT);
+                stream.WriteFloat(s.EndT);
+                stream.WriteInt32(s.StartNodeId);
+                stream.WriteInt32(s.EndNodeId);
+                stream.WriteFloat(s.MeasuredClearance);
+                stream.WriteByte(s.AreaId);
+                stream.WriteUInt16((ushort)s.Flags);
+            }
+
+            SerializedSurfaceNode[] nodes = variant.RawNodes ?? Array.Empty<SerializedSurfaceNode>();
+            stream.WriteInt32(nodes.Length);
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                SerializedSurfaceNode n = nodes[i];
+                stream.WriteInt32(n.Id);
+                stream.WriteInt32(n.SpanId);
+                stream.WriteInt32(n.SubspanId);
+                stream.WriteFloat(n.ParametricT);
+                WriteVector2(ref stream, n.Position);
+                WriteVector2(ref stream, n.OutwardNormal);
+                stream.WriteByte(n.AreaId);
+            }
+
+            SerializedGraphEdge[] edges = variant.RawEdges ?? Array.Empty<SerializedGraphEdge>();
+            stream.WriteInt32(edges.Length);
+            for (int i = 0; i < edges.Length; i++)
+            {
+                SerializedGraphEdge e = edges[i];
+                stream.WriteInt32(e.FromNodeId);
+                stream.WriteInt32(e.ToNodeId);
+                stream.WriteInt32(e.SpanId);
+                stream.WriteFloat(e.BaseDistance);
+                stream.WriteFloat(e.CostMultiplier);
+                stream.WriteByte((byte)e.Kind);
+                stream.WriteUInt32(e.CapabilityMask);
+                stream.WriteByte(e.AreaId);
+                stream.WriteBool(e.IsOneWay);
+                stream.WriteBool(e.IsEnabled);
+            }
         }
 
         private static void WriteSourceHeader(

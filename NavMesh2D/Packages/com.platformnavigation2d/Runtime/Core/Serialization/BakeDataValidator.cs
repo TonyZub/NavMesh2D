@@ -54,6 +54,11 @@ namespace PlatformNavigation2D.Core.Serialization
                 return BakeValidationStatus.CorruptedData;
             }
 
+            if (!ValidateGraphVariants(data.RawGraphVariantsArray, data.SpanCount))
+            {
+                return BakeValidationStatus.CorruptedData;
+            }
+
             if (verifyContentHash)
             {
                 BakeHash128 expectedHash = BakeHashCalculator.ComputeContentHash(data);
@@ -64,6 +69,99 @@ namespace PlatformNavigation2D.Core.Serialization
             }
 
             return BakeValidationStatus.Valid;
+        }
+
+        private static bool ValidateGraphVariants(BakedGraphVariantData[] variants, int spanCount)
+        {
+            if (variants == null)
+            {
+                return false;
+            }
+
+            for (int v = 0; v < variants.Length; v++)
+            {
+                BakedGraphVariantData variant = variants[v];
+                if (variant == null)
+                {
+                    return false;
+                }
+
+                if (!ValidateGraphVariant(variant, spanCount))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool ValidateGraphVariant(BakedGraphVariantData variant, int spanCount)
+        {
+            SerializedWalkableSubspan[] subspans = variant.RawSubspans;
+            SerializedSurfaceNode[] nodes = variant.RawNodes;
+            int[] offsets = variant.RawNodeEdgeOffsets;
+            SerializedGraphEdge[] edges = variant.RawEdges;
+
+            if (subspans == null || nodes == null || offsets == null || edges == null)
+            {
+                return false;
+            }
+
+            // CSR invariant (ADR-002 #8): offsets length == nodeCount + 1, starts at 0,
+            // monotonically non-decreasing, and ends at edges.Length.
+            if (offsets.Length != nodes.Length + 1
+                || offsets[0] != 0
+                || offsets[nodes.Length] != edges.Length)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                if (offsets[i] > offsets[i + 1])
+                {
+                    return false;
+                }
+
+                SerializedSurfaceNode node = nodes[i];
+                if (node.Id != i
+                    || node.SpanId < 0 || node.SpanId >= spanCount
+                    || node.SubspanId < 0 || node.SubspanId >= subspans.Length
+                    || !IsFinite(node.Position)
+                    || !IsFinite(node.OutwardNormal))
+                {
+                    return false;
+                }
+            }
+
+            for (int i = 0; i < subspans.Length; i++)
+            {
+                SerializedWalkableSubspan subspan = subspans[i];
+                if (subspan.Id != i
+                    || subspan.SpanId < 0 || subspan.SpanId >= spanCount
+                    || subspan.StartNodeId < 0 || subspan.StartNodeId >= nodes.Length
+                    || subspan.EndNodeId < 0 || subspan.EndNodeId >= nodes.Length
+                    || !IsFinite(subspan.StartT) || !IsFinite(subspan.EndT)
+                    || subspan.StartT < 0f || subspan.EndT > 1f || subspan.StartT > subspan.EndT)
+                {
+                    return false;
+                }
+            }
+
+            for (int i = 0; i < edges.Length; i++)
+            {
+                SerializedGraphEdge edge = edges[i];
+                if (edge.FromNodeId < 0 || edge.FromNodeId >= nodes.Length
+                    || edge.ToNodeId < 0 || edge.ToNodeId >= nodes.Length
+                    || !IsFinite(edge.BaseDistance) || edge.BaseDistance < 0f
+                    || !IsFinite(edge.CostMultiplier) || edge.CostMultiplier <= 0f
+                    || edge.AreaId > MaxAreaId)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static bool ValidateStructureAndHeader(BakedSurfaceData data, in BakedSurfaceHeader header)
