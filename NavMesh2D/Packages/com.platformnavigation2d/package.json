@@ -20,8 +20,15 @@
   },
   "license": "MIT",
   "licensesUrl": "https://github.com/TonyZub/NavMesh2D/blob/main/LICENSE",
-  "documentationUrl": "https://github.com/TonyZub/NavMesh2D/blob/main/README.md",
+  "documentationUrl": "https://github.com/TonyZub/NavMesh2D/blob/main/NavMesh2D/Packages/com.platformnavigation2d/Documentation~/index.md",
   "changelogUrl": "https://github.com/TonyZub/NavMesh2D/blob/main/CHANGELOG.md",
+  "samples": [
+    {
+      "displayName": "Interactive Showcase",
+      "description": "Playable 2D platformer demo featuring a player controller and four distinct navigation NPC archetypes (Ground Walker, Agile Jumper, Heavy Brute, Wall/Ceiling Crawler).",
+      "path": "Samples~/InteractiveShowcase"
+    }
+  ],
   "dependencies": {
     "com.unity.modules.physics2d": "1.0.0"
   }
