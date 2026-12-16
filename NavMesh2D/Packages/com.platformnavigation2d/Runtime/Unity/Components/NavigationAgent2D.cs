@@ -8,6 +8,7 @@ using UnityEngine;
 using PlatformNavigation2D.Core.Graph;
 using PlatformNavigation2D.Core.Profiles;
 using PlatformNavigation2D.Core.Search;
+using PlatformNavigation2D.Core.Serialization;
 using PlatformNavigation2D.Core.Traversal;
 using PlatformNavigation2D.Unity.Adapters;
 using PlatformNavigation2D.Unity.World;
@@ -27,7 +28,7 @@ namespace PlatformNavigation2D.Unity.Components
     /// </remarks>
     [DisallowMultipleComponent]
     [AddComponentMenu("Platform Navigation 2D/Navigation Agent 2D")]
-    public sealed class NavigationAgent2D : MonoBehaviour
+    public sealed class NavigationAgent2D : MonoBehaviour, IPathRequestReceiver
     {
         private static readonly List<NavigationAgent2D> RegisteredAgents = new List<NavigationAgent2D>();
 
@@ -60,6 +61,9 @@ namespace PlatformNavigation2D.Unity.Components
         [Tooltip("Defer pending repaths while an off-mesh traversal is actively executing.")]
         [SerializeField] private bool _deferRepathDuringTraversal = true;
 
+        [Tooltip("Queue priority tier used when NavigationWorld2D runs in PathExecutionMode.Scheduled (ADR-008).")]
+        [SerializeField] private PathRequestPriority _pathPriority = PathRequestPriority.Normal;
+
         [Header("Path Following & Traversal")]
         [Tooltip("Arrival radius in world units for linear Walk/Step waypoints.")]
         [Min(0.01f)]
@@ -86,6 +90,7 @@ namespace PlatformNavigation2D.Unity.Components
         [SerializeField] private int _maxConsecutiveFailures = SurfacePathFollower.DefaultMaxConsecutiveFailures;
 
         private NavigationPathBuffer2D _currentPath;
+        private NavigationPathBuffer2D _scheduledPathBuffer;
         private SurfacePathFollower _pathFollower;
         private RepathScheduler _repathScheduler;
         private IMovementAdapter2D _movementAdapter;
@@ -98,6 +103,10 @@ namespace PlatformNavigation2D.Unity.Components
         private int _trackedTopologyVersion;
         private int _trackedBakeRevision;
         private DynamicNavigationWorld _cachedDynamicWorld;
+        private PathRequestTicket _pendingTicket;
+        private NavigationWorld2D _pendingWorld;
+        private Vector2 _pendingDestination;
+        private bool _hasPendingForceFlag;
 
         /// <summary>
         /// Raised whenever a pathfinding query completes with its resulting <see cref="PathStatus"/>.
@@ -142,8 +151,10 @@ namespace PlatformNavigation2D.Unity.Components
                 _agentType = value;
                 _hasTrackedGraphVersion = false;
                 _cachedDynamicWorld = null;
+                CancelPendingPathRequest();
                 if (_isInitialized && _repathScheduler.HasDestination)
                 {
+                    _hasPendingForceFlag = true;
                     _repathScheduler.ForceRepath();
                 }
             }
@@ -160,6 +171,7 @@ namespace PlatformNavigation2D.Unity.Components
                 _world = value;
                 _hasTrackedGraphVersion = false;
                 _cachedDynamicWorld = null;
+                CancelPendingPathRequest();
             }
         }
 
@@ -181,6 +193,22 @@ namespace PlatformNavigation2D.Unity.Components
         /// Remaining Euclidean path distance in world units (0 B GC).
         /// </summary>
         public float RemainingDistance => _pathFollower != null ? _pathFollower.RemainingDistance : 0f;
+
+        /// <summary>
+        /// Priority tier assigned to pathfinding requests when <see cref="World"/> operates in
+        /// <see cref="PathExecutionMode.Scheduled"/> (see ADR-008 section 3.2.4).
+        /// </summary>
+        public PathRequestPriority PathPriority
+        {
+            get => _pathPriority;
+            set => _pathPriority = value;
+        }
+
+        /// <summary>
+        /// Returns <c>true</c> while a scheduled path request ticket is awaiting execution in
+        /// <see cref="NavigationWorld2D"/> (see ADR-008 section 3.2.4).
+        /// </summary>
+        public bool IsPathPending => _pendingTicket.IsValid;
 
         /// <summary>
         /// Returns <c>true</c> while the agent holds a valid usable path.
@@ -300,6 +328,7 @@ namespace PlatformNavigation2D.Unity.Components
         private void OnDisable()
         {
             RegisteredAgents.Remove(this);
+            CancelPendingPathRequest();
             CancelActiveTraversalInternal(notifyEvent: true);
             _movementAdapter?.StopMovement();
         }
@@ -307,6 +336,7 @@ namespace PlatformNavigation2D.Unity.Components
         private void OnDestroy()
         {
             RegisteredAgents.Remove(this);
+            CancelPendingPathRequest();
         }
 
         private void OnValidate()
@@ -344,6 +374,7 @@ namespace PlatformNavigation2D.Unity.Components
         public void ForceRepath()
         {
             EnsureInitialized();
+            _hasPendingForceFlag = true;
             _repathScheduler.ForceRepath();
         }
 
@@ -394,12 +425,14 @@ namespace PlatformNavigation2D.Unity.Components
         }
 
         /// <summary>
-        /// Pauses path following, stops the movement adapter, and atomically cancels any active traversal.
+        /// Pauses path following, cancels any pending scheduled path request, stops the movement adapter,
+        /// and atomically cancels any active traversal.
         /// </summary>
         public void Stop()
         {
             EnsureInitialized();
             _isStopped = true;
+            CancelPendingPathRequest();
             CancelActiveTraversalInternal(notifyEvent: true);
             _movementAdapter?.StopMovement();
         }
@@ -418,6 +451,7 @@ namespace PlatformNavigation2D.Unity.Components
             _isStopped = false;
             if (_repathScheduler.HasDestination)
             {
+                _hasPendingForceFlag = true;
                 _repathScheduler.ForceRepath();
             }
         }
@@ -556,16 +590,18 @@ namespace PlatformNavigation2D.Unity.Components
 
             if (_repathScheduler.HasDestination)
             {
+                _hasPendingForceFlag = true;
                 _repathScheduler.ForceRepath();
             }
         }
 
         private void ProcessScheduledRepath(float deltaTime)
         {
-            bool hasValidPath = _currentPath.HasPath && _pathFollower.HasActivePath;
+            bool hasValidOrPendingPath = (_currentPath.HasPath && _pathFollower.HasActivePath)
+                || _pendingTicket.IsValid;
             if (!_repathScheduler.ShouldRepathNow(
                 deltaTime,
-                hasValidPath,
+                hasValidOrPendingPath,
                 _pathFollower.IsExecutingTraversal,
                 out Vector2 targetDestination))
             {
@@ -580,6 +616,7 @@ namespace PlatformNavigation2D.Unity.Components
             NavigationWorld2D world = World;
             if (world == null)
             {
+                CancelPendingPathRequest();
                 _currentPath.Clear();
                 _repathScheduler.NotifyRepathCompleted(targetDestination, succeeded: false);
                 PathCalculated?.Invoke(this, PathStatus.InvalidGraph);
@@ -589,6 +626,14 @@ namespace PlatformNavigation2D.Unity.Components
             AgentProfile profile = ResolveEffectiveProfile(world);
             Vector2 startPosition = GetCurrentActorPosition();
 
+            if (world.EffectiveExecutionMode == PathExecutionMode.Scheduled)
+            {
+                EnqueueScheduledRepath(world, startPosition, targetDestination, in profile);
+                return;
+            }
+
+            CancelPendingPathRequest();
+
             bool hasPath = world.TryCalculatePath(
                 startPosition,
                 targetDestination,
@@ -597,6 +642,102 @@ namespace PlatformNavigation2D.Unity.Components
                 _allowPartialPath,
                 _maxProjectionDistance);
 
+            ApplyCompletedPath(world, in profile, targetDestination, hasPath);
+        }
+
+        private void EnqueueScheduledRepath(
+            NavigationWorld2D world,
+            Vector2 startPosition,
+            Vector2 targetDestination,
+            in AgentProfile profile)
+        {
+            if (_pendingTicket.IsValid && ReferenceEquals(_pendingWorld, world) && !_hasPendingForceFlag)
+            {
+                float thresholdSq = _destinationChangeThreshold * _destinationChangeThreshold;
+                if ((targetDestination - _pendingDestination).sqrMagnitude < thresholdSq)
+                {
+                    return;
+                }
+            }
+
+            if (_pendingTicket.IsValid && !ReferenceEquals(_pendingWorld, world))
+            {
+                CancelPendingPathRequest();
+            }
+
+            BakeHash128 profileHash = _agentType != null
+                ? _agentType.BakeProfileHash
+                : profile.ComputeBakeProfileHash();
+
+            var request = new PathRequest(
+                startPosition,
+                targetDestination,
+                profile,
+                _maxProjectionDistance,
+                _allowPartialPath);
+
+            _pendingTicket = world.EnqueuePathRequest(
+                GetInstanceID(),
+                in request,
+                profileHash,
+                _scheduledPathBuffer.CoreResult,
+                this,
+                _pathPriority);
+            _pendingWorld = world;
+            _pendingDestination = targetDestination;
+            _hasPendingForceFlag = false;
+        }
+
+        /// <inheritdoc />
+        void IPathRequestReceiver.OnScheduledPathCompleted(PathRequestTicket ticket, NavigationPathResult result)
+        {
+            if (!_pendingTicket.IsValid || !ticket.Equals(_pendingTicket) || _isStopped || !isActiveAndEnabled)
+            {
+                return;
+            }
+
+            NavigationWorld2D completedWorld = _pendingWorld;
+            Vector2 completedDestination = _pendingDestination;
+            _pendingTicket = PathRequestTicket.Invalid;
+            _pendingWorld = null;
+            _hasPendingForceFlag = false;
+
+            // O(1) double-buffer swap (0 B GC) so the active path remained intact while awaiting scheduling.
+            NavigationPathBuffer2D completedBuffer = _scheduledPathBuffer;
+            _scheduledPathBuffer = _currentPath;
+            _currentPath = completedBuffer;
+
+            if (completedWorld == null)
+            {
+                _repathScheduler.NotifyRepathCompleted(completedDestination, _currentPath.HasPath);
+                PathCalculated?.Invoke(this, _currentPath.Status);
+                return;
+            }
+
+            AgentProfile profile = ResolveEffectiveProfile(completedWorld);
+            if (completedWorld.TryGetDynamicWorld(profile, out DynamicNavigationWorld dynamicWorld)
+                && _currentPath.WaypointCount > 0
+                && completedWorld.TryGetSurfaceForIsland(
+                    dynamicWorld,
+                    _currentPath.GetWaypoint(0).IslandId,
+                    out NavigationSurface2D startSurface))
+            {
+                _currentPath.SetSurface(startSurface);
+            }
+            else
+            {
+                _currentPath.SetSurface(null);
+            }
+
+            ApplyCompletedPath(completedWorld, in profile, completedDestination, _currentPath.HasPath);
+        }
+
+        private void ApplyCompletedPath(
+            NavigationWorld2D world,
+            in AgentProfile profile,
+            Vector2 targetDestination,
+            bool hasPath)
+        {
             world.TryGetDynamicWorld(profile, out DynamicNavigationWorld dynamicWorld);
             _cachedDynamicWorld = dynamicWorld;
 
@@ -626,6 +767,19 @@ namespace PlatformNavigation2D.Unity.Components
 
             _repathScheduler.NotifyRepathCompleted(targetDestination, hasPath);
             PathCalculated?.Invoke(this, _currentPath.Status);
+        }
+
+        private void CancelPendingPathRequest()
+        {
+            if (!_pendingTicket.IsValid)
+            {
+                return;
+            }
+
+            _pendingWorld?.CancelPathRequest(_pendingTicket);
+            _pendingTicket = PathRequestTicket.Invalid;
+            _pendingWorld = null;
+            _hasPendingForceFlag = false;
         }
 
         private void StepPathFollowing(float deltaTime)
@@ -669,6 +823,7 @@ namespace PlatformNavigation2D.Unity.Components
                     }
 
                     _movementAdapter?.StopMovement();
+                    _hasPendingForceFlag = true;
                     _repathScheduler.ForceRepath();
                     break;
             }
@@ -804,6 +959,7 @@ namespace PlatformNavigation2D.Unity.Components
             }
 
             _currentPath = new NavigationPathBuffer2D();
+            _scheduledPathBuffer = new NavigationPathBuffer2D();
             _pathFollower = new SurfacePathFollower();
             _repathScheduler = new RepathScheduler();
             _onAdapterCompleted = HandleAdapterTraversalCompleted;

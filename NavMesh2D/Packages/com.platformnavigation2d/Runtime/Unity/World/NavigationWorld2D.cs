@@ -22,18 +22,23 @@ namespace PlatformNavigation2D.Unity.World
     /// pathfinding (see ADR-005 section 3.5 and ADR-007 section 3.5.3).
     /// </summary>
     /// <remarks>
-    /// Intentionally defines no per-frame <c>Update</c> loop. Dynamic updates are batched lazily at most
-    /// once per frame via <see cref="EnsureDynamicStateFlushedForCurrentFrame"/> or applied immediately via
-    /// <see cref="FlushDynamicUpdates"/>. Static registries reset on
+    /// <c>Update</c> is strictly a thin orchestrator that early-exits in <c>O(1)</c> (0 B GC) when the
+    /// internal <see cref="PathRequestScheduler"/> has no pending requests. Dynamic updates are batched
+    /// lazily at most once per frame via <see cref="EnsureDynamicStateFlushedForCurrentFrame"/> or applied
+    /// immediately via <see cref="FlushDynamicUpdates"/>. Static registries reset on
     /// <see cref="RuntimeInitializeLoadType.SubsystemRegistration"/> for disabled domain reload safety.
     /// </remarks>
     [DisallowMultipleComponent]
     [AddComponentMenu("Platform Navigation 2D/Navigation World 2D")]
-    public sealed class NavigationWorld2D : MonoBehaviour
+    public sealed class NavigationWorld2D : MonoBehaviour, IPathWorldResolver
     {
         private static readonly List<NavigationWorld2D> ActiveWorlds = new List<NavigationWorld2D>();
         private static readonly List<NavigationSurface2D> SceneSurfaces = new List<NavigationSurface2D>();
         private static readonly List<NavigationObstacle2D> SceneObstacles = new List<NavigationObstacle2D>();
+
+        [Header("Settings (ADR-008)")]
+        [Tooltip("Optional NavigationSettings2D asset configuring Immediate/Scheduled mode, budgets, and defaults.")]
+        [SerializeField] private NavigationSettings2D _settings;
 
         [Header("World Sources")]
         [Tooltip("Optional explicit list of NavigationSurface2D components managed by this world.")]
@@ -80,6 +85,7 @@ namespace PlatformNavigation2D.Unity.World
         private readonly List<DirectedSurfaceSpan> _fallbackSpanScratch = new List<DirectedSurfaceSpan>();
         private readonly List<RawOffMeshLink2D> _fallbackLinkScratch = new List<RawOffMeshLink2D>();
 
+        private PathRequestScheduler _scheduler;
         private int _lastFlushedFrame = -1;
         private bool _hasFlushedAtLeastOnce;
         private bool _surfacesDiscoveredInEditMode;
@@ -91,11 +97,51 @@ namespace PlatformNavigation2D.Unity.World
         public static NavigationWorld2D Active => ActiveWorlds.Count > 0 ? ActiveWorlds[0] : null;
 
         /// <summary>
-        /// Optional area catalog supplying default area names and traversal cost multipliers.
+        /// Optional <see cref="NavigationSettings2D"/> asset controlling scheduler mode, budgets, and defaults
+        /// (see ADR-008 section 3.2.3).
+        /// </summary>
+        public NavigationSettings2D Settings
+        {
+            get => _settings;
+            set => _settings = value;
+        }
+
+        /// <summary>
+        /// Effective path execution mode (<see cref="PathExecutionMode.Immediate"/> when <see cref="Settings"/>
+        /// is unassigned).
+        /// </summary>
+        public PathExecutionMode EffectiveExecutionMode =>
+            _settings != null ? _settings.ExecutionMode : PathExecutionMode.Immediate;
+
+        /// <summary>
+        /// Effective maximum number of scheduled pathfinding requests executed per frame.
+        /// </summary>
+        public int EffectiveMaxRequestsPerFrame => _settings != null
+            ? _settings.MaxPathRequestsPerFrame
+            : NavigationSettings2D.DefaultMaxPathRequestsPerFrame;
+
+        /// <summary>
+        /// Effective soft wall-clock time budget in milliseconds per frame for scheduled path batches.
+        /// </summary>
+        public double EffectiveMaxBudgetMilliseconds => _settings != null
+            ? _settings.MaxPathBudgetMillisecondsPerFrame
+            : NavigationSettings2D.DefaultMaxPathBudgetMilliseconds;
+
+        /// <summary>
+        /// Current zero-GC telemetry snapshot of the world's <see cref="PathRequestScheduler"/>.
+        /// </summary>
+        public PathSchedulerTelemetry SchedulerTelemetry =>
+            _scheduler != null ? _scheduler.GetTelemetry() : default;
+
+        /// <summary>
+        /// Effective area catalog supplying default area names and traversal cost multipliers
+        /// (falls back to <see cref="NavigationSettings2D.DefaultAreaCatalog"/> when unset).
         /// </summary>
         public NavigationAreaCatalog2D AreaCatalog
         {
-            get => _areaCatalog;
+            get => _areaCatalog != null
+                ? _areaCatalog
+                : (_settings != null ? _settings.DefaultAreaCatalog : null);
             set => _areaCatalog = value;
         }
 
@@ -146,14 +192,16 @@ namespace PlatformNavigation2D.Unity.World
 
         /// <summary>
         /// Effective <see cref="DynamicBridgeConfig"/> used when constructing per-profile
-        /// <see cref="DynamicNavigationWorld"/> instances.
+        /// <see cref="DynamicNavigationWorld"/> instances (delegates to <see cref="Settings"/> when assigned).
         /// </summary>
-        public DynamicBridgeConfig BridgeConfig => new DynamicBridgeConfig(
-            maxHorizontalGap: _bridgeMaxHorizontalGap,
-            walkMaxVerticalDelta: _bridgeWalkMaxVerticalDelta,
-            maxStepHeightOverride: 0f,
-            allowAutoDropBridges: _bridgeAllowAutoDrop,
-            maxAutoDropHeight: _bridgeMaxAutoDropHeight);
+        public DynamicBridgeConfig BridgeConfig => _settings != null
+            ? _settings.ToBridgeConfig()
+            : new DynamicBridgeConfig(
+                maxHorizontalGap: _bridgeMaxHorizontalGap,
+                walkMaxVerticalDelta: _bridgeWalkMaxVerticalDelta,
+                maxStepHeightOverride: 0f,
+                allowAutoDropBridges: _bridgeAllowAutoDrop,
+                maxAutoDropHeight: _bridgeMaxAutoDropHeight);
 
         /// <summary>
         /// Read-only list of <see cref="NavigationSurface2D"/> components currently attached to this world.
@@ -187,8 +235,14 @@ namespace PlatformNavigation2D.Unity.World
             SceneObstacles.Clear();
         }
 
+        private void Awake()
+        {
+            EnsureSchedulerInitialized();
+        }
+
         private void OnEnable()
         {
+            EnsureSchedulerInitialized();
             if (!ActiveWorlds.Contains(this))
             {
                 ActiveWorlds.Add(this);
@@ -196,6 +250,11 @@ namespace PlatformNavigation2D.Unity.World
 
             RebuildResolvedSurfaceList();
             RebuildResolvedObstacleList();
+        }
+
+        private void Update()
+        {
+            ProcessScheduledPathRequests();
         }
 
         private void OnDisable()
@@ -951,8 +1010,249 @@ namespace PlatformNavigation2D.Unity.World
             }
         }
 
+        /// <summary>
+        /// Enqueues a pathfinding request into this world's budgeted zero-GC <see cref="PathRequestScheduler"/>
+        /// with <c>O(1)</c> in-place coalescence by <paramref name="requesterId"/> (see ADR-008 section 3.2.3).
+        /// </summary>
+        /// <param name="requesterId">Non-zero owner key used for coalescence (<c>0</c> disables coalescence).</param>
+        /// <param name="request">Core pathfinding query request.</param>
+        /// <param name="profileHash">Structural 128-bit profile digest.</param>
+        /// <param name="destinationBuffer">Caller-owned reusable path result buffer populated on completion.</param>
+        /// <param name="receiver">Zero-GC receiver notified when the request finishes (may be <c>null</c>).</param>
+        /// <param name="priority">Priority queue tier.</param>
+        /// <returns>Generational <see cref="PathRequestTicket"/> identifying the queued request.</returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="destinationBuffer"/> is <c>null</c>.
+        /// </exception>
+        public PathRequestTicket EnqueuePathRequest(
+            int requesterId,
+            in PathRequest request,
+            BakeHash128 profileHash,
+            NavigationPathResult destinationBuffer,
+            IPathRequestReceiver receiver,
+            PathRequestPriority priority = PathRequestPriority.Normal)
+        {
+            if (destinationBuffer == null)
+            {
+                throw new ArgumentNullException(nameof(destinationBuffer));
+            }
+
+            EnsureSchedulerInitialized();
+            BakeHash128 effectiveHash = profileHash.IsEmpty
+                ? request.Profile.ComputeBakeProfileHash()
+                : profileHash;
+
+            // Ensure the profile's DynamicNavigationWorld exists so batch resolution is strictly 0 B GC.
+            GetOrCreateDynamicWorldEntry(request.Profile, effectiveHash);
+            return _scheduler.Enqueue(
+                requesterId,
+                in request,
+                destinationBuffer,
+                receiver,
+                priority,
+                effectiveHash);
+        }
+
+        /// <summary>
+        /// Enqueues a pathfinding request for <paramref name="agentType"/> into this world's budgeted
+        /// zero-GC <see cref="PathRequestScheduler"/>.
+        /// </summary>
+        /// <param name="requesterId">Non-zero owner key used for <c>O(1)</c> coalescence.</param>
+        /// <param name="start">World-space path start position.</param>
+        /// <param name="destination">World-space path destination position.</param>
+        /// <param name="agentType">
+        /// Target agent type asset, or <c>null</c> to use <see cref="AgentProfile.DefaultGroundWalker"/>.
+        /// </param>
+        /// <param name="resultBuffer">Caller-owned reusable path buffer populated on completion.</param>
+        /// <param name="receiver">Zero-GC receiver notified when the request finishes (may be <c>null</c>).</param>
+        /// <param name="priority">Priority queue tier.</param>
+        /// <param name="allowPartialPath">Whether to return a partial path when destination is unreachable.</param>
+        /// <param name="maxProjectionDistance">Maximum surface snap distance in world units.</param>
+        /// <returns>Generational <see cref="PathRequestTicket"/> identifying the queued request.</returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="resultBuffer"/> is <c>null</c>.
+        /// </exception>
+        public PathRequestTicket EnqueuePathRequest(
+            int requesterId,
+            Vector2 start,
+            Vector2 destination,
+            NavigationAgentType2D agentType,
+            NavigationPathBuffer2D resultBuffer,
+            IPathRequestReceiver receiver,
+            PathRequestPriority priority = PathRequestPriority.Normal,
+            bool allowPartialPath = false,
+            float maxProjectionDistance = PathRequest.DefaultMaxProjectionDistance)
+        {
+            if (resultBuffer == null)
+            {
+                throw new ArgumentNullException(nameof(resultBuffer));
+            }
+
+            AgentProfile profile = ResolveProfile(agentType);
+            BakeHash128 profileHash = ResolveProfileHash(agentType, profile);
+            var request = new PathRequest(start, destination, profile, maxProjectionDistance, allowPartialPath);
+            return EnqueuePathRequest(
+                requesterId,
+                in request,
+                profileHash,
+                resultBuffer.CoreResult,
+                receiver,
+                priority);
+        }
+
+        /// <summary>
+        /// Cancels a pending scheduled path request identified by <paramref name="ticket"/> in <c>O(1)</c>
+        /// with strictly 0 B GC.
+        /// </summary>
+        /// <param name="ticket">Ticket returned by <c>EnqueuePathRequest</c>.</param>
+        /// <returns><c>true</c> if the request was pending and cancelled; otherwise <c>false</c>.</returns>
+        public bool CancelPathRequest(PathRequestTicket ticket)
+        {
+            return _scheduler != null && _scheduler.CancelRequest(ticket);
+        }
+
+        /// <summary>
+        /// Cancels any pending scheduled path request owned by <paramref name="requesterId"/> in <c>O(1)</c>
+        /// with strictly 0 B GC.
+        /// </summary>
+        /// <param name="requesterId">Non-zero requester key passed to <c>EnqueuePathRequest</c>.</param>
+        /// <returns><c>true</c> if a pending request was found and cancelled; otherwise <c>false</c>.</returns>
+        public bool CancelPathRequestsForRequester(int requesterId)
+        {
+            return _scheduler != null && _scheduler.CancelRequestsForRequester(requesterId);
+        }
+
+        /// <summary>
+        /// Immediately processes up to <paramref name="maxRequests"/> pending scheduled path requests within
+        /// an optional soft wall-clock budget (strictly 0 B GC after warmup).
+        /// </summary>
+        /// <param name="maxRequests">
+        /// Maximum requests to execute, or <c>&lt;= 0</c> to use <see cref="EffectiveMaxRequestsPerFrame"/>.
+        /// </param>
+        /// <param name="maxMilliseconds">
+        /// Soft time budget in milliseconds, or <c>&lt; 0</c> to use <see cref="EffectiveMaxBudgetMilliseconds"/>.
+        /// </param>
+        /// <returns>Number of path requests executed in this batch.</returns>
+        public int ProcessScheduledRequestsNow(int maxRequests = -1, double maxMilliseconds = -1.0)
+        {
+            if (_scheduler == null || _scheduler.PendingCount == 0)
+            {
+                return 0;
+            }
+
+            EnsureDynamicStateFlushedForCurrentFrame();
+            int effectiveMax = maxRequests > 0 ? maxRequests : EffectiveMaxRequestsPerFrame;
+            double effectiveBudget = maxMilliseconds >= 0.0 ? maxMilliseconds : EffectiveMaxBudgetMilliseconds;
+            return _scheduler.ProcessNextBatch(this, effectiveMax, effectiveBudget);
+        }
+
+        /// <summary>
+        /// Captures an immutable zero-GC telemetry snapshot of active agents, islands, dynamic bridges,
+        /// obstacles, topology version, estimated graph memory, and scheduler queues (see ADR-008 section 3.2.3).
+        /// </summary>
+        /// <returns>Immutable <see cref="NavigationWorldTelemetrySnapshot"/>.</returns>
+        public NavigationWorldTelemetrySnapshot CaptureTelemetrySnapshot()
+        {
+            int islands = 0;
+            int activeIslands = 0;
+            int bridges = 0;
+            int topologyVersion = 0;
+            long estimatedMemoryBytes = 0L;
+
+            for (int i = 0; i < _dynamicWorlds.Count; i++)
+            {
+                DynamicNavigationWorld world = _dynamicWorlds[i].World;
+                if (world == null)
+                {
+                    continue;
+                }
+
+                if (i == 0)
+                {
+                    islands = world.IslandCount;
+                    topologyVersion = world.WorldTopologyVersion;
+                    for (int k = 0; k < islands; k++)
+                    {
+                        if (world.GetIslandAt(k).IsActive)
+                        {
+                            activeIslands++;
+                        }
+                    }
+                }
+
+                bridges += world.DynamicBridgeCount;
+                estimatedMemoryBytes += world.EstimateMemoryBytes();
+            }
+
+            int obstacles = _resolvedObstacles.Count;
+            int activeObstacles = 0;
+            for (int i = 0; i < obstacles; i++)
+            {
+                NavigationObstacle2D obstacle = _resolvedObstacles[i];
+                if (obstacle != null && obstacle.EffectiveIsBlocking)
+                {
+                    activeObstacles++;
+                }
+            }
+
+            return new NavigationWorldTelemetrySnapshot(
+                executionMode: EffectiveExecutionMode,
+                activeAgents: NavigationAgent2D.ActiveAgents.Count,
+                islands: islands,
+                activeIslands: activeIslands,
+                bridges: bridges,
+                obstacles: obstacles,
+                activeObstacles: activeObstacles,
+                cachedProfileWorlds: _dynamicWorlds.Count,
+                worldTopologyVersion: topologyVersion,
+                estimatedMemoryBytes: estimatedMemoryBytes,
+                scheduler: SchedulerTelemetry);
+        }
+
+        /// <inheritdoc />
+        bool IPathWorldResolver.TryResolveDynamicWorld(BakeHash128 profileHash, out DynamicNavigationWorld world)
+        {
+            for (int i = 0; i < _dynamicWorlds.Count; i++)
+            {
+                DynamicWorldEntry entry = _dynamicWorlds[i];
+                if (entry.ProfileHash.Equals(profileHash) && entry.World.IslandCount > 0)
+                {
+                    world = entry.World;
+                    return true;
+                }
+            }
+
+            world = null;
+            return false;
+        }
+
+        private void ProcessScheduledPathRequests()
+        {
+            if (_scheduler == null || _scheduler.PendingCount == 0)
+            {
+                return;
+            }
+
+            EnsureDynamicStateFlushedForCurrentFrame();
+            _scheduler.ProcessNextBatch(this, EffectiveMaxRequestsPerFrame, EffectiveMaxBudgetMilliseconds);
+        }
+
+        private void EnsureSchedulerInitialized()
+        {
+            if (_scheduler != null)
+            {
+                return;
+            }
+
+            int initialCapacity = _settings != null
+                ? _settings.InitialSchedulerCapacity
+                : PathRequestScheduler.DefaultInitialCapacity;
+            _scheduler = new PathRequestScheduler(initialCapacity);
+        }
+
         private void WarmupInternal(in AgentProfile profile, BakeHash128 profileHash)
         {
+            EnsureSchedulerInitialized();
             EnsureResolvedSurfacesReady();
             EnsureResolvedObstaclesReady();
             DynamicWorldEntry entry = GetOrCreateDynamicWorldEntry(profile, profileHash);
@@ -965,7 +1265,9 @@ namespace PlatformNavigation2D.Unity.World
             int totalNodes = entry.World.TotalNodeCount;
             if (totalNodes > 0)
             {
-                _queryContext.EnsureCapacity(totalNodes + 16);
+                int warmCapacity = totalNodes + 16;
+                _queryContext.EnsureCapacity(warmCapacity);
+                _scheduler.Warmup(warmCapacity);
             }
         }
 
@@ -1533,13 +1835,14 @@ namespace PlatformNavigation2D.Unity.World
 
         private AgentProfile ResolveProfile(NavigationAgentType2D agentType)
         {
+            NavigationAreaCatalog2D effectiveCatalog = AreaCatalog;
             if (agentType != null)
             {
-                return agentType.ToCoreProfile(_areaCatalog);
+                return agentType.ToCoreProfile(effectiveCatalog);
             }
 
-            AreaCostTable catalogCosts = _areaCatalog != null
-                ? _areaCatalog.ToAreaCostTable()
+            AreaCostTable catalogCosts = effectiveCatalog != null
+                ? effectiveCatalog.ToAreaCostTable()
                 : AreaCostTable.Default;
 
             return ReferenceEquals(catalogCosts, AreaCostTable.Default)
@@ -1892,6 +2195,7 @@ namespace PlatformNavigation2D.Unity.World
 
         private void ClearInstanceState()
         {
+            _scheduler?.ClearPending();
             _dynamicWorlds.Clear();
             _sharedBakedGraphs.Clear();
             _resolvedSurfaces.Clear();

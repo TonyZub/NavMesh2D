@@ -18,6 +18,11 @@ namespace PlatformNavigation2D.Samples
         public const string PackageName = NavigationCoreInfo.PackageName;
 
         /// <summary>
+        /// Semantic package version demonstrated by these samples.
+        /// </summary>
+        public const string PackageVersion = NavigationCoreInfo.PackageVersion;
+
+        /// <summary>
         /// Name of the Unity integration assembly consumed by the samples via its public API.
         /// </summary>
         public const string UnityAssemblyName = NavigationUnityInfo.AssemblyName;
