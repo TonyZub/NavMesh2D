@@ -9,6 +9,7 @@
 - [Sprint2_Verification_Report.md](Sprint2_Verification_Report.md) — финальный отчёт верификации Sprint 2 DoD / M1.2 + M2 (73/73 EditMode/PlayMode тестов, Dijkstra-оракул, 6 Golden Scenes x 4 профиля, M2 Benchmark Baseline 0 B GC/query).
 - [Sprint3_Verification_Report.md](Sprint3_Verification_Report.md) — финальный отчёт верификации Sprint 3 DoD / M3 + `#13` Showcase (94/94 EditMode/PlayMode тестов, OffMeshLink/TraversalStateMachine, `InteractiveShowcase.unity`, M3 Benchmark 10/100 агентов `0 B GC/frame`).
 - [Sprint4_Verification_Report.md](Sprint4_Verification_Report.md) — финальный отчёт верификации Sprint 4 DoD / M4 Dynamic World (107/107 EditMode/PlayMode тестов, мульти-островной Dijkstra-оракул, `Golden_08_DynamicPlatformsAndDoors.unity`, M4 Benchmark `0 B GC` на Idle/DoorToggle/IslandMove/A*).
+- [ReleaseCandidate_0.1.0_Report.md](ReleaseCandidate_0.1.0_Report.md) — финальный сертификат приёмки Release Candidate `v0.1.0` / M5 (120/120 EditMode/PlayMode тестов, `PathRequestScheduler`, `Navigation2DWindow`, масштабирование `10/100/500/1000` агентов с `0 B GC/frame`, всплеск `500` запросов `Immediate` vs `Scheduled(32)` `12.71×` снижение пика, аудит `verify_package.py` PASS).
 - Связанные спецификации:
   - [PlatformNavigation2D_Development_Plan.md](../PlatformNavigation2D_Development_Plan.md) (разд. 10, 13, 14, 16)
   - [CodingStandards.md](../architecture/CodingStandards.md) (разд. 9 — стандарты тестов и бенчмарков)

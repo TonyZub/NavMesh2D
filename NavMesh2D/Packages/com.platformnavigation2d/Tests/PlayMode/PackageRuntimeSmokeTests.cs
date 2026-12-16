@@ -19,6 +19,7 @@ namespace PlatformNavigation2D.Tests.PlayMode
     public sealed class PackageRuntimeSmokeTests
     {
         private const string ExpectedPackageName = "com.platformnavigation2d";
+        private const string ExpectedPackageVersion = "0.1.0";
         private const string ExpectedCoreAssemblyName = "PlatformNavigation2D.Core";
         private const string ExpectedUnityAssemblyName = "PlatformNavigation2D.Unity";
         private const string TemporaryObjectName = "NavigationPlayModeSmokeHost";
@@ -42,11 +43,15 @@ namespace PlatformNavigation2D.Tests.PlayMode
         {
             string corePackageName = NavigationCoreInfo.PackageName;
             string unityPackageName = NavigationUnityInfo.PackageName;
+            string coreVersion = NavigationCoreInfo.PackageVersion;
+            string unityVersion = NavigationUnityInfo.PackageVersion;
             string coreAssemblyName = NavigationCoreInfo.AssemblyName;
             string unityAssemblyName = NavigationUnityInfo.AssemblyName;
 
             Assert.That(corePackageName, Is.EqualTo(ExpectedPackageName));
             Assert.That(unityPackageName, Is.EqualTo(corePackageName));
+            Assert.That(coreVersion, Is.EqualTo(ExpectedPackageVersion));
+            Assert.That(unityVersion, Is.EqualTo(ExpectedPackageVersion));
             Assert.That(coreAssemblyName, Is.EqualTo(ExpectedCoreAssemblyName));
             Assert.That(unityAssemblyName, Is.EqualTo(ExpectedUnityAssemblyName));
         }

@@ -19,6 +19,7 @@ namespace PlatformNavigation2D.Tests.EditMode
     public sealed class PackageAssemblySmokeTests
     {
         private const string ExpectedPackageName = "com.platformnavigation2d";
+        private const string ExpectedPackageVersion = "0.1.0";
         private const string CoreAssemblyName = "PlatformNavigation2D.Core";
         private const string UnityAssemblyName = "PlatformNavigation2D.Unity";
         private const string EditorAssemblyName = "PlatformNavigation2D.Editor";
@@ -33,7 +34,7 @@ namespace PlatformNavigation2D.Tests.EditMode
             string assemblyName = NavigationCoreInfo.AssemblyName;
 
             Assert.That(packageName, Is.EqualTo(ExpectedPackageName));
-            Assert.That(packageVersion, Is.Not.Null.And.Not.Empty);
+            Assert.That(packageVersion, Is.EqualTo(ExpectedPackageVersion));
             Assert.That(assemblyName, Is.EqualTo(CoreAssemblyName));
         }
 
