@@ -86,6 +86,7 @@ namespace PlatformNavigation2D.Core.Serialization
         /// <param name="normalizationOptions">Normalization options used to generate <paramref name="spans"/>.</param>
         /// <param name="diagnosticCount">Number of diagnostics emitted during baking.</param>
         /// <param name="graphVariants">Optional per-profile baked graph variants.</param>
+        /// <param name="isLocalSpace">Whether the baked spans and graph variants are stored in island-local space.</param>
         /// <returns>A validated <see cref="BakedSurfaceData"/> instance stamped with <see cref="BakeFormatVersion.Current"/>.</returns>
         public static BakedSurfaceData Create(
             ReadOnlySpan<DirectedSurfaceSpan> spans,
@@ -94,7 +95,8 @@ namespace PlatformNavigation2D.Core.Serialization
             Vector2 gravityDirection,
             in ContourNormalizationOptions normalizationOptions,
             int diagnosticCount = 0,
-            ReadOnlySpan<BakedGraphVariantData> graphVariants = default)
+            ReadOnlySpan<BakedGraphVariantData> graphVariants = default,
+            bool isLocalSpace = false)
         {
             SerializedSurfaceSpan[] serializedSpans = spans.Length > 0
                 ? new SerializedSurfaceSpan[spans.Length]
@@ -135,7 +137,8 @@ namespace PlatformNavigation2D.Core.Serialization
                 unitGravity,
                 serializedOptions,
                 serializedSpans,
-                variantArray);
+                variantArray,
+                isLocalSpace);
 
             var header = new BakedSurfaceHeader(
                 BakeFormatVersion.Current,
@@ -147,7 +150,8 @@ namespace PlatformNavigation2D.Core.Serialization
                 contourCount,
                 serializedSpans.Length,
                 safeDiagnosticCount,
-                worldBounds);
+                worldBounds,
+                isLocalSpace);
 
             return new BakedSurfaceData(header, serializedSpans, sourceArray, variantArray);
         }
@@ -162,6 +166,7 @@ namespace PlatformNavigation2D.Core.Serialization
         /// <param name="normalizationOptions">Normalization options used to generate <paramref name="spans"/>.</param>
         /// <param name="diagnosticCount">Number of diagnostics emitted during baking.</param>
         /// <param name="graphVariants">Optional per-profile baked graph variants.</param>
+        /// <param name="isLocalSpace">Whether the baked spans and graph variants are stored in island-local space.</param>
         /// <returns>A validated <see cref="BakedSurfaceData"/> instance stamped with <see cref="BakeFormatVersion.Current"/>.</returns>
         public static BakedSurfaceData CreateFromLists(
             IReadOnlyList<DirectedSurfaceSpan> spans,
@@ -170,7 +175,8 @@ namespace PlatformNavigation2D.Core.Serialization
             Vector2 gravityDirection,
             in ContourNormalizationOptions normalizationOptions,
             int diagnosticCount = 0,
-            IReadOnlyList<BakedGraphVariantData> graphVariants = null)
+            IReadOnlyList<BakedGraphVariantData> graphVariants = null,
+            bool isLocalSpace = false)
         {
             DirectedSurfaceSpan[] spanArray = CopyListToArray(spans);
             BakedSourceRecord[] sourceArray = CopyListToArray(sources);
@@ -183,7 +189,8 @@ namespace PlatformNavigation2D.Core.Serialization
                 gravityDirection,
                 normalizationOptions,
                 diagnosticCount,
-                variantArray);
+                variantArray,
+                isLocalSpace);
         }
 
         /// <summary>

@@ -23,6 +23,7 @@ namespace PlatformNavigation2D.Core.Serialization
         [SerializeField] private int _spanCount;
         [SerializeField] private int _diagnosticCount;
         [SerializeField] private Rect _worldBounds;
+        [SerializeField] private bool _isLocalSpace;
 
         /// <summary>
         /// Schema format version written when this bake was generated (<see cref="BakeFormatVersion.Current"/>).
@@ -70,9 +71,16 @@ namespace PlatformNavigation2D.Core.Serialization
         public int DiagnosticCount => _diagnosticCount;
 
         /// <summary>
-        /// Tight 2D world-space AABB enclosing all baked spans (or <see cref="Rect.zero"/> if empty).
+        /// Tight 2D AABB enclosing all baked spans in target graph space (or <see cref="Rect.zero"/> if empty).
         /// </summary>
         public Rect WorldBounds => _worldBounds;
+
+        /// <summary>
+        /// Indicates whether the baked spans and graph variants are stored in island-local space
+        /// (<c>SurfaceMobility.DynamicIsland</c>) rather than static world space (see ADR-007 section 3.1.1).
+        /// Defaults to <c>false</c> for backwards compatibility with M1-M3 static bake assets.
+        /// </summary>
+        public bool IsLocalSpace => _isLocalSpace;
 
         /// <summary>
         /// Initializes a new <see cref="BakedSurfaceHeader"/>.
@@ -86,7 +94,8 @@ namespace PlatformNavigation2D.Core.Serialization
         /// <param name="contourCount">Number of normalized contours.</param>
         /// <param name="spanCount">Number of baked spans.</param>
         /// <param name="diagnosticCount">Number of bake-time diagnostics.</param>
-        /// <param name="worldBounds">Tight world-space bounds of baked spans.</param>
+        /// <param name="worldBounds">Tight bounds of baked spans in target graph space.</param>
+        /// <param name="isLocalSpace">Whether the baked payload is stored in island-local space (<c>false</c> for static world).</param>
         public BakedSurfaceHeader(
             int formatVersion,
             BakeHash128 sourceInputHash,
@@ -97,7 +106,8 @@ namespace PlatformNavigation2D.Core.Serialization
             int contourCount,
             int spanCount,
             int diagnosticCount,
-            Rect worldBounds)
+            Rect worldBounds,
+            bool isLocalSpace = false)
         {
             _formatVersion = formatVersion;
             _sourceInputHash = sourceInputHash;
@@ -109,6 +119,7 @@ namespace PlatformNavigation2D.Core.Serialization
             _spanCount = spanCount;
             _diagnosticCount = diagnosticCount;
             _worldBounds = worldBounds;
+            _isLocalSpace = isLocalSpace;
         }
 
         /// <inheritdoc />
@@ -123,7 +134,8 @@ namespace PlatformNavigation2D.Core.Serialization
                 && _contourCount == other._contourCount
                 && _spanCount == other._spanCount
                 && _diagnosticCount == other._diagnosticCount
-                && _worldBounds.Equals(other._worldBounds);
+                && _worldBounds.Equals(other._worldBounds)
+                && _isLocalSpace == other._isLocalSpace;
         }
 
         /// <inheritdoc />
@@ -146,6 +158,7 @@ namespace PlatformNavigation2D.Core.Serialization
             hash.Add(_spanCount);
             hash.Add(_diagnosticCount);
             hash.Add(_worldBounds);
+            hash.Add(_isLocalSpace);
             return hash.ToHashCode();
         }
     }

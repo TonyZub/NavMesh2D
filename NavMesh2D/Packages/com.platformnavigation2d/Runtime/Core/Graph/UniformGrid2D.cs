@@ -300,6 +300,276 @@ namespace PlatformNavigation2D.Core.Graph
 
         internal int[] RawSubspanIndices => _subspanIndices;
 
+        internal bool TryFindNearestSurfacePointFiltered(
+            DirectedSurfaceSpan[] spans,
+            WalkableSubspan[] subspans,
+            Vector2 localQueryPoint,
+            float maxDistance,
+            int areaMask,
+            bool[] subspanRotationValid,
+            ushort[] subspanBlockCounts,
+            in IslandTransform2D islandTransform,
+            DynamicNavigationWorld obstacleWorld,
+            out SurfacePoint projection)
+        {
+            projection = SurfacePoint.Invalid;
+
+            if (spans == null || subspans == null || subspans.Length == 0
+                || Columns <= 0 || Rows <= 0 || areaMask == 0
+                || float.IsNaN(localQueryPoint.x) || float.IsInfinity(localQueryPoint.x)
+                || float.IsNaN(localQueryPoint.y) || float.IsInfinity(localQueryPoint.y)
+                || float.IsNaN(maxDistance) || maxDistance < 0f)
+            {
+                return false;
+            }
+
+            float maxDistanceSquared = float.IsInfinity(maxDistance) ? float.MaxValue : maxDistance * maxDistance;
+            if (DistancePointToRectSquared(localQueryPoint, Bounds) > maxDistanceSquared)
+            {
+                return false;
+            }
+
+            int centerCol = ClampColumn(Mathf.FloorToInt((localQueryPoint.x - Bounds.xMin) / CellSize));
+            int centerRow = ClampRow(Mathf.FloorToInt((localQueryPoint.y - Bounds.yMin) / CellSize));
+
+            bool found = false;
+            float bestDistanceSquared = maxDistanceSquared;
+            int bestSubspanId = int.MaxValue;
+            float bestParametricT = 0f;
+            Vector2 bestPosition = Vector2.zero;
+
+            int maxColRing = Mathf.Max(centerCol, (Columns - 1) - centerCol);
+            int maxRowRing = Mathf.Max(centerRow, (Rows - 1) - centerRow);
+            int maxPossibleRing = Mathf.Max(maxColRing, maxRowRing);
+
+            for (int ring = 0; ring <= maxPossibleRing; ring++)
+            {
+                float searchRadius = bestDistanceSquared < float.MaxValue
+                    ? Mathf.Sqrt(bestDistanceSquared)
+                    : float.PositiveInfinity;
+
+                ComputeReachableCellWindow(
+                    localQueryPoint,
+                    searchRadius,
+                    out int reachMinCol,
+                    out int reachMaxCol,
+                    out int reachMinRow,
+                    out int reachMaxRow);
+
+                if (!RingIntersectsWindow(centerCol, centerRow, ring, reachMinCol, reachMaxCol, reachMinRow, reachMaxRow))
+                {
+                    if (ring > 0)
+                    {
+                        break;
+                    }
+
+                    continue;
+                }
+
+                EvaluateRingFiltered(
+                    spans,
+                    subspans,
+                    localQueryPoint,
+                    areaMask,
+                    subspanRotationValid,
+                    subspanBlockCounts,
+                    islandTransform,
+                    obstacleWorld,
+                    centerCol,
+                    centerRow,
+                    ring,
+                    reachMinCol,
+                    reachMaxCol,
+                    reachMinRow,
+                    reachMaxRow,
+                    ref found,
+                    ref bestDistanceSquared,
+                    ref bestSubspanId,
+                    ref bestParametricT,
+                    ref bestPosition);
+            }
+
+            if (!found)
+            {
+                return false;
+            }
+
+            WalkableSubspan bestSubspan = subspans[bestSubspanId];
+            DirectedSurfaceSpan bestSpan = spans[bestSubspan.SpanId];
+            projection = new SurfacePoint(
+                bestSubspan.SpanId,
+                bestSubspan.Id,
+                bestParametricT,
+                bestPosition,
+                bestSpan.OutwardNormal,
+                bestSubspan.AreaId,
+                Mathf.Sqrt(bestDistanceSquared));
+            return true;
+        }
+
+        private void EvaluateRingFiltered(
+            DirectedSurfaceSpan[] spans,
+            WalkableSubspan[] subspans,
+            Vector2 localQueryPoint,
+            int areaMask,
+            bool[] subspanRotationValid,
+            ushort[] subspanBlockCounts,
+            in IslandTransform2D islandTransform,
+            DynamicNavigationWorld obstacleWorld,
+            int centerCol,
+            int centerRow,
+            int ring,
+            int reachMinCol,
+            int reachMaxCol,
+            int reachMinRow,
+            int reachMaxRow,
+            ref bool found,
+            ref float bestDistanceSquared,
+            ref int bestSubspanId,
+            ref float bestParametricT,
+            ref Vector2 bestPosition)
+        {
+            if (ring == 0)
+            {
+                EvaluateCellFiltered(
+                    spans, subspans, localQueryPoint, areaMask,
+                    subspanRotationValid, subspanBlockCounts, islandTransform, obstacleWorld,
+                    centerCol, centerRow,
+                    ref found, ref bestDistanceSquared, ref bestSubspanId, ref bestParametricT, ref bestPosition);
+                return;
+            }
+
+            int minCol = Mathf.Max(centerCol - ring, reachMinCol);
+            int maxCol = Mathf.Min(centerCol + ring, reachMaxCol);
+            int topRow = centerRow + ring;
+            int bottomRow = centerRow - ring;
+
+            if (bottomRow >= reachMinRow && bottomRow <= reachMaxRow)
+            {
+                for (int col = minCol; col <= maxCol; col++)
+                {
+                    EvaluateCellFiltered(
+                        spans, subspans, localQueryPoint, areaMask,
+                        subspanRotationValid, subspanBlockCounts, islandTransform, obstacleWorld,
+                        col, bottomRow,
+                        ref found, ref bestDistanceSquared, ref bestSubspanId, ref bestParametricT, ref bestPosition);
+                }
+            }
+
+            if (topRow >= reachMinRow && topRow <= reachMaxRow)
+            {
+                for (int col = minCol; col <= maxCol; col++)
+                {
+                    EvaluateCellFiltered(
+                        spans, subspans, localQueryPoint, areaMask,
+                        subspanRotationValid, subspanBlockCounts, islandTransform, obstacleWorld,
+                        col, topRow,
+                        ref found, ref bestDistanceSquared, ref bestSubspanId, ref bestParametricT, ref bestPosition);
+                }
+            }
+
+            int innerMinRow = Mathf.Max(bottomRow + 1, reachMinRow);
+            int innerMaxRow = Mathf.Min(topRow - 1, reachMaxRow);
+            int leftCol = centerCol - ring;
+            int rightCol = centerCol + ring;
+
+            if (leftCol >= reachMinCol && leftCol <= reachMaxCol)
+            {
+                for (int row = innerMinRow; row <= innerMaxRow; row++)
+                {
+                    EvaluateCellFiltered(
+                        spans, subspans, localQueryPoint, areaMask,
+                        subspanRotationValid, subspanBlockCounts, islandTransform, obstacleWorld,
+                        leftCol, row,
+                        ref found, ref bestDistanceSquared, ref bestSubspanId, ref bestParametricT, ref bestPosition);
+                }
+            }
+
+            if (rightCol >= reachMinCol && rightCol <= reachMaxCol)
+            {
+                for (int row = innerMinRow; row <= innerMaxRow; row++)
+                {
+                    EvaluateCellFiltered(
+                        spans, subspans, localQueryPoint, areaMask,
+                        subspanRotationValid, subspanBlockCounts, islandTransform, obstacleWorld,
+                        rightCol, row,
+                        ref found, ref bestDistanceSquared, ref bestSubspanId, ref bestParametricT, ref bestPosition);
+                }
+            }
+        }
+
+        private void EvaluateCellFiltered(
+            DirectedSurfaceSpan[] spans,
+            WalkableSubspan[] subspans,
+            Vector2 localQueryPoint,
+            int areaMask,
+            bool[] subspanRotationValid,
+            ushort[] subspanBlockCounts,
+            in IslandTransform2D islandTransform,
+            DynamicNavigationWorld obstacleWorld,
+            int col,
+            int row,
+            ref bool found,
+            ref float bestDistanceSquared,
+            ref int bestSubspanId,
+            ref float bestParametricT,
+            ref Vector2 bestPosition)
+        {
+            int cellIndex = (row * Columns) + col;
+            int start = _cellOffsets[cellIndex];
+            int end = _cellOffsets[cellIndex + 1];
+
+            for (int i = start; i < end; i++)
+            {
+                int subspanId = _subspanIndices[i];
+                if (subspanRotationValid != null && !subspanRotationValid[subspanId])
+                {
+                    continue;
+                }
+
+                WalkableSubspan subspan = subspans[subspanId];
+                if ((areaMask & (1 << subspan.AreaId)) == 0)
+                {
+                    continue;
+                }
+
+                DirectedSurfaceSpan span = spans[subspan.SpanId];
+                Vector2 segStart = span.EvaluatePoint(subspan.StartT);
+                Vector2 segEnd = span.EvaluatePoint(subspan.EndT);
+
+                float localT = ProjectOntoSegment(localQueryPoint, segStart, segEnd, out Vector2 closestPoint);
+                float distanceSquared = (localQueryPoint - closestPoint).sqrMagnitude;
+
+                bool isStrictlyCloser = distanceSquared < bestDistanceSquared - DistanceTieBreakEpsilon;
+                bool isTieBetter = found
+                    && Mathf.Abs(distanceSquared - bestDistanceSquared) <= DistanceTieBreakEpsilon
+                    && subspan.Id < bestSubspanId;
+                bool isFirstWithinMax = !found && distanceSquared <= bestDistanceSquared;
+
+                if (!(isStrictlyCloser || isTieBetter || isFirstWithinMax))
+                {
+                    continue;
+                }
+
+                if (obstacleWorld != null
+                    && subspanBlockCounts != null
+                    && subspanBlockCounts[subspanId] > 0)
+                {
+                    Vector2 worldPoint = islandTransform.LocalToWorldPoint(closestPoint);
+                    if (obstacleWorld.IsPointBlockedByActiveObstacle(worldPoint, subspan.AreaId))
+                    {
+                        continue;
+                    }
+                }
+
+                found = true;
+                bestDistanceSquared = distanceSquared;
+                bestSubspanId = subspan.Id;
+                bestParametricT = subspan.StartT + ((subspan.EndT - subspan.StartT) * localT);
+                bestPosition = closestPoint;
+            }
+        }
+
         private void EvaluateRing(
             DirectedSurfaceSpan[] spans,
             WalkableSubspan[] subspans,

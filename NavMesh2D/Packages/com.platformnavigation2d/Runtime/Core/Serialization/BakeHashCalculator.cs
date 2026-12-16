@@ -28,6 +28,7 @@ namespace PlatformNavigation2D.Core.Serialization
         private const byte SourceTagEdge = 3;
         private const byte SourceTagOffMeshLink = 4;
         private const uint OffMeshLinkBlockMagic = 0x4C494E4BU;
+        private const uint LocalSpaceBlockMagic = 0x4C4F434CU;
 
         /// <summary>
         /// Computes a deterministic 128-bit input hash for span-backed geometry sources and bake settings.
@@ -39,6 +40,7 @@ namespace PlatformNavigation2D.Core.Serialization
         /// <param name="normalizationOptions">Contour normalization tolerances.</param>
         /// <param name="gravityDirection">Global gravity vector in world space (normalized internally).</param>
         /// <param name="profileHashes">Optional agent profile digests (order-independent).</param>
+        /// <param name="isLocalSpace">Whether sources were extracted in island-local space (<c>false</c> preserves Sprint 2-3 hashes bitwise).</param>
         /// <returns>Deterministic 128-bit <see cref="BakeHash128"/> independent of <c>SourceId</c> and input order.</returns>
         public static BakeHash128 ComputeSourceInputHash(
             ReadOnlySpan<RawBoxSource2D> boxes,
@@ -47,7 +49,8 @@ namespace PlatformNavigation2D.Core.Serialization
             in GeometryExtractionFilter filter,
             in ContourNormalizationOptions normalizationOptions,
             Vector2 gravityDirection,
-            ReadOnlySpan<BakeHash128> profileHashes = default)
+            ReadOnlySpan<BakeHash128> profileHashes = default,
+            bool isLocalSpace = false)
         {
             return ComputeSourceInputHash(
                 boxes,
@@ -57,7 +60,8 @@ namespace PlatformNavigation2D.Core.Serialization
                 filter,
                 normalizationOptions,
                 gravityDirection,
-                profileHashes);
+                profileHashes,
+                isLocalSpace);
         }
 
         /// <summary>
@@ -71,9 +75,10 @@ namespace PlatformNavigation2D.Core.Serialization
         /// <param name="normalizationOptions">Contour normalization tolerances.</param>
         /// <param name="gravityDirection">Global gravity vector in world space (normalized internally).</param>
         /// <param name="profileHashes">Optional agent profile digests (order-independent).</param>
+        /// <param name="isLocalSpace">Whether sources were extracted in island-local space (<c>false</c> preserves Sprint 2-3 hashes bitwise).</param>
         /// <returns>
         /// Deterministic 128-bit <see cref="BakeHash128"/> independent of <c>SourceId</c> and input order;
-        /// bitwise identical to Sprint 2 hashes when <paramref name="links"/> is empty (see ADR-006).
+        /// bitwise identical to Sprint 2-3 hashes when <paramref name="links"/> is empty and <paramref name="isLocalSpace"/> is <c>false</c> (see ADR-006, ADR-007).
         /// </returns>
         public static BakeHash128 ComputeSourceInputHash(
             ReadOnlySpan<RawBoxSource2D> boxes,
@@ -83,7 +88,8 @@ namespace PlatformNavigation2D.Core.Serialization
             in GeometryExtractionFilter filter,
             in ContourNormalizationOptions normalizationOptions,
             Vector2 gravityDirection,
-            ReadOnlySpan<BakeHash128> profileHashes = default)
+            ReadOnlySpan<BakeHash128> profileHashes = default,
+            bool isLocalSpace = false)
         {
             HashStream128 stream = HashStream128.Create();
             WriteSourceHeader(ref stream, filter, normalizationOptions, gravityDirection, profileHashes);
@@ -112,6 +118,13 @@ namespace PlatformNavigation2D.Core.Serialization
                 WriteOffMeshLinkSourceHashes(ref stream, links);
             }
 
+            // Append local-space tag only when true so Sprint 2-3 static hashes remain bitwise identical (ADR-007).
+            if (isLocalSpace)
+            {
+                stream.WriteUInt32(LocalSpaceBlockMagic);
+                stream.WriteBool(true);
+            }
+
             return stream.FinalizeHash();
         }
 
@@ -126,6 +139,7 @@ namespace PlatformNavigation2D.Core.Serialization
         /// <param name="normalizationOptions">Contour normalization tolerances.</param>
         /// <param name="gravityDirection">Global gravity vector in world space (normalized internally).</param>
         /// <param name="profileHashes">Optional agent profile digests (order-independent).</param>
+        /// <param name="isLocalSpace">Whether sources were extracted in island-local space (<c>false</c> preserves Sprint 2-3 hashes bitwise).</param>
         /// <returns>Deterministic 128-bit <see cref="BakeHash128"/> independent of <c>SourceId</c> and input order.</returns>
         public static BakeHash128 ComputeSourceInputHashFromLists(
             IReadOnlyList<RawBoxSource2D> boxes,
@@ -134,7 +148,8 @@ namespace PlatformNavigation2D.Core.Serialization
             in GeometryExtractionFilter filter,
             in ContourNormalizationOptions normalizationOptions,
             Vector2 gravityDirection,
-            ReadOnlySpan<BakeHash128> profileHashes = default)
+            ReadOnlySpan<BakeHash128> profileHashes = default,
+            bool isLocalSpace = false)
         {
             return ComputeSourceInputHashFromLists(
                 boxes,
@@ -144,7 +159,8 @@ namespace PlatformNavigation2D.Core.Serialization
                 filter,
                 normalizationOptions,
                 gravityDirection,
-                profileHashes);
+                profileHashes,
+                isLocalSpace);
         }
 
         /// <summary>
@@ -159,9 +175,10 @@ namespace PlatformNavigation2D.Core.Serialization
         /// <param name="normalizationOptions">Contour normalization tolerances.</param>
         /// <param name="gravityDirection">Global gravity vector in world space (normalized internally).</param>
         /// <param name="profileHashes">Optional agent profile digests (order-independent).</param>
+        /// <param name="isLocalSpace">Whether sources were extracted in island-local space (<c>false</c> preserves Sprint 2-3 hashes bitwise).</param>
         /// <returns>
         /// Deterministic 128-bit <see cref="BakeHash128"/> independent of <c>SourceId</c> and input order;
-        /// bitwise identical to Sprint 2 hashes when <paramref name="links"/> is null or empty (see ADR-006).
+        /// bitwise identical to Sprint 2-3 hashes when <paramref name="links"/> is null or empty and <paramref name="isLocalSpace"/> is <c>false</c> (see ADR-006, ADR-007).
         /// </returns>
         public static BakeHash128 ComputeSourceInputHashFromLists(
             IReadOnlyList<RawBoxSource2D> boxes,
@@ -171,7 +188,8 @@ namespace PlatformNavigation2D.Core.Serialization
             in GeometryExtractionFilter filter,
             in ContourNormalizationOptions normalizationOptions,
             Vector2 gravityDirection,
-            ReadOnlySpan<BakeHash128> profileHashes = default)
+            ReadOnlySpan<BakeHash128> profileHashes = default,
+            bool isLocalSpace = false)
         {
             HashStream128 stream = HashStream128.Create();
             WriteSourceHeader(ref stream, filter, normalizationOptions, gravityDirection, profileHashes);
@@ -201,6 +219,12 @@ namespace PlatformNavigation2D.Core.Serialization
             if (links != null && links.Count > 0)
             {
                 WriteOffMeshLinkListHashes(ref stream, links);
+            }
+
+            if (isLocalSpace)
+            {
+                stream.WriteUInt32(LocalSpaceBlockMagic);
+                stream.WriteBool(true);
             }
 
             return stream.FinalizeHash();
@@ -274,7 +298,8 @@ namespace PlatformNavigation2D.Core.Serialization
                 header.GravityDirection,
                 header.NormalizationOptions,
                 spans,
-                variants);
+                variants,
+                header.IsLocalSpace);
         }
 
         internal static BakeHash128 ComputeContentHash(
@@ -282,7 +307,8 @@ namespace PlatformNavigation2D.Core.Serialization
             Vector2 gravityDirection,
             in SerializedNormalizationOptions normalizationOptions,
             ReadOnlySpan<SerializedSurfaceSpan> spans,
-            ReadOnlySpan<BakedGraphVariantData> graphVariants)
+            ReadOnlySpan<BakedGraphVariantData> graphVariants,
+            bool isLocalSpace = false)
         {
             HashStream128 stream = HashStream128.Create();
             stream.WriteInt32(formatVersion);
@@ -321,6 +347,12 @@ namespace PlatformNavigation2D.Core.Serialization
                 stream.WriteHash(variant.ProfileHash);
                 stream.WriteString(variant.ProfileName);
                 WriteGraphVariantPayload(ref stream, variant);
+            }
+
+            if (isLocalSpace)
+            {
+                stream.WriteUInt32(LocalSpaceBlockMagic);
+                stream.WriteBool(true);
             }
 
             return stream.FinalizeHash();
