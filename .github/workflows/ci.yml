@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_unity_tests:
+        description: "Run Unity 6 EditMode and PlayMode tests (requires UNITY_LICENSE secret)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package-and-standards-audit:
+    name: Package & Standards Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Audit UPM package, asmdef DAG, CodingStandards, .meta, and Samples sync
+        run: python3 .github/scripts/verify_package.py
+
+      - name: Validate ai-crew configuration (crew check)
+        run: python3 .claude/crew/bin/crew check
+
+      - name: Run ai-crew harness and project rules tests (crew test)
+        run: python3 .claude/crew/bin/crew test
+
+      - name: Scan repository for secrets (crew scan-secrets)
+        run: python3 .claude/crew/bin/crew scan-secrets
+
+  unity-tests:
+    name: Unity 6 Tests (${{ matrix.testMode }})
+    needs: package-and-standards-audit
+    # Enabled opt-in via repository variable ENABLE_UNITY_CI=true (or manual workflow_dispatch)
+    # so public forks without UNITY_LICENSE remain green instead of failing on license activation.
+    if: ${{ vars.ENABLE_UNITY_CI == 'true' || (github.event_name == 'workflow_dispatch' && inputs.run_unity_tests) }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        testMode:
+          - editmode
+          - playmode
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: NavMesh2D/Library
+          key: Library-NavMesh2D-6000.3.10f1-${{ matrix.testMode }}-${{ hashFiles('NavMesh2D/Packages/manifest.json', 'NavMesh2D/Packages/packages-lock.json', 'NavMesh2D/Packages/com.platformnavigation2d/package.json') }}
+          restore-keys: |
+            Library-NavMesh2D-6000.3.10f1-${{ matrix.testMode }}-
+            Library-NavMesh2D-6000.3.10f1-
+
+      - name: Run Unity ${{ matrix.testMode }} tests
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          unityVersion: 6000.3.10f1
+          projectPath: NavMesh2D
+          testMode: ${{ matrix.testMode }}
+          artifactsPath: test-results-${{ matrix.testMode }}
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-${{ matrix.testMode }}-results
+          path: test-results-${{ matrix.testMode }}
+          if-no-files-found: warn
