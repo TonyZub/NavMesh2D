@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Tony. Licensed under the MIT License.
 // Package: com.platformnavigation2d
-// Purpose: Coordinates Scene View callbacks and geometry/graph/link cache invalidation for debug gizmos.
+// Purpose: Coordinates Scene View callbacks and geometry/graph/link/dynamic cache invalidation for gizmos.
 
 using System;
 using System.Collections.Generic;
@@ -12,13 +12,15 @@ using PlatformNavigation2D.Core.Geometry;
 using PlatformNavigation2D.Core.Graph;
 using PlatformNavigation2D.Core.Profiles;
 using PlatformNavigation2D.Unity.Components;
+using PlatformNavigation2D.Unity.World;
 
 namespace PlatformNavigation2D.Editor.Debug
 {
     /// <summary>
     /// Automatically hooks into <see cref="SceneView.duringSceneGui"/> to render diagnostic
     /// <see cref="DirectedSurfaceSpan"/>, <see cref="SurfaceGraph"/>, <see cref="NavigationLink2D"/>,
-    /// and runtime <see cref="NavigationAgent2D"/> gizmos.
+    /// <see cref="NavigationObstacle2D"/>, <see cref="DynamicBridgeEdge"/>, and runtime
+    /// <see cref="NavigationAgent2D"/> gizmos.
     /// </summary>
     [InitializeOnLoad]
     internal static class NavigationSurfaceSceneDrawer
@@ -26,6 +28,8 @@ namespace PlatformNavigation2D.Editor.Debug
         private static readonly SurfaceDebugGeometryCache GeometryCache = new SurfaceDebugGeometryCache();
         private static readonly List<NavigationSurface2D> SceneSurfaces = new List<NavigationSurface2D>(16);
         private static readonly List<NavigationLink2D> SceneLinks = new List<NavigationLink2D>(32);
+        private static readonly List<NavigationObstacle2D> SceneObstacles = new List<NavigationObstacle2D>(16);
+        private static readonly List<NavigationWorld2D> SceneWorlds = new List<NavigationWorld2D>(4);
         private static readonly HashSet<int> DrawnBakedLinkSourceIds = new HashSet<int>();
 
         private static bool _isSceneCacheDirty = true;
@@ -116,12 +120,23 @@ namespace PlatformNavigation2D.Editor.Debug
                     continue;
                 }
 
-                if (graph.TryFindNearestSurfacePoint(worldPoint, bestDistance, AgentProfile.AllAreasMask, out SurfacePoint hit))
+                IslandTransform2D islandTransform = surface.GetCurrentIslandTransform();
+                Vector2 localQuery = islandTransform.WorldToLocalPoint(worldPoint);
+                if (graph.TryFindNearestSurfacePoint(localQuery, bestDistance, AgentProfile.AllAreasMask, out SurfacePoint localHit))
                 {
-                    if (!foundAny || hit.Distance < bestDistance)
+                    if (!foundAny || localHit.Distance < bestDistance)
                     {
-                        bestProjection = hit;
-                        bestDistance = hit.Distance;
+                        Vector2 worldPos = islandTransform.LocalToWorldPoint(localHit.Position);
+                        Vector2 worldNormal = islandTransform.LocalToWorldDirection(localHit.OutwardNormal);
+                        bestProjection = new SurfacePoint(
+                            localHit.SpanId,
+                            localHit.SubspanId,
+                            localHit.ParametricT,
+                            worldPos,
+                            worldNormal,
+                            localHit.AreaId,
+                            localHit.Distance);
+                        bestDistance = localHit.Distance;
                         foundAny = true;
                     }
                 }
@@ -136,6 +151,7 @@ namespace PlatformNavigation2D.Editor.Debug
 
             SurfaceDebugSummary total = default;
             surfaceCount = 0;
+            int dynamicIslandCount = 0;
             bool hasSelectedSurface = HasAnySelectedSurface();
             isSelectionScoped = hasSelectedSurface;
 
@@ -149,6 +165,11 @@ namespace PlatformNavigation2D.Editor.Debug
                 if (!IsSurfaceDrawable(surface))
                 {
                     continue;
+                }
+
+                if (surface.IsDynamicIsland)
+                {
+                    dynamicIslandCount++;
                 }
 
                 if (hasSelectedSurface && !IsTransformSelected(surface.transform))
@@ -188,6 +209,8 @@ namespace PlatformNavigation2D.Editor.Debug
             int sceneLinkCount = CountDrawableSceneLinks();
             int effectiveLinkCount = Math.Max(total.LinkCount, sceneLinkCount);
             int activeAgentCount = NavigationAgent2D.ActiveAgents.Count;
+            CountObstacles(out int obstacleCount, out int blockingObstacleCount);
+            int dynamicBridgeCount = CountActiveDynamicBridges();
 
             return new SurfaceDebugSummary(
                 total.TotalSpans,
@@ -201,6 +224,10 @@ namespace PlatformNavigation2D.Editor.Debug
                 total.EdgeCount,
                 effectiveLinkCount,
                 activeAgentCount,
+                dynamicIslandCount,
+                obstacleCount,
+                blockingObstacleCount,
+                dynamicBridgeCount,
                 total.HasBakedGraph,
                 total.HasLivePreviewGraph);
         }
@@ -226,16 +253,19 @@ namespace PlatformNavigation2D.Editor.Debug
                 SurfaceRuntimeGizmoRenderer.DrawActiveAgents(
                     sceneView,
                     SurfaceDebugSettings.ShowOnlySelectedAgentRuntime);
+                DrawDynamicWorldOverlays(sceneView, drawBridges: true);
                 return;
             }
 
             if (mode == SurfaceDebugDisplayMode.Links)
             {
                 DrawLinksMode(sceneView);
+                DrawDynamicWorldOverlays(sceneView, drawBridges: true);
             }
             else
             {
                 DrawSurfacesForMode(mode, sceneView);
+                DrawDynamicWorldOverlays(sceneView, drawBridges: mode == SurfaceDebugDisplayMode.Graph);
             }
 
             // Always show selected agent paths in PlayMode even when inspecting Geometry/Graph/Links.
@@ -355,6 +385,16 @@ namespace PlatformNavigation2D.Editor.Debug
                 }
 
                 SurfaceSpanGizmoRenderer.DrawSurface(surface, spans, diagnostics, sceneView, isSelected);
+
+                if (surface.IsDynamicIsland && spans != null && spans.Count > 0)
+                {
+                    SurfaceDynamicGizmoRenderer.DrawIslandBoundsFrame(
+                        surface,
+                        ComputeLocalSpanBounds(spans),
+                        sceneView,
+                        isSelected);
+                }
+
                 return;
             }
 
@@ -379,6 +419,75 @@ namespace PlatformNavigation2D.Editor.Debug
                 mode,
                 sceneView,
                 isSelected);
+
+            if (surface.IsDynamicIsland)
+            {
+                SurfaceDynamicGizmoRenderer.DrawIslandBoundsFrame(
+                    surface,
+                    graph.WorldBounds,
+                    sceneView,
+                    isSelected);
+            }
+        }
+
+        private static void DrawDynamicWorldOverlays(SceneView sceneView, bool drawBridges)
+        {
+            NavigationSurface2D primary = GetPrimaryInspectedSurface();
+            AgentProfile activeProfile = SurfaceDebugSettings.ResolveEffectiveProfile(primary, out _, out _);
+
+            if (SurfaceDebugSettings.ShowObstacles)
+            {
+                bool showUnselected = SurfaceDebugSettings.ShowUnselectedSurfaces;
+                for (int i = 0; i < SceneObstacles.Count; i++)
+                {
+                    NavigationObstacle2D obstacle = SceneObstacles[i];
+                    if (obstacle == null || !obstacle.gameObject.scene.IsValid() || !obstacle.gameObject.activeInHierarchy)
+                    {
+                        continue;
+                    }
+
+                    bool isSelected = IsTransformSelected(obstacle.transform);
+                    if (!isSelected && !showUnselected)
+                    {
+                        continue;
+                    }
+
+                    SurfaceDynamicGizmoRenderer.DrawObstacle(
+                        obstacle,
+                        activeProfile.Radius,
+                        sceneView,
+                        isSelected);
+                }
+            }
+
+            if (drawBridges && SurfaceDebugSettings.ShowDynamicBridges)
+            {
+                DrawDynamicWorldBridges(activeProfile, sceneView);
+            }
+        }
+
+        private static void DrawDynamicWorldBridges(in AgentProfile activeProfile, SceneView sceneView)
+        {
+            for (int i = 0; i < SceneWorlds.Count; i++)
+            {
+                NavigationWorld2D world = SceneWorlds[i];
+                if (world == null || !world.isActiveAndEnabled || !world.gameObject.scene.IsValid())
+                {
+                    continue;
+                }
+
+                if (!world.TryGetDynamicWorld(activeProfile, out DynamicNavigationWorld dynamicWorld))
+                {
+                    continue;
+                }
+
+                float planeZ = world.transform.position.z;
+                SurfaceDynamicGizmoRenderer.DrawDynamicBridges(
+                    dynamicWorld,
+                    planeZ,
+                    sceneView,
+                    isSelected: true);
+            }
         }
 
         private static void HandleObjectChanges(ref ObjectChangeEventStream stream)
@@ -428,6 +537,8 @@ namespace PlatformNavigation2D.Editor.Debug
             _isSceneCacheDirty = false;
             SceneSurfaces.Clear();
             SceneLinks.Clear();
+            SceneObstacles.Clear();
+            SceneWorlds.Clear();
 
             NavigationSurface2D[] foundSurfaces = UnityEngine.Object.FindObjectsByType<NavigationSurface2D>(
                 FindObjectsInactive.Exclude,
@@ -443,6 +554,22 @@ namespace PlatformNavigation2D.Editor.Debug
             for (int i = 0; i < foundLinks.Length; i++)
             {
                 SceneLinks.Add(foundLinks[i]);
+            }
+
+            NavigationObstacle2D[] foundObstacles = UnityEngine.Object.FindObjectsByType<NavigationObstacle2D>(
+                FindObjectsInactive.Exclude,
+                FindObjectsSortMode.None);
+            for (int i = 0; i < foundObstacles.Length; i++)
+            {
+                SceneObstacles.Add(foundObstacles[i]);
+            }
+
+            NavigationWorld2D[] foundWorlds = UnityEngine.Object.FindObjectsByType<NavigationWorld2D>(
+                FindObjectsInactive.Exclude,
+                FindObjectsSortMode.None);
+            for (int i = 0; i < foundWorlds.Length; i++)
+            {
+                SceneWorlds.Add(foundWorlds[i]);
             }
 
             GeometryCache.PruneDestroyed();
@@ -461,6 +588,80 @@ namespace PlatformNavigation2D.Editor.Debug
             }
 
             return count;
+        }
+
+        private static void CountObstacles(out int totalCount, out int blockingCount)
+        {
+            totalCount = 0;
+            blockingCount = 0;
+
+            for (int i = 0; i < SceneObstacles.Count; i++)
+            {
+                NavigationObstacle2D obstacle = SceneObstacles[i];
+                if (obstacle == null || !obstacle.gameObject.scene.IsValid() || !obstacle.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                totalCount++;
+                if (obstacle.EffectiveIsBlocking)
+                {
+                    blockingCount++;
+                }
+            }
+        }
+
+        private static int CountActiveDynamicBridges()
+        {
+            if (SceneWorlds.Count == 0)
+            {
+                return 0;
+            }
+
+            NavigationSurface2D primary = GetPrimaryInspectedSurface();
+            AgentProfile profile = SurfaceDebugSettings.ResolveEffectiveProfile(primary, out _, out _);
+            int count = 0;
+
+            for (int i = 0; i < SceneWorlds.Count; i++)
+            {
+                NavigationWorld2D world = SceneWorlds[i];
+                if (world == null || !world.isActiveAndEnabled || !world.gameObject.scene.IsValid())
+                {
+                    continue;
+                }
+
+                if (!world.TryGetDynamicWorld(profile, out DynamicNavigationWorld dynamicWorld))
+                {
+                    continue;
+                }
+
+                ReadOnlySpan<DynamicBridgeEdge> bridges = dynamicWorld.DynamicBridgeEdges;
+                for (int b = 0; b < bridges.Length; b++)
+                {
+                    if (bridges[b].IsInterIsland)
+                    {
+                        count++;
+                    }
+                }
+            }
+
+            return count;
+        }
+
+        private static Rect ComputeLocalSpanBounds(IReadOnlyList<DirectedSurfaceSpan> spans)
+        {
+            Rect bounds = spans[0].Bounds;
+            for (int i = 1; i < spans.Count; i++)
+            {
+                Rect b = spans[i].Bounds;
+                bounds = Rect.MinMaxRect(
+                    Mathf.Min(bounds.xMin, b.xMin),
+                    Mathf.Min(bounds.yMin, b.yMin),
+                    Mathf.Max(bounds.xMax, b.xMax),
+                    Mathf.Max(bounds.yMax, b.yMax));
+            }
+
+            return bounds;
         }
 
         private static bool IsSurfaceDrawable(NavigationSurface2D surface)

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
 using PlatformNavigation2D.Core.Geometry;
+using PlatformNavigation2D.Core.Graph;
 using PlatformNavigation2D.Unity.Components;
 
 namespace PlatformNavigation2D.Editor.Debug
@@ -61,16 +62,17 @@ namespace PlatformNavigation2D.Editor.Debug
             Camera camera = sceneView.camera;
             float planeZ = surface.transform.position.z;
             Vector2 gravityDirection = surface.EffectiveGravityDirection;
+            IslandTransform2D islandTransform = surface.GetCurrentIslandTransform();
             Color previousColor = Handles.color;
 
             if (spans != null && spans.Count > 0)
             {
-                DrawSpans(spans, gravityDirection, planeZ, camera, isSelected);
+                DrawSpans(spans, islandTransform, gravityDirection, planeZ, camera, isSelected);
             }
 
             if (SurfaceDebugSettings.ShowDiagnostics && diagnostics != null && diagnostics.Count > 0)
             {
-                DrawDiagnostics(diagnostics, planeZ, camera, isSelected);
+                DrawDiagnostics(diagnostics, islandTransform, planeZ, camera, isSelected);
             }
 
             Handles.color = previousColor;
@@ -184,6 +186,7 @@ namespace PlatformNavigation2D.Editor.Debug
 
         private static void DrawSpans(
             IReadOnlyList<DirectedSurfaceSpan> spans,
+            in IslandTransform2D islandTransform,
             Vector2 gravityDirection,
             float planeZ,
             Camera camera,
@@ -207,7 +210,12 @@ namespace PlatformNavigation2D.Editor.Debug
                     continue;
                 }
 
-                float angleDegrees = span.ComputeSurfaceAngleDegrees(gravityDirection);
+                Vector2 worldStart = islandTransform.LocalToWorldPoint(span.Start);
+                Vector2 worldEnd = islandTransform.LocalToWorldPoint(span.End);
+                Vector2 worldNormal = islandTransform.LocalToWorldDirection(span.OutwardNormal);
+                Vector2 worldTangent = islandTransform.LocalToWorldDirection(span.Tangent);
+
+                float angleDegrees = SurfaceOrientationMath.ComputeSurfaceAngleDegrees(worldNormal, gravityDirection);
                 SurfaceBand band = SurfaceOrientationMath.ClassifySurfaceBand(
                     angleDegrees,
                     maxFloorAngle,
@@ -219,32 +227,36 @@ namespace PlatformNavigation2D.Editor.Debug
 
                 if (showContours)
                 {
-                    DrawSpanSegment(span, bandColor, isHole, isOneWay, isSelected, planeZ);
+                    DrawSpanSegment(worldStart, worldEnd, worldNormal, bandColor, isHole, isOneWay, isSelected, planeZ);
                 }
 
                 if (showDirection)
                 {
-                    DrawTraversalChevron(span, isSelected, planeZ);
+                    DrawTraversalChevron(worldStart, worldEnd, worldTangent, worldNormal, span.Length, isSelected, planeZ);
                 }
 
                 if (showNormals)
                 {
-                    DrawOutwardNormal(span, band, bandColor, isHole, normalLength, isSelected, planeZ);
+                    Vector2 worldMid = (worldStart + worldEnd) * 0.5f;
+                    DrawOutwardNormal(worldMid, worldNormal, worldTangent, band, bandColor, isHole, normalLength, isSelected, planeZ);
                 }
 
                 if (showIds)
                 {
-                    Vector2 labelPos = span.Midpoint + (span.OutwardNormal * (normalLength * SurfaceDebugPalette.LabelNormalOffsetRatio));
-                    if (ShouldDrawLabel(camera, span.Start, span.End, labelPos, planeZ, maxLabelDistance))
+                    Vector2 worldMid = (worldStart + worldEnd) * 0.5f;
+                    Vector2 labelPos = worldMid + (worldNormal * (normalLength * SurfaceDebugPalette.LabelNormalOffsetRatio));
+                    if (ShouldDrawLabel(camera, worldStart, worldEnd, labelPos, planeZ, maxLabelDistance))
                     {
-                        DrawSpanLabel(span, angleDegrees, isHole, showAngles, labelPos, planeZ);
+                        DrawSpanLabel(span.Id, angleDegrees, isHole, showAngles, labelPos, planeZ);
                     }
                 }
             }
         }
 
         private static void DrawSpanSegment(
-            in DirectedSurfaceSpan span,
+            Vector2 worldStart,
+            Vector2 worldEnd,
+            Vector2 worldNormal,
             Color bandColor,
             bool isHole,
             bool isOneWay,
@@ -255,8 +267,8 @@ namespace PlatformNavigation2D.Editor.Debug
                 ? SurfaceDebugPalette.SelectedContourWidth
                 : SurfaceDebugPalette.UnselectedContourWidth;
 
-            Vector3 start = ToWorld3D(span.Start, planeZ);
-            Vector3 end = ToWorld3D(span.End, planeZ);
+            Vector3 start = ToWorld3D(worldStart, planeZ);
+            Vector3 end = ToWorld3D(worldEnd, planeZ);
 
             if (isHole)
             {
@@ -265,13 +277,13 @@ namespace PlatformNavigation2D.Editor.Debug
                 Handles.color = bandColor;
                 Handles.DrawDottedLine(start, end, SurfaceDebugPalette.HoleDottedScreenSpaceSize);
 
-                Vector2 offset = span.OutwardNormal * SurfaceDebugPalette.HoleParallelOffsetWorld;
+                Vector2 offset = worldNormal * SurfaceDebugPalette.HoleParallelOffsetWorld;
                 Handles.color = SurfaceDebugPalette.ApplySelectionAlpha(
                     SurfaceDebugPalette.HoleAccentColor,
                     isSelected);
                 DrawLineSegment(
-                    ToWorld3D(span.Start + offset, planeZ),
-                    ToWorld3D(span.End + offset, planeZ),
+                    ToWorld3D(worldStart + offset, planeZ),
+                    ToWorld3D(worldEnd + offset, planeZ),
                     Mathf.Max(1.0f, lineWidth * 0.5f));
                 return;
             }
@@ -281,37 +293,43 @@ namespace PlatformNavigation2D.Editor.Debug
 
             if (isOneWay)
             {
-                Vector2 offset = span.OutwardNormal * (SurfaceDebugPalette.HoleParallelOffsetWorld * 1.5f);
+                Vector2 offset = worldNormal * (SurfaceDebugPalette.HoleParallelOffsetWorld * 1.5f);
                 Handles.color = SurfaceDebugPalette.ApplySelectionAlpha(
                     SurfaceDebugPalette.OneWayAccentColor,
                     isSelected);
                 Handles.DrawDottedLine(
-                    ToWorld3D(span.Start + offset, planeZ),
-                    ToWorld3D(span.End + offset, planeZ),
+                    ToWorld3D(worldStart + offset, planeZ),
+                    ToWorld3D(worldEnd + offset, planeZ),
                     SurfaceDebugPalette.HoleDottedScreenSpaceSize);
             }
         }
 
-        private static void DrawTraversalChevron(in DirectedSurfaceSpan span, bool isSelected, float planeZ)
+        private static void DrawTraversalChevron(
+            Vector2 worldStart,
+            Vector2 worldEnd,
+            Vector2 worldTangent,
+            Vector2 worldNormal,
+            float spanLength,
+            bool isSelected,
+            float planeZ)
         {
-            if (span.Length < SurfaceDebugPalette.MinTraversalSpanLength)
+            if (spanLength < SurfaceDebugPalette.MinTraversalSpanLength)
             {
                 return;
             }
 
             float chevronLength = Mathf.Min(
-                span.Length * SurfaceDebugPalette.TraversalChevronLengthRatio,
+                spanLength * SurfaceDebugPalette.TraversalChevronLengthRatio,
                 SurfaceDebugPalette.TraversalChevronMaxLength);
             float halfWidth = chevronLength * SurfaceDebugPalette.TraversalChevronHalfWidthRatio;
 
-            Vector2 tangent = span.Tangent;
-            Vector2 normal = span.OutwardNormal;
-            Vector2 tip = span.EvaluatePoint(SurfaceDebugPalette.TraversalAnchorT) + (tangent * (chevronLength * 0.5f));
-            Vector2 tailBase = tip - (tangent * chevronLength);
+            Vector2 anchor = Vector2.Lerp(worldStart, worldEnd, SurfaceDebugPalette.TraversalAnchorT);
+            Vector2 tip = anchor + (worldTangent * (chevronLength * 0.5f));
+            Vector2 tailBase = tip - (worldTangent * chevronLength);
 
-            ChevronBuffer[0] = ToWorld3D(tailBase + (normal * halfWidth), planeZ);
+            ChevronBuffer[0] = ToWorld3D(tailBase + (worldNormal * halfWidth), planeZ);
             ChevronBuffer[1] = ToWorld3D(tip, planeZ);
-            ChevronBuffer[2] = ToWorld3D(tailBase - (normal * halfWidth), planeZ);
+            ChevronBuffer[2] = ToWorld3D(tailBase - (worldNormal * halfWidth), planeZ);
 
             Handles.color = SurfaceDebugPalette.ApplySelectionAlpha(
                 SurfaceDebugPalette.TraversalChevronColor,
@@ -322,7 +340,9 @@ namespace PlatformNavigation2D.Editor.Debug
         }
 
         private static void DrawOutwardNormal(
-            in DirectedSurfaceSpan span,
+            Vector2 origin,
+            Vector2 normal,
+            Vector2 tangent,
             SurfaceBand band,
             Color bandColor,
             bool isHole,
@@ -331,9 +351,6 @@ namespace PlatformNavigation2D.Editor.Debug
             float planeZ)
         {
             float lineWidth = isSelected ? HandleNormalWidthSelected : HandleNormalWidthUnselected;
-            Vector2 origin = span.Midpoint;
-            Vector2 normal = span.OutwardNormal;
-            Vector2 tangent = span.Tangent;
             Vector2 tip = origin + (normal * normalLength);
 
             Handles.color = bandColor;
@@ -378,19 +395,20 @@ namespace PlatformNavigation2D.Editor.Debug
         }
 
         private static void DrawSpanLabel(
-            in DirectedSurfaceSpan span,
+            int spanId,
             float angleDegrees,
             bool isHole,
             bool showAngles,
             Vector2 labelPosition,
             float planeZ)
         {
-            string labelText = GetSpanLabelText(span.Id, angleDegrees, isHole, showAngles);
+            string labelText = GetSpanLabelText(spanId, angleDegrees, isHole, showAngles);
             Handles.Label(ToWorld3D(labelPosition, planeZ), labelText, GetLabelStyle());
         }
 
         private static void DrawDiagnostics(
             IReadOnlyList<GeometryDiagnostic> diagnostics,
+            in IslandTransform2D islandTransform,
             float planeZ,
             Camera camera,
             bool isSelected)
@@ -401,12 +419,13 @@ namespace PlatformNavigation2D.Editor.Debug
             for (int i = 0; i < diagnostics.Count; i++)
             {
                 GeometryDiagnostic diagnostic = diagnostics[i];
+                Vector2 worldPos = islandTransform.LocalToWorldPoint(diagnostic.Position);
                 Color color = SurfaceDebugPalette.GetDiagnosticColor(diagnostic.Severity, isSelected);
                 Handles.color = color;
 
-                DrawDiagnosticMarker(diagnostic.Position, diagnostic.Severity, radius, planeZ);
+                DrawDiagnosticMarker(worldPos, diagnostic.Severity, radius, planeZ);
 
-                Vector2 labelPos = diagnostic.Position + new Vector2(0f, SurfaceDebugPalette.DiagnosticLabelOffsetY);
+                Vector2 labelPos = worldPos + new Vector2(0f, SurfaceDebugPalette.DiagnosticLabelOffsetY);
                 if (ComputeEffectiveViewDistance(camera, labelPos, planeZ) <= maxLabelDistance
                     && IsInsideViewport(camera, ToWorld3D(labelPos, planeZ)))
                 {

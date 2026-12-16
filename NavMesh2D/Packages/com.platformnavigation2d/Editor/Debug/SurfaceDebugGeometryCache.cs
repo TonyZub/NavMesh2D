@@ -196,6 +196,10 @@ namespace PlatformNavigation2D.Editor.Debug
                 edgeCount,
                 linkCount,
                 0,
+                0,
+                0,
+                0,
+                0,
                 graph != null && isFromBakedGraph,
                 graph != null && !isFromBakedGraph);
         }
@@ -222,6 +226,7 @@ namespace PlatformNavigation2D.Editor.Debug
             entry.Surface = surface;
             surface.ExtractSpans(entry.Spans, entry.Diagnostics);
             entry.GeometryVersion = _version;
+            entry.LastMobility = surface.Mobility;
             entry.LastPosition = surface.transform.position;
             entry.LastRotation = surface.transform.rotation;
             entry.LastScale = surface.transform.lossyScale;
@@ -291,17 +296,26 @@ namespace PlatformNavigation2D.Editor.Debug
 
         private bool ShouldRefreshLiveGeometry(CacheEntry entry, NavigationSurface2D surface)
         {
-            if (!entry.IsPopulated || entry.GeometryVersion != _version)
+            if (!entry.IsPopulated || entry.GeometryVersion != _version || entry.LastMobility != surface.Mobility)
             {
                 return true;
             }
 
             Transform surfaceTransform = surface.transform;
-            if (entry.LastPosition != surfaceTransform.position
-                || entry.LastRotation != surfaceTransform.rotation
-                || entry.LastScale != surfaceTransform.lossyScale)
+            if (entry.LastScale != surfaceTransform.lossyScale)
             {
                 return true;
+            }
+
+            // DynamicIsland spans and local graphs live in root-local coordinates (ADR-007);
+            // rigid root translation/rotation is applied at draw time via IslandTransform2D without re-extracting.
+            if (!surface.IsDynamicIsland)
+            {
+                if (entry.LastPosition != surfaceTransform.position
+                    || entry.LastRotation != surfaceTransform.rotation)
+                {
+                    return true;
+                }
             }
 
             return entry.LastGravity != surface.EffectiveGravityDirection;
@@ -335,6 +349,7 @@ namespace PlatformNavigation2D.Editor.Debug
             public readonly List<GeometryDiagnostic> Diagnostics = new List<GeometryDiagnostic>(8);
             public int GeometryVersion;
             public bool IsPopulated;
+            public SurfaceMobility LastMobility;
             public Vector3 LastPosition;
             public Quaternion LastRotation;
             public Vector3 LastScale;

@@ -363,6 +363,22 @@ namespace PlatformNavigation2D.Editor.Baking
 
                 contextPrefix = SanitizeFileName(Path.GetFileNameWithoutExtension(prefabStage.assetPath)) + "_";
             }
+            else if (PrefabUtility.IsPartOfPrefabAsset(surface.gameObject))
+            {
+                string prefabAssetPath = AssetDatabase.GetAssetPath(surface.gameObject);
+                string prefabDir = !string.IsNullOrEmpty(prefabAssetPath)
+                    ? Path.GetDirectoryName(prefabAssetPath)?.Replace('\\', '/')
+                    : null;
+                if (!string.IsNullOrEmpty(prefabDir) && prefabDir.StartsWith("Assets", StringComparison.Ordinal))
+                {
+                    baseFolder = prefabDir + "/" + BakeSubfolderName;
+                }
+
+                if (!string.IsNullOrEmpty(prefabAssetPath))
+                {
+                    contextPrefix = SanitizeFileName(Path.GetFileNameWithoutExtension(prefabAssetPath)) + "_";
+                }
+            }
             else if (surface.gameObject.scene.IsValid() && !string.IsNullOrEmpty(surface.gameObject.scene.path))
             {
                 string scenePath = surface.gameObject.scene.path;

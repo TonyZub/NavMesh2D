@@ -164,6 +164,7 @@ namespace PlatformNavigation2D.Editor.Debug
                 SurfaceDebugSettings.ShowSpanIds = EditorGUILayout.ToggleLeft(
                     "Status Labels",
                     SurfaceDebugSettings.ShowSpanIds);
+                DrawDynamicOverlayToggles();
                 return;
             }
 
@@ -178,6 +179,7 @@ namespace PlatformNavigation2D.Editor.Debug
                 SurfaceDebugSettings.ShowUnselectedSurfaces = EditorGUILayout.ToggleLeft(
                     "Show Unselected Links",
                     SurfaceDebugSettings.ShowUnselectedSurfaces);
+                DrawDynamicOverlayToggles();
                 return;
             }
 
@@ -229,6 +231,22 @@ namespace PlatformNavigation2D.Editor.Debug
             SurfaceDebugSettings.ShowUnselectedSurfaces = EditorGUILayout.ToggleLeft(
                 "Show Unselected Surfaces",
                 SurfaceDebugSettings.ShowUnselectedSurfaces);
+            DrawDynamicOverlayToggles();
+        }
+
+        private static void DrawDynamicOverlayToggles()
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                SurfaceDebugSettings.ShowObstacles = EditorGUILayout.ToggleLeft(
+                    "Obstacles",
+                    SurfaceDebugSettings.ShowObstacles,
+                    GUILayout.Width(ToggleColumnWidth));
+                SurfaceDebugSettings.ShowDynamicBridges = EditorGUILayout.ToggleLeft(
+                    "Bridges",
+                    SurfaceDebugSettings.ShowDynamicBridges,
+                    GUILayout.Width(ToggleColumnWidth));
+            }
         }
 
         private static void DrawNumericControls()
@@ -267,8 +285,9 @@ namespace PlatformNavigation2D.Editor.Debug
             if (mode == SurfaceDebugDisplayMode.Runtime)
             {
                 EditorGUILayout.LabelField(
-                    "Active Agents: " + summary.ActiveAgentCount
-                    + (EditorApplication.isPlaying ? " (Playing)" : " (EditMode)"),
+                    "Agents: " + summary.ActiveAgentCount
+                    + "  |  Obs: " + summary.BlockingObstacleCount + "/" + summary.ObstacleCount
+                    + "  |  Br: " + summary.DynamicBridgeCount,
                     EditorStyles.miniBoldLabel);
                 return;
             }
@@ -276,14 +295,17 @@ namespace PlatformNavigation2D.Editor.Debug
             if (mode == SurfaceDebugDisplayMode.Links)
             {
                 EditorGUILayout.LabelField(
-                    "Links: " + summary.LinkCount + "  |  Surfaces: " + surfaceCount,
+                    "Links: " + summary.LinkCount
+                    + "  |  Bridges: " + summary.DynamicBridgeCount
+                    + "  |  Islands: " + summary.DynamicIslandCount,
                     EditorStyles.miniBoldLabel);
                 return;
             }
 
             string scopeLabel = isSelectionScoped ? "Selected" : "Scene";
             EditorGUILayout.LabelField(
-                scopeLabel + " (" + surfaceCount + "): " + summary.TotalSpans + " spans",
+                scopeLabel + " (" + surfaceCount + ", Dyn:" + summary.DynamicIslandCount + "): "
+                + summary.TotalSpans + " spans",
                 EditorStyles.miniBoldLabel);
 
             if (mode == SurfaceDebugDisplayMode.Geometry)
@@ -293,7 +315,7 @@ namespace PlatformNavigation2D.Editor.Debug
                     + "  W:" + summary.WallSpans
                     + "  C:" + summary.CeilingSpans
                     + "  H:" + summary.HoleSpans
-                    + "  Diag:" + summary.DiagnosticCount,
+                    + "  Obs:" + summary.BlockingObstacleCount + "/" + summary.ObstacleCount,
                     EditorStyles.miniLabel);
                 return;
             }
@@ -303,7 +325,7 @@ namespace PlatformNavigation2D.Editor.Debug
                 "Sub:" + summary.SubspanCount
                 + "  N:" + summary.NodeCount
                 + "  E:" + summary.EdgeCount
-                + "  L:" + summary.LinkCount
+                + "  Br:" + summary.DynamicBridgeCount
                 + "  [" + sourceTag + "]",
                 EditorStyles.miniLabel);
         }

@@ -56,6 +56,7 @@ namespace PlatformNavigation2D.Editor.Debug
 
             Camera camera = sceneView.camera;
             float planeZ = surface.transform.position.z;
+            IslandTransform2D islandTransform = surface.GetCurrentIslandTransform();
             Vector2 antiGravity = ResolveAntiGravity(graph.GravityDirection);
             bool showLabels = SurfaceDebugSettings.ShowSpanIds;
             float maxLabelDistance = SurfaceDebugSettings.MaxLabelDistance;
@@ -66,8 +67,8 @@ namespace PlatformNavigation2D.Editor.Debug
             {
                 OffMeshLink2D link = links[i];
                 bool isEnabled = graph.IsLinkEnabled(link.Id);
-                Vector2 start = link.StartSurface.Position;
-                Vector2 end = link.EndSurface.Position;
+                Vector2 start = islandTransform.LocalToWorldPoint(link.StartSurface.Position);
+                Vector2 end = islandTransform.LocalToWorldPoint(link.EndSurface.Position);
 
                 Vector2 labelAnchor = DrawLinkTrajectory(
                     start,

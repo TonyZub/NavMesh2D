@@ -66,18 +66,19 @@ namespace PlatformNavigation2D.Editor.Debug
 
             Camera camera = sceneView.camera;
             float planeZ = surface.transform.position.z;
+            IslandTransform2D islandTransform = surface.GetCurrentIslandTransform();
             Color previousColor = Handles.color;
 
             switch (mode)
             {
                 case SurfaceDebugDisplayMode.Walkability:
-                    DrawWalkabilityMode(graph, profile, planeZ, isSelected);
+                    DrawWalkabilityMode(graph, islandTransform, profile, planeZ, isSelected);
                     break;
                 case SurfaceDebugDisplayMode.Clearance:
-                    DrawClearanceMode(graph, profile, planeZ, camera, isSelected);
+                    DrawClearanceMode(graph, islandTransform, profile, planeZ, camera, isSelected);
                     break;
                 case SurfaceDebugDisplayMode.Graph:
-                    DrawTopologyGraphMode(graph, planeZ, camera, isSelected);
+                    DrawTopologyGraphMode(graph, islandTransform, planeZ, camera, isSelected);
                     break;
             }
 
@@ -91,6 +92,7 @@ namespace PlatformNavigation2D.Editor.Debug
 
         private static void DrawWalkabilityMode(
             SurfaceGraph graph,
+            in IslandTransform2D islandTransform,
             in AgentProfile profile,
             float planeZ,
             bool isSelected)
@@ -112,32 +114,34 @@ namespace PlatformNavigation2D.Editor.Debug
                     continue;
                 }
 
-                float angle = span.ComputeSurfaceAngleDegrees(gravity);
+                Vector2 worldNormal = islandTransform.LocalToWorldDirection(span.OutwardNormal);
+                float angle = SurfaceOrientationMath.ComputeSurfaceAngleDegrees(worldNormal, gravity);
                 if (!profile.CanStandOnSurfaceAngle(angle))
                 {
                     Handles.color = SurfaceDebugPalette.ApplySelectionAlpha(
                         SurfaceDebugPalette.BlockedBySlopeColor,
                         isSelected);
                     Handles.DrawDottedLine(
-                        ToWorld3D(span.Start, planeZ),
-                        ToWorld3D(span.End, planeZ),
+                        ToWorld3D(islandTransform.LocalToWorldPoint(span.Start), planeZ),
+                        ToWorld3D(islandTransform.LocalToWorldPoint(span.End), planeZ),
                         SurfaceDebugPalette.HoleDottedScreenSpaceSize);
                     continue;
                 }
 
                 CollectSortedSubspansForSpan(subspans, span.Id, SpanSubspanScratch);
-                DrawClearanceBlockedGaps(span, SpanSubspanScratch, planeZ, isSelected, isClearanceMode: false, profile.Height);
+                DrawClearanceBlockedGaps(span, islandTransform, SpanSubspanScratch, planeZ, isSelected, isClearanceMode: false, profile.Height);
 
                 for (int s = 0; s < SpanSubspanScratch.Count; s++)
                 {
                     ParametricRange range = SpanSubspanScratch[s];
-                    DrawWalkableInterval(span, range, walkableWidth, showNormals, normalTickLength, planeZ, isSelected);
+                    DrawWalkableInterval(span, islandTransform, range, walkableWidth, showNormals, normalTickLength, planeZ, isSelected);
                 }
             }
         }
 
         private static void DrawClearanceMode(
             SurfaceGraph graph,
+            in IslandTransform2D islandTransform,
             in AgentProfile profile,
             float planeZ,
             Camera camera,
@@ -159,27 +163,29 @@ namespace PlatformNavigation2D.Editor.Debug
                     continue;
                 }
 
-                float angle = span.ComputeSurfaceAngleDegrees(gravity);
+                Vector2 worldNormal = islandTransform.LocalToWorldDirection(span.OutwardNormal);
+                float angle = SurfaceOrientationMath.ComputeSurfaceAngleDegrees(worldNormal, gravity);
                 if (!profile.CanStandOnSurfaceAngle(angle))
                 {
                     Handles.color = SurfaceDebugPalette.ApplySelectionAlpha(
                         SurfaceDebugPalette.BlockedBySlopeColor,
                         isSelected);
                     Handles.DrawDottedLine(
-                        ToWorld3D(span.Start, planeZ),
-                        ToWorld3D(span.End, planeZ),
+                        ToWorld3D(islandTransform.LocalToWorldPoint(span.Start), planeZ),
+                        ToWorld3D(islandTransform.LocalToWorldPoint(span.End), planeZ),
                         SurfaceDebugPalette.HoleDottedScreenSpaceSize);
                     continue;
                 }
 
                 CollectSortedSubspansForSpan(subspans, span.Id, SpanSubspanScratch);
-                DrawClearanceBlockedGaps(span, SpanSubspanScratch, planeZ, isSelected, isClearanceMode: true, profile.Height);
+                DrawClearanceBlockedGaps(span, islandTransform, SpanSubspanScratch, planeZ, isSelected, isClearanceMode: true, profile.Height);
 
                 for (int s = 0; s < SpanSubspanScratch.Count; s++)
                 {
                     ParametricRange range = SpanSubspanScratch[s];
                     DrawClearanceEnvelope(
                         span,
+                        islandTransform,
                         range,
                         maxVisualHeight,
                         tightThreshold,
@@ -194,11 +200,12 @@ namespace PlatformNavigation2D.Editor.Debug
 
         private static void DrawTopologyGraphMode(
             SurfaceGraph graph,
+            in IslandTransform2D islandTransform,
             float planeZ,
             Camera camera,
             bool isSelected)
         {
-            DrawSubtleBackdropSpans(graph.Spans, planeZ, isSelected);
+            DrawSubtleBackdropSpans(graph.Spans, islandTransform, planeZ, isSelected);
 
             ReadOnlySpan<SurfaceNode> nodes = graph.Nodes;
             ReadOnlySpan<GraphEdge> edges = graph.Edges;
@@ -217,7 +224,7 @@ namespace PlatformNavigation2D.Editor.Debug
 
                 SurfaceNode fromNode = nodes[edge.FromNodeId];
                 SurfaceNode toNode = nodes[edge.ToNodeId];
-                DrawGraphEdge(edge, fromNode, toNode, edgeWidth, planeZ, isSelected);
+                DrawGraphEdge(edge, fromNode, toNode, islandTransform, edgeWidth, planeZ, isSelected);
             }
 
             float nodeRadius = isSelected
@@ -233,12 +240,14 @@ namespace PlatformNavigation2D.Editor.Debug
             for (int i = 0; i < nodes.Length; i++)
             {
                 SurfaceNode node = nodes[i];
-                Vector2 shiftedPos = node.Position + (node.OutwardNormal * SurfaceDebugPalette.GraphEdgeNormalOffset);
+                Vector2 worldPos = islandTransform.LocalToWorldPoint(node.Position);
+                Vector2 worldNormal = islandTransform.LocalToWorldDirection(node.OutwardNormal);
+                Vector2 shiftedPos = worldPos + (worldNormal * SurfaceDebugPalette.GraphEdgeNormalOffset);
                 DrawDiamond(shiftedPos, Vector2.right, Vector2.up, nodeRadius, edgeWidth, planeZ);
 
                 if (showNodeIds)
                 {
-                    Vector2 labelPos = shiftedPos + (node.OutwardNormal * GraphNodeLabelOffset);
+                    Vector2 labelPos = shiftedPos + (worldNormal * GraphNodeLabelOffset);
                     if (SurfaceSpanGizmoRenderer.ShouldDrawPointLabel(camera, labelPos, planeZ, maxLabelDistance))
                     {
                         Handles.Label(
@@ -252,6 +261,7 @@ namespace PlatformNavigation2D.Editor.Debug
 
         private static void DrawWalkableInterval(
             in DirectedSurfaceSpan span,
+            in IslandTransform2D islandTransform,
             in ParametricRange range,
             float lineWidth,
             bool showNormals,
@@ -259,9 +269,9 @@ namespace PlatformNavigation2D.Editor.Debug
             float planeZ,
             bool isSelected)
         {
-            Vector2 start = span.EvaluatePoint(range.StartT);
-            Vector2 end = span.EvaluatePoint(range.EndT);
-            Vector2 normal = span.OutwardNormal;
+            Vector2 start = islandTransform.LocalToWorldPoint(span.EvaluatePoint(range.StartT));
+            Vector2 end = islandTransform.LocalToWorldPoint(span.EvaluatePoint(range.EndT));
+            Vector2 normal = islandTransform.LocalToWorldDirection(span.OutwardNormal);
 
             Handles.color = SurfaceDebugPalette.ApplySelectionAlpha(
                 SurfaceDebugPalette.WalkableSubspanColor,
@@ -291,6 +301,7 @@ namespace PlatformNavigation2D.Editor.Debug
 
         private static void DrawClearanceBlockedGaps(
             in DirectedSurfaceSpan span,
+            in IslandTransform2D islandTransform,
             List<ParametricRange> sortedSubspans,
             float planeZ,
             bool isSelected,
@@ -303,7 +314,7 @@ namespace PlatformNavigation2D.Editor.Debug
                 ParametricRange sub = sortedSubspans[i];
                 if (sub.StartT > cursor)
                 {
-                    DrawBlockedGapSegment(span, cursor, sub.StartT, planeZ, isSelected, isClearanceMode, profileHeight);
+                    DrawBlockedGapSegment(span, islandTransform, cursor, sub.StartT, planeZ, isSelected, isClearanceMode, profileHeight);
                 }
 
                 if (sub.EndT > cursor)
@@ -314,12 +325,13 @@ namespace PlatformNavigation2D.Editor.Debug
 
             if (cursor < 1f)
             {
-                DrawBlockedGapSegment(span, cursor, 1f, planeZ, isSelected, isClearanceMode, profileHeight);
+                DrawBlockedGapSegment(span, islandTransform, cursor, 1f, planeZ, isSelected, isClearanceMode, profileHeight);
             }
         }
 
         private static void DrawBlockedGapSegment(
             in DirectedSurfaceSpan span,
+            in IslandTransform2D islandTransform,
             float startT,
             float endT,
             float planeZ,
@@ -333,10 +345,10 @@ namespace PlatformNavigation2D.Editor.Debug
                 return;
             }
 
-            Vector2 start = span.EvaluatePoint(startT);
-            Vector2 end = span.EvaluatePoint(endT);
-            Vector2 normal = span.OutwardNormal;
-            Vector2 tangent = span.Tangent;
+            Vector2 start = islandTransform.LocalToWorldPoint(span.EvaluatePoint(startT));
+            Vector2 end = islandTransform.LocalToWorldPoint(span.EvaluatePoint(endT));
+            Vector2 normal = islandTransform.LocalToWorldDirection(span.OutwardNormal);
+            Vector2 tangent = islandTransform.LocalToWorldDirection(span.Tangent);
 
             Color baseColor = isClearanceMode
                 ? SurfaceDebugPalette.ClearanceBlockedColor
@@ -368,6 +380,7 @@ namespace PlatformNavigation2D.Editor.Debug
 
         private static void DrawClearanceEnvelope(
             in DirectedSurfaceSpan span,
+            in IslandTransform2D islandTransform,
             in ParametricRange range,
             float maxVisualHeight,
             float tightThreshold,
@@ -377,9 +390,9 @@ namespace PlatformNavigation2D.Editor.Debug
             float planeZ,
             bool isSelected)
         {
-            Vector2 start = span.EvaluatePoint(range.StartT);
-            Vector2 end = span.EvaluatePoint(range.EndT);
-            Vector2 normal = span.OutwardNormal;
+            Vector2 start = islandTransform.LocalToWorldPoint(span.EvaluatePoint(range.StartT));
+            Vector2 end = islandTransform.LocalToWorldPoint(span.EvaluatePoint(range.EndT));
+            Vector2 normal = islandTransform.LocalToWorldDirection(span.OutwardNormal);
             float visualHeight = Mathf.Min(range.MeasuredClearance, maxVisualHeight);
             bool isTight = range.MeasuredClearance < tightThreshold;
 
@@ -418,6 +431,7 @@ namespace PlatformNavigation2D.Editor.Debug
 
         private static void DrawSubtleBackdropSpans(
             ReadOnlySpan<DirectedSurfaceSpan> spans,
+            in IslandTransform2D islandTransform,
             float planeZ,
             bool isSelected)
         {
@@ -434,8 +448,8 @@ namespace PlatformNavigation2D.Editor.Debug
                 }
 
                 Handles.DrawDottedLine(
-                    ToWorld3D(span.Start, planeZ),
-                    ToWorld3D(span.End, planeZ),
+                    ToWorld3D(islandTransform.LocalToWorldPoint(span.Start), planeZ),
+                    ToWorld3D(islandTransform.LocalToWorldPoint(span.End), planeZ),
                     SurfaceDebugPalette.HoleDottedScreenSpaceSize);
             }
         }
@@ -444,12 +458,18 @@ namespace PlatformNavigation2D.Editor.Debug
             in GraphEdge edge,
             in SurfaceNode fromNode,
             in SurfaceNode toNode,
+            in IslandTransform2D islandTransform,
             float edgeWidth,
             float planeZ,
             bool isSelected)
         {
-            Vector2 start = fromNode.Position + (fromNode.OutwardNormal * SurfaceDebugPalette.GraphEdgeNormalOffset);
-            Vector2 end = toNode.Position + (toNode.OutwardNormal * SurfaceDebugPalette.GraphEdgeNormalOffset);
+            Vector2 fromPos = islandTransform.LocalToWorldPoint(fromNode.Position);
+            Vector2 fromNormal = islandTransform.LocalToWorldDirection(fromNode.OutwardNormal);
+            Vector2 toPos = islandTransform.LocalToWorldPoint(toNode.Position);
+            Vector2 toNormal = islandTransform.LocalToWorldDirection(toNode.OutwardNormal);
+
+            Vector2 start = fromPos + (fromNormal * SurfaceDebugPalette.GraphEdgeNormalOffset);
+            Vector2 end = toPos + (toNormal * SurfaceDebugPalette.GraphEdgeNormalOffset);
             Vector2 delta = end - start;
             float distance = delta.magnitude;
             if (distance <= MinStepEdgeLength)
@@ -473,7 +493,7 @@ namespace PlatformNavigation2D.Editor.Debug
 
             if (edge.Kind == TraversalKind.Step)
             {
-                Vector2 lift = (fromNode.OutwardNormal + toNode.OutwardNormal).normalized;
+                Vector2 lift = (fromNormal + toNormal).normalized;
                 if (lift.sqrMagnitude <= 1e-4f)
                 {
                     lift = Vector2.up;

@@ -67,6 +67,8 @@ namespace PlatformNavigation2D.Editor.Debug
         private const string KeyShowUnselectedSurfaces = PrefPrefix + "ShowUnselectedSurfaces";
         private const string KeyShowOnlySelectedAgentRuntime = PrefPrefix + "ShowOnlySelectedAgentRuntime";
         private const string KeyShowLinkSnapPreview = PrefPrefix + "ShowLinkSnapPreview";
+        private const string KeyShowObstacles = PrefPrefix + "ShowObstacles";
+        private const string KeyShowDynamicBridges = PrefPrefix + "ShowDynamicBridges";
         private const string KeyNormalLength = PrefPrefix + "NormalLength";
         private const string KeyMaxLabelDistance = PrefPrefix + "MaxLabelDistance";
         private const string KeyMaxFloorAngleDegrees = PrefPrefix + "MaxFloorAngleDegrees";
@@ -88,6 +90,8 @@ namespace PlatformNavigation2D.Editor.Debug
         private static bool _showUnselectedSurfaces;
         private static bool _showOnlySelectedAgentRuntime;
         private static bool _showLinkSnapPreview;
+        private static bool _showObstacles;
+        private static bool _showDynamicBridges;
         private static float _normalLength;
         private static float _maxLabelDistance;
         private static float _maxFloorAngleDegrees;
@@ -298,6 +302,33 @@ namespace PlatformNavigation2D.Editor.Debug
         }
 
         /// <summary>
+        /// When <c>true</c>, displays active and open <c>NavigationObstacle2D</c> blockers in Scene View.
+        /// </summary>
+        public static bool ShowObstacles
+        {
+            get
+            {
+                EnsureLoaded();
+                return _showObstacles;
+            }
+            set => SetBool(ref _showObstacles, value, KeyShowObstacles);
+        }
+
+        /// <summary>
+        /// When <c>true</c>, displays runtime inter-island <c>DynamicBridgeEdge</c> connections in
+        /// <c>Graph</c>, <c>Links</c>, and <c>Runtime</c> modes.
+        /// </summary>
+        public static bool ShowDynamicBridges
+        {
+            get
+            {
+                EnsureLoaded();
+                return _showDynamicBridges;
+            }
+            set => SetBool(ref _showDynamicBridges, value, KeyShowDynamicBridges);
+        }
+
+        /// <summary>
         /// Length of outward normal indicator arrows in world units, clamped to
         /// <c>[MinNormalLength, MaxNormalLength]</c>.
         /// </summary>
@@ -439,6 +470,8 @@ namespace PlatformNavigation2D.Editor.Debug
             _showUnselectedSurfaces = true;
             _showOnlySelectedAgentRuntime = false;
             _showLinkSnapPreview = true;
+            _showObstacles = true;
+            _showDynamicBridges = true;
             _normalLength = DefaultNormalLength;
             _maxLabelDistance = DefaultMaxLabelDistance;
             _maxFloorAngleDegrees = SurfaceOrientationMath.DefaultMaxFloorAngleDegrees;
@@ -469,6 +502,8 @@ namespace PlatformNavigation2D.Editor.Debug
             _showUnselectedSurfaces = EditorPrefs.GetBool(KeyShowUnselectedSurfaces, true);
             _showOnlySelectedAgentRuntime = EditorPrefs.GetBool(KeyShowOnlySelectedAgentRuntime, false);
             _showLinkSnapPreview = EditorPrefs.GetBool(KeyShowLinkSnapPreview, true);
+            _showObstacles = EditorPrefs.GetBool(KeyShowObstacles, true);
+            _showDynamicBridges = EditorPrefs.GetBool(KeyShowDynamicBridges, true);
             _normalLength = ClampFinite(
                 EditorPrefs.GetFloat(KeyNormalLength, DefaultNormalLength),
                 MinNormalLength,
@@ -593,6 +628,8 @@ namespace PlatformNavigation2D.Editor.Debug
             EditorPrefs.SetBool(KeyShowUnselectedSurfaces, _showUnselectedSurfaces);
             EditorPrefs.SetBool(KeyShowOnlySelectedAgentRuntime, _showOnlySelectedAgentRuntime);
             EditorPrefs.SetBool(KeyShowLinkSnapPreview, _showLinkSnapPreview);
+            EditorPrefs.SetBool(KeyShowObstacles, _showObstacles);
+            EditorPrefs.SetBool(KeyShowDynamicBridges, _showDynamicBridges);
             EditorPrefs.SetFloat(KeyNormalLength, _normalLength);
             EditorPrefs.SetFloat(KeyMaxLabelDistance, _maxLabelDistance);
             EditorPrefs.SetFloat(KeyMaxFloorAngleDegrees, _maxFloorAngleDegrees);

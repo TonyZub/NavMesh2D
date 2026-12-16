@@ -79,6 +79,18 @@ namespace PlatformNavigation2D.Editor.Debug
         public const float RuntimeNormalLength = 0.55f;
         public const float RuntimeLabelOffsetY = 0.45f;
 
+        public const float ObstacleLineWidthSelected = 3.0f;
+        public const float ObstacleLineWidthUnselected = 2.0f;
+        public const float ObstacleHatchStepWorld = 0.45f;
+        public const float ObstacleCenterMarkerRadius = 0.16f;
+        public const float ObstacleLabelOffsetY = 0.24f;
+        public const float DynamicBridgeLineWidth = 2.8f;
+        public const float DynamicBridgeArcLift = 0.22f;
+        public const float DynamicBridgeArrowLength = 0.20f;
+        public const float DynamicBridgeArrowHalfWidth = 0.10f;
+        public const float IslandBoundsPadding = 0.12f;
+        public const float IslandBoundsCornerLength = 0.25f;
+
         public static readonly Color FloorColor = new Color(0.18f, 0.90f, 0.54f, 1.0f);
         public static readonly Color WallColor = new Color(1.00f, 0.68f, 0.20f, 1.0f);
         public static readonly Color CeilingColor = new Color(0.86f, 0.42f, 1.00f, 1.0f);
@@ -113,6 +125,14 @@ namespace PlatformNavigation2D.Editor.Debug
         public static readonly Color RuntimeDestinationColor = new Color(1.00f, 0.44f, 0.54f, 1.0f);
         public static readonly Color RuntimeActiveTraversalColor = new Color(0.22f, 0.78f, 1.00f, 1.0f);
         public static readonly Color RuntimeNormalColor = new Color(0.30f, 0.92f, 0.50f, 1.0f);
+
+        public static readonly Color DynamicIslandBoundsColor = new Color(0.22f, 0.78f, 1.00f, 0.80f);
+        public static readonly Color ObstacleBlockingColor = new Color(1.00f, 0.26f, 0.26f, 0.96f);
+        public static readonly Color ObstacleExpandedColor = new Color(1.00f, 0.54f, 0.20f, 0.55f);
+        public static readonly Color ObstacleOpenColor = new Color(0.30f, 0.86f, 0.52f, 0.78f);
+        public static readonly Color DynamicBridgeWalkColor = new Color(0.18f, 0.88f, 0.78f, 0.98f);
+        public static readonly Color DynamicBridgeStepColor = new Color(1.00f, 0.84f, 0.20f, 0.98f);
+        public static readonly Color DynamicBridgeBlockedColor = new Color(1.00f, 0.36f, 0.46f, 0.82f);
 
         public static readonly Color DiagnosticErrorColor = new Color(1.00f, 0.28f, 0.28f, 1.0f);
         public static readonly Color DiagnosticWarningColor = new Color(1.00f, 0.82f, 0.20f, 1.0f);

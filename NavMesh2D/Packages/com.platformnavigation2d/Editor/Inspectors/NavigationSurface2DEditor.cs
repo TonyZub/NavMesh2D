@@ -113,11 +113,15 @@ namespace PlatformNavigation2D.Editor.Inspectors
             NavigationSurface2D surface = (NavigationSurface2D)target;
             RefreshCachedStatusIfNeeded(surface);
 
+            DrawMobilityBanner(surface);
+
             NavigationBakeAsset2D asset = surface.BakedAsset;
             if (!HasPopulatedBakePayload(asset))
             {
                 EditorGUILayout.HelpBox(
-                    "Not Baked — no static NavigationBakeAsset2D data is stored. Click Bake to generate spans and per-profile SurfaceGraphs.",
+                    surface.IsDynamicIsland
+                        ? "Not Baked — no local-space NavigationBakeAsset2D stored. Click Bake to generate a reusable DynamicIsland bake."
+                        : "Not Baked — no static NavigationBakeAsset2D data is stored. Click Bake to generate spans and per-profile SurfaceGraphs.",
                     MessageType.Info);
             }
             else if (_cachedAssetStatus != BakeValidationStatus.Valid)
@@ -125,6 +129,15 @@ namespace PlatformNavigation2D.Editor.Inspectors
                 EditorGUILayout.HelpBox(
                     FormatInvalidBakeMessage(_cachedAssetStatus, asset.FormatVersion),
                     MessageType.Error);
+            }
+            else if (asset.IsLocalSpace != surface.IsDynamicIsland)
+            {
+                string bakedSpace = asset.IsLocalSpace ? "DynamicIsland (Local Space)" : "Static (World Space)";
+                string targetSpace = surface.IsDynamicIsland ? "DynamicIsland (Local Space)" : "Static (World Space)";
+                EditorGUILayout.HelpBox(
+                    "Stale / Space Mismatch — linked asset was baked as " + bakedSpace
+                    + ", but this surface is configured as " + targetSpace + ". Click Bake to rebuild.",
+                    MessageType.Warning);
             }
             else if (_cachedIsStale)
             {
@@ -134,9 +147,10 @@ namespace PlatformNavigation2D.Editor.Inspectors
             }
             else
             {
+                string spaceSuffix = asset.IsLocalSpace ? ", Local Space" : ", World Space";
                 EditorGUILayout.HelpBox(
-                    "Up to date — static bake matches current scene geometry and agent profiles (Format v"
-                    + asset.FormatVersion + ").",
+                    "Up to date — bake matches current geometry and agent profiles (Format v"
+                    + asset.FormatVersion + spaceSuffix + ").",
                     MessageType.Info);
             }
 
@@ -145,6 +159,22 @@ namespace PlatformNavigation2D.Editor.Inspectors
                 EditorGUILayout.HelpBox(
                     "Gravity vector is zero or non-finite; falling back to (0, -1) per ADR-003.",
                     MessageType.Warning);
+            }
+        }
+
+        private static void DrawMobilityBanner(NavigationSurface2D surface)
+        {
+            if (surface.IsDynamicIsland)
+            {
+                EditorGUILayout.HelpBox(
+                    "Mobility: Dynamic Island (Local Space) — bakes in root-local coordinates for moving platforms and Prefab reuse; moving or rotating the root does not invalidate the bake.",
+                    MessageType.None);
+            }
+            else
+            {
+                EditorGUILayout.HelpBox(
+                    "Mobility: Static World (World Space) — bakes directly in world space.",
+                    MessageType.None);
             }
         }
 
@@ -174,6 +204,23 @@ namespace PlatformNavigation2D.Editor.Inspectors
                     {
                         ExecuteValidate();
                     }
+                }
+            }
+
+            if (EditorApplication.isPlaying && !isMulti)
+            {
+                NavigationSurface2D surface = (NavigationSurface2D)target;
+                if (surface.IsDynamicIsland
+                    && GUILayout.Button("Rebuild Dynamic Island (Runtime)", GUILayout.Height(ActionButtonHeight)))
+                {
+                    surface.RequestLocalRebuild();
+                    NavigationWorld2D activeWorld = NavigationWorld2D.Active;
+                    if (activeWorld != null)
+                    {
+                        activeWorld.FlushDynamicUpdates();
+                    }
+
+                    NavigationSurfaceSceneDrawer.ForceRefreshAll();
                 }
             }
         }
