@@ -192,8 +192,20 @@ namespace PlatformNavigation2D.Tests.EditMode.Traversal
             string packageJsonPath = Path.Combine(projectRoot, PackageJsonRelativePath);
 
             Assert.That(Directory.Exists(exportedDir), Is.True, "Missing exported UPM folder: " + exportedDir);
-            Assert.That(File.Exists(Path.Combine(exportedDir, "Scenes", "InteractiveShowcase.unity")), Is.True);
+            string exportedScenePath = Path.Combine(exportedDir, "Scenes", "InteractiveShowcase.unity");
+            Assert.That(File.Exists(exportedScenePath), Is.True);
             Assert.That(File.Exists(packageJsonPath), Is.True);
+
+            // Verify exported Samples~/InteractiveShowcase scene is synced with M4 dynamic elements.
+            string exportedSceneContent = File.ReadAllText(exportedScenePath);
+            Assert.That(
+                exportedSceneContent.Contains("Door_LowerGate"),
+                Is.True,
+                "Exported Samples~/InteractiveShowcase scene must contain M4 Door_LowerGate.");
+            Assert.That(
+                exportedSceneContent.Contains("MovingPlatform_DynamicIsland"),
+                Is.True,
+                "Exported Samples~/InteractiveShowcase scene must contain M4 MovingPlatform_DynamicIsland.");
 
             string packageJson = File.ReadAllText(packageJsonPath);
             Assert.That(packageJson.Contains("\"samples\""), Is.True, "package.json must register samples.");

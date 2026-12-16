@@ -7,6 +7,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using PlatformNavigation2D.Core.Graph;
 using PlatformNavigation2D.Core.Search;
 using PlatformNavigation2D.Unity.Components;
 using PlatformNavigation2D.Unity.World;
@@ -27,7 +28,7 @@ namespace PlatformNavigation2D.Tests.PlayMode
     {
         private const string ShowcaseScenePath = "Assets/Samples/PlatformNavigation2D/Scenes/InteractiveShowcase.unity";
         private const string Golden07ScenePath = "Assets/Scenes/Golden/Golden_07_TraversalLinksAndDrops.unity";
-        private const float SimulationDurationSeconds = 1.6f;
+        private const float SimulationDurationSeconds = 2.8f;
 
         [UnityTest]
         public IEnumerator InteractiveShowcaseScene_LoadsAndSimulatesAllFourNpcArchetypesWithoutErrors()
@@ -63,6 +64,19 @@ namespace PlatformNavigation2D.Tests.PlayMode
             Assert.That(surface, Is.Not.Null, "InteractiveShowcase must contain NavigationSurface2D.");
             Assert.That(surface.HasValidBake, Is.True, "InteractiveShowcase surface must link a valid bake asset.");
 
+            GameObject doorObj = GameObject.Find("Door_LowerGate");
+            GameObject movingPlatformObj = GameObject.Find("MovingPlatform_DynamicIsland");
+            Assert.That(doorObj, Is.Not.Null, "InteractiveShowcase must contain M4 Door_LowerGate.");
+            Assert.That(movingPlatformObj, Is.Not.Null, "InteractiveShowcase must contain M4 MovingPlatform_DynamicIsland.");
+
+            NavigationObstacle2D doorObstacle = doorObj.GetComponent<NavigationObstacle2D>();
+            NavigationSurface2D movingSurface = movingPlatformObj.GetComponent<NavigationSurface2D>();
+            Assert.That(doorObstacle, Is.Not.Null, "Door_LowerGate must have NavigationObstacle2D.");
+            Assert.That(movingSurface, Is.Not.Null, "MovingPlatform_DynamicIsland must have NavigationSurface2D.");
+            Assert.That(movingSurface.Mobility, Is.EqualTo(SurfaceMobility.DynamicIsland));
+            Assert.That(movingSurface.HasValidBake, Is.True, "MovingPlatform_DynamicIsland must link a valid local bake asset.");
+            Vector3 initialPlatformPos = movingPlatformObj.transform.position;
+
             NavigationAgent2D[] agents =
             {
                 groundWalkerObj.GetComponent<NavigationAgent2D>(),
@@ -72,6 +86,7 @@ namespace PlatformNavigation2D.Tests.PlayMode
             };
 
             Vector2[] initialPositions = new Vector2[agents.Length];
+            float[] maxDisplacements = new float[agents.Length];
             for (int i = 0; i < agents.Length; i++)
             {
                 Assert.That(agents[i], Is.Not.Null, "NPC #" + i + " must have NavigationAgent2D.");
@@ -79,11 +94,42 @@ namespace PlatformNavigation2D.Tests.PlayMode
             }
 
             float elapsed = 0f;
+            bool toggledDoorClosed = false;
+            bool toggledDoorRestored = false;
+            bool platformMoved = false;
+            bool initialDoorState = doorObstacle.IsBlocking;
             while (elapsed < SimulationDurationSeconds)
             {
                 yield return null;
                 elapsed += Time.deltaTime;
+
+                if (!toggledDoorClosed && elapsed >= 0.6f)
+                {
+                    doorObstacle.IsBlocking = !initialDoorState;
+                    toggledDoorClosed = true;
+                }
+                else if (!toggledDoorRestored && elapsed >= 1.2f)
+                {
+                    doorObstacle.IsBlocking = initialDoorState;
+                    toggledDoorRestored = true;
+                }
+
+                if (!platformMoved && Vector3.Distance(movingPlatformObj.transform.position, initialPlatformPos) > 0.05f)
+                {
+                    platformMoved = true;
+                }
+
+                for (int i = 0; i < agents.Length; i++)
+                {
+                    float displacement = Vector2.Distance(agents[i].transform.position, initialPositions[i]);
+                    if (displacement > maxDisplacements[i])
+                    {
+                        maxDisplacements[i] = displacement;
+                    }
+                }
             }
+
+            Assert.That(platformMoved, Is.True, "MovingPlatform_DynamicIsland should move during InteractiveShowcase PlayMode.");
 
             int movingAgentCount = 0;
             for (int i = 0; i < agents.Length; i++)
@@ -98,7 +144,7 @@ namespace PlatformNavigation2D.Tests.PlayMode
                     Is.True,
                     agent.name + " failed to compute a valid path in InteractiveShowcase (status=" + agent.PathStatus + ").");
 
-                if (Vector2.Distance(pos, initialPositions[i]) > 0.1f)
+                if (maxDisplacements[i] > 0.1f)
                 {
                     movingAgentCount++;
                 }

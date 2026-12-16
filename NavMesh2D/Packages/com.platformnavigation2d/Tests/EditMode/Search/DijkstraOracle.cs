@@ -138,6 +138,304 @@ namespace PlatformNavigation2D.Tests.EditMode.Search
             return new Outcome(PathStatus.Unreachable, 0f, expandedCount);
         }
 
+        /// <summary>
+        /// Computes the exact minimum-cost path outcome for <paramref name="request"/> across a composite
+        /// multi-island <see cref="DynamicNavigationWorld"/> without any heuristic or shared search code
+        /// with <see cref="SurfacePathfinder"/> (see ADR-005 and ADR-007).
+        /// </summary>
+        /// <param name="world">Composite dynamic navigation world (must be flushed).</param>
+        /// <param name="request">Pathfinding request specifying world-space start, goal, area mask, and costs.</param>
+        /// <param name="allowDynamicBridges">Whether dynamic inter-island bridge and transit edges are traversable.</param>
+        /// <returns>Exact reference reachability and optimal cost.</returns>
+        public static Outcome Solve(
+            DynamicNavigationWorld world,
+            in PathRequest request,
+            bool allowDynamicBridges = true)
+        {
+            if (world == null || world.IslandCount == 0 || world.TotalNodeCount == 0)
+            {
+                return new Outcome(PathStatus.InvalidGraph, 0f, 0);
+            }
+
+            if (!world.TryFindNearestSurfacePoint(
+                request.Start,
+                request.MaxProjectionDistance,
+                request.AreaMask,
+                out WorldSurfacePoint startHit))
+            {
+                return new Outcome(PathStatus.InvalidStart, 0f, 0);
+            }
+
+            if (!world.TryFindNearestSurfacePoint(
+                request.Goal,
+                request.MaxProjectionDistance,
+                request.AreaMask,
+                out WorldSurfacePoint goalHit))
+            {
+                return new Outcome(PathStatus.InvalidGoal, 0f, 0);
+            }
+
+            int totalGraphNodes = world.TotalNodeCount;
+            int virtualStart = totalGraphNodes;
+            int virtualGoal = totalGraphNodes + 1;
+            int totalNodes = totalGraphNodes + 2;
+
+            double[] dist = new double[totalNodes];
+            bool[] settled = new bool[totalNodes];
+            for (int i = 0; i < totalNodes; i++)
+            {
+                dist[i] = double.PositiveInfinity;
+            }
+
+            dist[virtualStart] = 0.0;
+
+            AgentProfile profile = request.Profile;
+            int areaMask = request.AreaMask;
+            double startAreaCost = profile.GetAreaCostMultiplier(startHit.LocalPoint.AreaId);
+            double goalAreaCost = profile.GetAreaCostMultiplier(goalHit.LocalPoint.AreaId);
+
+            bool startSubspanBlocked = world.TryGetIsland(startHit.IslandId, out NavigationIsland startIsland)
+                && startIsland.GetSubspanBlockCount(startHit.LocalPoint.SubspanId) > 0;
+            bool goalSubspanBlocked = world.TryGetIsland(goalHit.IslandId, out NavigationIsland goalIsland)
+                && goalIsland.GetSubspanBlockCount(goalHit.LocalPoint.SubspanId) > 0;
+
+            int expandedCount = 0;
+
+            while (true)
+            {
+                int current = SelectUnsettledMinimum(dist, settled);
+                if (current < 0)
+                {
+                    break;
+                }
+
+                settled[current] = true;
+                if (current == virtualGoal)
+                {
+                    return new Outcome(PathStatus.Complete, (float)dist[virtualGoal], expandedCount);
+                }
+
+                expandedCount++;
+                double currentDist = dist[current];
+
+                if (current == virtualStart)
+                {
+                    RelaxWorldVirtualStart(
+                        world,
+                        startHit,
+                        goalHit,
+                        startSubspanBlocked,
+                        startAreaCost,
+                        virtualGoal,
+                        dist);
+                    continue;
+                }
+
+                RelaxWorldNodeToGoalIfOnGoalSubspan(
+                    world,
+                    current,
+                    currentDist,
+                    goalHit,
+                    goalSubspanBlocked,
+                    goalAreaCost,
+                    virtualGoal,
+                    dist);
+
+                RelaxWorldOutgoingEdges(
+                    world,
+                    current,
+                    currentDist,
+                    profile,
+                    areaMask,
+                    allowDynamicBridges,
+                    dist);
+            }
+
+            return new Outcome(PathStatus.Unreachable, 0f, expandedCount);
+        }
+
+        private static void RelaxWorldVirtualStart(
+            DynamicNavigationWorld world,
+            in WorldSurfacePoint startHit,
+            in WorldSurfacePoint goalHit,
+            bool startSubspanBlocked,
+            double startAreaCost,
+            int virtualGoal,
+            double[] dist)
+        {
+            int startIslandId = startHit.IslandId;
+            int startSubspanId = startHit.LocalPoint.SubspanId;
+            byte startAreaId = startHit.LocalPoint.AreaId;
+            int totalGraphNodes = world.TotalNodeCount;
+
+            for (int globalNodeId = 0; globalNodeId < totalGraphNodes; globalNodeId++)
+            {
+                if (!world.TryGetGlobalNodeInfo(
+                    globalNodeId,
+                    out int islandId,
+                    out _,
+                    out _,
+                    out int subspanId,
+                    out _,
+                    out _,
+                    out _,
+                    out _))
+                {
+                    continue;
+                }
+
+                if (islandId != startIslandId || subspanId != startSubspanId)
+                {
+                    continue;
+                }
+
+                Vector2 nodeWorldPos = world.GetGlobalNodeWorldPosition(globalNodeId);
+                if (startSubspanBlocked
+                    && world.IsSegmentBlockedByActiveObstacleForArea(
+                        startHit.WorldPosition,
+                        nodeWorldPos,
+                        startAreaId))
+                {
+                    continue;
+                }
+
+                double toNode = Vector2.Distance(startHit.WorldPosition, nodeWorldPos) * startAreaCost;
+                Relax(dist, globalNodeId, toNode);
+            }
+
+            if (startIslandId == goalHit.IslandId && startSubspanId == goalHit.LocalPoint.SubspanId)
+            {
+                bool directBlocked = startSubspanBlocked
+                    && world.IsSegmentBlockedByActiveObstacleForArea(
+                        startHit.WorldPosition,
+                        goalHit.WorldPosition,
+                        startAreaId);
+
+                if (!directBlocked)
+                {
+                    double directCost = Vector2.Distance(startHit.WorldPosition, goalHit.WorldPosition)
+                        * startAreaCost;
+                    Relax(dist, virtualGoal, directCost);
+                }
+            }
+        }
+
+        private static void RelaxWorldNodeToGoalIfOnGoalSubspan(
+            DynamicNavigationWorld world,
+            int globalNodeId,
+            double currentDist,
+            in WorldSurfacePoint goalHit,
+            bool goalSubspanBlocked,
+            double goalAreaCost,
+            int virtualGoal,
+            double[] dist)
+        {
+            if (!world.TryGetGlobalNodeInfo(
+                globalNodeId,
+                out int islandId,
+                out _,
+                out _,
+                out int subspanId,
+                out _,
+                out _,
+                out _,
+                out _))
+            {
+                return;
+            }
+
+            if (islandId != goalHit.IslandId || subspanId != goalHit.LocalPoint.SubspanId)
+            {
+                return;
+            }
+
+            Vector2 nodeWorldPos = world.GetGlobalNodeWorldPosition(globalNodeId);
+            if (goalSubspanBlocked
+                && world.IsSegmentBlockedByActiveObstacleForArea(
+                    nodeWorldPos,
+                    goalHit.WorldPosition,
+                    goalHit.LocalPoint.AreaId))
+            {
+                return;
+            }
+
+            double toGoal = Vector2.Distance(nodeWorldPos, goalHit.WorldPosition) * goalAreaCost;
+            Relax(dist, virtualGoal, currentDist + toGoal);
+        }
+
+        private static void RelaxWorldOutgoingEdges(
+            DynamicNavigationWorld world,
+            int currentGlobalNodeId,
+            double currentDist,
+            in AgentProfile profile,
+            int areaMask,
+            bool allowDynamicBridges,
+            double[] dist)
+        {
+            if (currentGlobalNodeId < world.BaseNodeCount
+                && world.TryResolveBaseNode(currentGlobalNodeId, out NavigationIsland island, out int localNodeId)
+                && island.IsActive)
+            {
+                SurfaceGraph graph = island.LocalGraph;
+                int globalOffset = island.GlobalNodeOffset;
+                graph.GetNodeEdgeRange(localNodeId, out int edgeStart, out int edgeCount);
+
+                for (int i = 0; i < edgeCount; i++)
+                {
+                    int edgeIndex = edgeStart + i;
+                    if (!island.IsLocalEdgeTraversable(edgeIndex))
+                    {
+                        continue;
+                    }
+
+                    GraphEdge edge = graph.GetEdge(edgeIndex);
+                    if ((areaMask & (1 << edge.AreaId)) == 0)
+                    {
+                        continue;
+                    }
+
+                    if (edge.CapabilityMask != 0U
+                        && (profile.TraversalCapabilityMask & edge.CapabilityMask) != edge.CapabilityMask)
+                    {
+                        continue;
+                    }
+
+                    double edgeCost = (double)edge.BaseDistance
+                        * edge.CostMultiplier
+                        * profile.GetAreaCostMultiplier(edge.AreaId);
+                    Relax(dist, globalOffset + edge.ToNodeId, currentDist + edgeCost);
+                }
+            }
+
+            if (!allowDynamicBridges)
+            {
+                return;
+            }
+
+            world.GetDynamicBridgeEdgeRange(currentGlobalNodeId, out int bridgeStart, out int bridgeCount);
+            for (int i = 0; i < bridgeCount; i++)
+            {
+                DynamicBridgeEdge bridge = world.GetDynamicBridgeEdge(bridgeStart + i);
+                if (bridge.IsBlocked
+                    || (areaMask & (1 << bridge.AreaId)) == 0
+                    || !world.IsIslandActive(bridge.ToIslandId))
+                {
+                    continue;
+                }
+
+                if (bridge.CapabilityMask != 0U
+                    && (profile.TraversalCapabilityMask & bridge.CapabilityMask) != bridge.CapabilityMask)
+                {
+                    continue;
+                }
+
+                double bridgeCost = (double)bridge.BaseDistance
+                    * bridge.CostMultiplier
+                    * profile.GetAreaCostMultiplier(bridge.AreaId);
+                Relax(dist, bridge.ToGlobalNodeId, currentDist + bridgeCost);
+            }
+        }
+
         private static void RelaxVirtualStart(
             SurfaceGraph graph,
             in SurfacePoint startHit,
