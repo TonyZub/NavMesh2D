@@ -1,6 +1,6 @@
 # Platform Navigation 2D — Technical Design & Development Roadmap
 
-**Версия документа:** 0.2 (M0 architecture baseline: package id, assembly layout, CodingStandards, Example Showcase, ADR-001..003)  
+**Версия документа:** 0.3 (Sprint 2 architecture contracts: ADR-004 Static Bake & M1.2 colliders, ADR-005 SurfaceGraph CSR, Clearance & Zero-GC A*)  
 **Дата:** 16 декабря 2026  
 **Статус:** актуальная архитектурная спецификация (изменения публичных контрактов — через ADR)  
 **Аудитория:** разработчик проекта, команда ролей ai-crew, технические ревьюеры
@@ -183,12 +183,12 @@ Sprint DoD: открывается в выбранной Unity 6 версии, �
 ## 18. Открытые вопросы для ADR
 
 1) ~~Baseline: конкретная версия Unity 6 LTS и поддерживаемые минорные версии.~~ **Решено (M0):** baseline `6000.3.10f1` (`"unity": "6000.3"` в `package.json`, см. [AssemblyLayout.md](architecture/AssemblyLayout.md)).
-2) ~~Что означает «поверхность» для EdgeCollider2D и PlatformEffector2D?~~ **Решено:** см. [ADR-001](adr/ADR-001-coordinate-spaces.md).
+2) ~~Что означает «поверхность» для EdgeCollider2D и PlatformEffector2D?~~ **Решено:** см. [ADR-001](adr/ADR-001-coordinate-spaces.md) и детализацию M1.2 (вкл. `edgeRadius`, `CompositeCollider2D` и `PlatformEffector2D`) в [ADR-004](adr/ADR-004-static-bake-and-extended-colliders.md).
 3) ~~Нужна ли произвольная локальная гравитация в v1 или только глобальная?~~ **Решено:** только глобальная гравитация в v1, см. [ADR-003](adr/ADR-003-agent-orientation-and-gravity.md).
-4) Профили агентов запекаются отдельно или общий граф + clearance?
+4) ~~Профили агентов запекаются отдельно или общий граф + clearance?~~ **Решено (M2):** per-profile baked CSR-варианты `SurfaceGraph` внутри `NavigationBakeAsset2D` (`WalkableSubspan` + `MeasuredClearance`), а `AreaMask` и `AreaCostMultipliers` оцениваются в runtime без перезапечки — см. [ADR-005](adr/ADR-005-surface-graph-clearance-and-astar.md).
 5) Jump reachability: физическая модель reference controller или ручные links по умолчанию?
 6) Динамические коллайдеры: bake локальных островов в Editor и runtime transform; где граница поддержки runtime topology changes?
-7) Как определяется area cost для переходов разной природы?
+7) Как определяется area cost для переходов разной природы? **Частично решено (M2 Walk/Step):** `BaseDistance * CostMultiplier * AreaCostMultiplier(AreaId)` с гарантией допустимости эвристики A* ([ADR-005](adr/ADR-005-surface-graph-clearance-and-astar.md)); неметрические и `Jump`/`Drop` переходы уточняются в M3.
 8) Как репланировать при изменении geometry version и отмене traversal?
 9) Какие функции должны быть публичными API, а какие experimental?
 10) Какой набор benchmark scenes считать публичным эталоном?
