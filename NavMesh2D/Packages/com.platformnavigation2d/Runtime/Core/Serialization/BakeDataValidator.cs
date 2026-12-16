@@ -148,6 +148,24 @@ namespace PlatformNavigation2D.Core.Serialization
                 }
             }
 
+            SerializedOffMeshLink2D[] links = variant.RawLinks;
+            int linkCount = links != null ? links.Length : 0;
+
+            for (int i = 0; i < linkCount; i++)
+            {
+                SerializedOffMeshLink2D link = links[i];
+                if (link.Id != i
+                    || link.StartNodeId < 0 || link.StartNodeId >= nodes.Length
+                    || link.EndNodeId < 0 || link.EndNodeId >= nodes.Length
+                    || !IsFinite(link.StartPosition) || !IsFinite(link.EndPosition)
+                    || !IsFinite(link.BaseDistance) || link.BaseDistance < 0f
+                    || !IsFinite(link.CostMultiplier) || link.CostMultiplier <= 0f
+                    || link.AreaId > MaxAreaId)
+                {
+                    return false;
+                }
+            }
+
             for (int i = 0; i < edges.Length; i++)
             {
                 SerializedGraphEdge edge = edges[i];
@@ -155,7 +173,8 @@ namespace PlatformNavigation2D.Core.Serialization
                     || edge.ToNodeId < 0 || edge.ToNodeId >= nodes.Length
                     || !IsFinite(edge.BaseDistance) || edge.BaseDistance < 0f
                     || !IsFinite(edge.CostMultiplier) || edge.CostMultiplier <= 0f
-                    || edge.AreaId > MaxAreaId)
+                    || edge.AreaId > MaxAreaId
+                    || edge.LinkId < -1 || edge.LinkId >= linkCount)
                 {
                     return false;
                 }

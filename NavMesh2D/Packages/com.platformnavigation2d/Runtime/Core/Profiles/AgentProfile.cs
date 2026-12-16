@@ -148,6 +148,12 @@ namespace PlatformNavigation2D.Core.Profiles
         public AreaCostTable AreaCosts { get; }
 
         /// <summary>
+        /// Runtime bitmask of off-mesh traversal capabilities evaluated per edge during A*
+        /// (defaults to <see cref="TraversalCapabilities.All"/>; does not alter <see cref="ComputeBakeProfileHash"/>, see ADR-006).
+        /// </summary>
+        public uint TraversalCapabilityMask { get; }
+
+        /// <summary>
         /// Initializes a validated <see cref="AgentProfile"/>.
         /// </summary>
         /// <param name="radius">Half-width in world units (&gt; 0).</param>
@@ -164,6 +170,7 @@ namespace PlatformNavigation2D.Core.Profiles
         /// <param name="canTraverseCeilings">Ceiling capability flag (honored in <see cref="AgentOrientationMode.Custom"/>).</param>
         /// <param name="areaMask">32-bit runtime navigation area mask.</param>
         /// <param name="areaCosts">Optional runtime area cost table; <c>null</c> uses <see cref="AreaCostTable.Default"/>.</param>
+        /// <param name="traversalCapabilityMask">Runtime bitmask of <see cref="TraversalCapabilities"/> flags.</param>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when any dimension, slope, or angle bound is invalid.</exception>
         public AgentProfile(
             float radius,
@@ -179,7 +186,8 @@ namespace PlatformNavigation2D.Core.Profiles
             bool canClimbWalls = false,
             bool canTraverseCeilings = false,
             int areaMask = AllAreasMask,
-            AreaCostTable areaCosts = null)
+            AreaCostTable areaCosts = null,
+            uint traversalCapabilityMask = (uint)TraversalCapabilities.All)
         {
             ValidateStrictlyPositive(radius, nameof(radius));
             ValidateStrictlyPositive(height, nameof(height));
@@ -200,6 +208,7 @@ namespace PlatformNavigation2D.Core.Profiles
             MaxStepHeight = maxStepHeight;
             AreaMask = areaMask;
             AreaCosts = areaCosts ?? AreaCostTable.Default;
+            TraversalCapabilityMask = traversalCapabilityMask;
 
             switch (orientationMode)
             {
@@ -303,7 +312,7 @@ namespace PlatformNavigation2D.Core.Profiles
         /// without altering its structural bake hash.
         /// </summary>
         /// <param name="areaMask">New 32-bit area mask.</param>
-        /// <param name="areaCosts">Optional area cost table; <c>null</c> keeps <see cref="AreaCostTable.Default"/>.</param>
+        /// <param name="areaCosts">Optional area cost table; <c>null</c> keeps current costs.</param>
         /// <returns>Copy of this profile with the specified runtime routing parameters.</returns>
         public AgentProfile WithRuntimeAreaSettings(int areaMask, AreaCostTable areaCosts = null)
         {
@@ -321,7 +330,56 @@ namespace PlatformNavigation2D.Core.Profiles
                 CanClimbWalls,
                 CanTraverseCeilings,
                 areaMask,
-                areaCosts ?? AreaCosts);
+                areaCosts ?? AreaCosts,
+                TraversalCapabilityMask);
+        }
+
+        /// <summary>
+        /// Returns a copy of this profile with updated runtime <see cref="TraversalCapabilityMask"/>
+        /// without altering its structural bake hash.
+        /// </summary>
+        /// <param name="capabilities">Allowed off-mesh traversal capability flags.</param>
+        /// <returns>Copy of this profile with the specified capability bitmask.</returns>
+        public AgentProfile WithTraversalCapabilities(TraversalCapabilities capabilities)
+        {
+            return WithTraversalCapabilities((uint)capabilities);
+        }
+
+        /// <summary>
+        /// Returns a copy of this profile with updated runtime <see cref="TraversalCapabilityMask"/>
+        /// without altering its structural bake hash.
+        /// </summary>
+        /// <param name="capabilityMask">Raw 32-bit capability mask.</param>
+        /// <returns>Copy of this profile with the specified capability bitmask.</returns>
+        public AgentProfile WithTraversalCapabilities(uint capabilityMask)
+        {
+            return new AgentProfile(
+                Radius,
+                Height,
+                MaxGroundSlopeDegrees,
+                OrientationMode,
+                AttachmentMode,
+                MaxStepHeight,
+                MinWallAngleDegrees,
+                MaxWallAngleDegrees,
+                MinCeilingAngleDegrees,
+                CanWalkGround,
+                CanClimbWalls,
+                CanTraverseCeilings,
+                AreaMask,
+                AreaCosts,
+                capabilityMask);
+        }
+
+        /// <summary>
+        /// Returns <c>true</c> if this profile satisfies all bits in <paramref name="requiredCapabilityMask"/>.
+        /// </summary>
+        /// <param name="requiredCapabilityMask">Required capability bitmask of a graph edge.</param>
+        /// <returns><c>true</c> if allowed; otherwise <c>false</c>.</returns>
+        public bool HasCapabilities(uint requiredCapabilityMask)
+        {
+            return requiredCapabilityMask == 0u
+                || (TraversalCapabilityMask & requiredCapabilityMask) == requiredCapabilityMask;
         }
 
         /// <summary>
@@ -362,6 +420,7 @@ namespace PlatformNavigation2D.Core.Profiles
                 && CanTraverseCeilings == other.CanTraverseCeilings
                 && MaxStepHeight.Equals(other.MaxStepHeight)
                 && AreaMask == other.AreaMask
+                && TraversalCapabilityMask == other.TraversalCapabilityMask
                 && ReferenceEquals(AreaCosts ?? AreaCostTable.Default, other.AreaCosts ?? AreaCostTable.Default);
         }
 
@@ -374,7 +433,7 @@ namespace PlatformNavigation2D.Core.Profiles
         /// <inheritdoc />
         public override int GetHashCode()
         {
-            return HashCode.Combine(ComputeBakeProfileHash(), AreaMask);
+            return HashCode.Combine(ComputeBakeProfileHash(), AreaMask, TraversalCapabilityMask);
         }
 
         /// <summary>

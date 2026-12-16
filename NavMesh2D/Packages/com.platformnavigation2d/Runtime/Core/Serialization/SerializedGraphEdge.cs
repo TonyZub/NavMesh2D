@@ -25,6 +25,7 @@ namespace PlatformNavigation2D.Core.Serialization
         [SerializeField] private byte _areaId;
         [SerializeField] private bool _isOneWay;
         [SerializeField] private bool _isEnabled;
+        [SerializeField] private int _linkIndexPlusOne;
 
         /// <summary>Source node index.</summary>
         public int FromNodeId => _fromNodeId;
@@ -57,6 +58,12 @@ namespace PlatformNavigation2D.Core.Serialization
         public bool IsEnabled => _isEnabled;
 
         /// <summary>
+        /// Owning off-mesh link id (<c>0..LinkCount-1</c>) or <see cref="OffMeshLink2D.InvalidId"/> (<c>-1</c>).
+        /// Stored as <c>_linkIndexPlusOne</c> so legacy v1 assets with default <c>0</c> deserialize as <c>-1</c> (ADR-006).
+        /// </summary>
+        public int LinkId => _linkIndexPlusOne > 0 ? _linkIndexPlusOne - 1 : OffMeshLink2D.InvalidId;
+
+        /// <summary>
         /// Projects a runtime <see cref="GraphEdge"/> into a serializable value.
         /// </summary>
         /// <param name="edge">Runtime edge.</param>
@@ -74,7 +81,8 @@ namespace PlatformNavigation2D.Core.Serialization
                 _capabilityMask = edge.CapabilityMask,
                 _areaId = edge.AreaId,
                 _isOneWay = edge.IsOneWay,
-                _isEnabled = edge.IsEnabled
+                _isEnabled = edge.IsEnabled,
+                _linkIndexPlusOne = edge.LinkId >= 0 ? edge.LinkId + 1 : 0
             };
         }
 
@@ -94,7 +102,8 @@ namespace PlatformNavigation2D.Core.Serialization
                 _capabilityMask,
                 _areaId,
                 _isOneWay,
-                _isEnabled);
+                _isEnabled,
+                LinkId);
         }
     }
 }

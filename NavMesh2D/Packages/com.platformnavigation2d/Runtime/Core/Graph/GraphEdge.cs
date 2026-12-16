@@ -63,6 +63,12 @@ namespace PlatformNavigation2D.Core.Graph
         public bool IsEnabled { get; }
 
         /// <summary>
+        /// Index of the owning <see cref="OffMeshLink2D"/> in <see cref="SurfaceGraph.Links"/>,
+        /// or <see cref="OffMeshLink2D.InvalidId"/> (<c>-1</c>) for Walk/Step edges (see ADR-006).
+        /// </summary>
+        public int LinkId { get; }
+
+        /// <summary>
         /// Initializes a new <see cref="GraphEdge"/>.
         /// </summary>
         /// <param name="fromNodeId">Source node index.</param>
@@ -75,6 +81,7 @@ namespace PlatformNavigation2D.Core.Graph
         /// <param name="areaId">Navigation area index in <c>[0, 31]</c>.</param>
         /// <param name="isOneWay">Whether the transition is one-way.</param>
         /// <param name="isEnabled">Whether the edge is active.</param>
+        /// <param name="linkId">Owning off-mesh link id, or <see cref="OffMeshLink2D.InvalidId"/>.</param>
         public GraphEdge(
             int fromNodeId,
             int toNodeId,
@@ -85,7 +92,8 @@ namespace PlatformNavigation2D.Core.Graph
             uint capabilityMask,
             byte areaId,
             bool isOneWay,
-            bool isEnabled = true)
+            bool isEnabled = true,
+            int linkId = OffMeshLink2D.InvalidId)
         {
             FromNodeId = fromNodeId;
             ToNodeId = toNodeId;
@@ -97,6 +105,7 @@ namespace PlatformNavigation2D.Core.Graph
             AreaId = areaId;
             IsOneWay = isOneWay;
             IsEnabled = isEnabled;
+            LinkId = linkId;
         }
 
         /// <inheritdoc />
@@ -111,7 +120,8 @@ namespace PlatformNavigation2D.Core.Graph
                 && CapabilityMask == other.CapabilityMask
                 && AreaId == other.AreaId
                 && IsOneWay == other.IsOneWay
-                && IsEnabled == other.IsEnabled;
+                && IsEnabled == other.IsEnabled
+                && LinkId == other.LinkId;
         }
 
         /// <inheritdoc />
@@ -134,6 +144,7 @@ namespace PlatformNavigation2D.Core.Graph
             hash.Add(AreaId);
             hash.Add(IsOneWay);
             hash.Add(IsEnabled);
+            hash.Add(LinkId);
             return hash.ToHashCode();
         }
     }

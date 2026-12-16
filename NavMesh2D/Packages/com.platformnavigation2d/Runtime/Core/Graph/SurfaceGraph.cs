@@ -22,6 +22,12 @@ namespace PlatformNavigation2D.Core.Graph
         private readonly SurfaceNode[] _nodes;
         private readonly int[] _nodeEdgeOffsets;
         private readonly GraphEdge[] _edges;
+        private readonly OffMeshLink2D[] _links;
+        private readonly bool[] _linkEnabledStates;
+        private readonly bool _hasStaticNonMetricEdges;
+
+        private int _activeNonMetricLinkCount;
+        private int _topologyVersion;
 
         /// <summary>
         /// Structural 128-bit profile hash identifying the agent class this graph was built for.
@@ -39,10 +45,20 @@ namespace PlatformNavigation2D.Core.Graph
         public Rect WorldBounds { get; }
 
         /// <summary>
-        /// Indicates whether any edge in this graph is non-metric (for example <see cref="TraversalKind.Teleport"/>),
-        /// in which case A* disables Euclidean heuristic scaling to preserve optimality.
+        /// Indicates whether any active edge in this graph is non-metric (for example an enabled
+        /// <see cref="TraversalKind.Teleport"/> link), in which case A* disables Euclidean heuristic scaling.
         /// </summary>
-        public bool HasNonMetricEdges { get; }
+        public bool HasActiveNonMetricEdges => _hasStaticNonMetricEdges || _activeNonMetricLinkCount > 0;
+
+        /// <summary>
+        /// Backwards-compatible alias for <see cref="HasActiveNonMetricEdges"/> (see ADR-006 section 3.1.3).
+        /// </summary>
+        public bool HasNonMetricEdges => HasActiveNonMetricEdges;
+
+        /// <summary>
+        /// Monotonic topology version incremented whenever a runtime link state changes via <see cref="SetLinkEnabled"/>.
+        /// </summary>
+        public int TopologyVersion => _topologyVersion;
 
         /// <summary>
         /// Flat CSR spatial grid accelerating nearest walkable surface projections.
@@ -70,6 +86,11 @@ namespace PlatformNavigation2D.Core.Graph
         public int EdgeCount => _edges.Length;
 
         /// <summary>
+        /// Number of resolved off-mesh traversal links stored in this graph.
+        /// </summary>
+        public int LinkCount => _links.Length;
+
+        /// <summary>
         /// Backing geometry spans array (read-only span view without allocations).
         /// </summary>
         public ReadOnlySpan<DirectedSurfaceSpan> Spans => _spans;
@@ -95,18 +116,24 @@ namespace PlatformNavigation2D.Core.Graph
         public ReadOnlySpan<GraphEdge> Edges => _edges;
 
         /// <summary>
-        /// Initializes a new <see cref="SurfaceGraph"/> from precomputed CSR arrays.
+        /// Resolved off-mesh traversal links (read-only span view without allocations).
+        /// </summary>
+        public ReadOnlySpan<OffMeshLink2D> Links => _links;
+
+        /// <summary>
+        /// Initializes a new <see cref="SurfaceGraph"/> from precomputed CSR arrays and optional off-mesh links.
         /// </summary>
         /// <param name="profileHash">Structural profile hash key.</param>
         /// <param name="gravityDirection">Normalized global gravity direction.</param>
         /// <param name="worldBounds">Tight world bounds of walkable geometry.</param>
-        /// <param name="hasNonMetricEdges">Whether non-metric edges (such as teleports) are present.</param>
+        /// <param name="hasNonMetricEdges">Whether static non-link non-metric edges exist.</param>
         /// <param name="spans">Backing normalized surface spans.</param>
         /// <param name="subspans">Clearance-validated walkable subspans.</param>
         /// <param name="nodes">Routing nodes.</param>
         /// <param name="nodeEdgeOffsets">CSR offsets array of length <c>nodes.Length + 1</c>.</param>
         /// <param name="edges">CSR directed edges array.</param>
         /// <param name="spatialIndex">Prebuilt <see cref="UniformGrid2D"/> spatial index.</param>
+        /// <param name="links">Optional array of resolved off-mesh traversal links.</param>
         public SurfaceGraph(
             BakeHash128 profileHash,
             Vector2 gravityDirection,
@@ -117,18 +144,33 @@ namespace PlatformNavigation2D.Core.Graph
             SurfaceNode[] nodes,
             int[] nodeEdgeOffsets,
             GraphEdge[] edges,
-            UniformGrid2D spatialIndex)
+            UniformGrid2D spatialIndex,
+            OffMeshLink2D[] links = null)
         {
             ProfileHash = profileHash;
             GravityDirection = gravityDirection;
             WorldBounds = worldBounds;
-            HasNonMetricEdges = hasNonMetricEdges;
+            _hasStaticNonMetricEdges = hasNonMetricEdges;
             _spans = spans ?? Array.Empty<DirectedSurfaceSpan>();
             _subspans = subspans ?? Array.Empty<WalkableSubspan>();
             _nodes = nodes ?? Array.Empty<SurfaceNode>();
             _nodeEdgeOffsets = nodeEdgeOffsets ?? new int[] { 0 };
             _edges = edges ?? Array.Empty<GraphEdge>();
             SpatialIndex = spatialIndex ?? UniformGrid2D.CreateEmpty();
+            _links = links ?? Array.Empty<OffMeshLink2D>();
+            _linkEnabledStates = _links.Length > 0 ? new bool[_links.Length] : Array.Empty<bool>();
+            _activeNonMetricLinkCount = 0;
+            _topologyVersion = 1;
+
+            for (int i = 0; i < _links.Length; i++)
+            {
+                bool enabled = _links[i].DefaultEnabled;
+                _linkEnabledStates[i] = enabled;
+                if (enabled && _links[i].IsNonMetric)
+                {
+                    _activeNonMetricLinkCount++;
+                }
+            }
         }
 
         /// <summary>
@@ -169,6 +211,97 @@ namespace PlatformNavigation2D.Core.Graph
         public GraphEdge GetEdge(int edgeIndex)
         {
             return _edges[edgeIndex];
+        }
+
+        /// <summary>
+        /// Returns the resolved <see cref="OffMeshLink2D"/> at <paramref name="linkId"/>.
+        /// </summary>
+        /// <param name="linkId">Link index in <c>[0, LinkCount)</c>.</param>
+        /// <returns>The link metadata at <paramref name="linkId"/>.</returns>
+        public OffMeshLink2D GetLink(int linkId)
+        {
+            return _links[linkId];
+        }
+
+        /// <summary>
+        /// Returns <c>true</c> if the off-mesh link at <paramref name="linkId"/> is currently enabled (0 B GC).
+        /// </summary>
+        /// <param name="linkId">Link index in <c>[0, LinkCount)</c>.</param>
+        /// <returns><c>true</c> when enabled; <c>false</c> when disabled or out of range.</returns>
+        public bool IsLinkEnabled(int linkId)
+        {
+            return linkId >= 0 && linkId < _linkEnabledStates.Length && _linkEnabledStates[linkId];
+        }
+
+        /// <summary>
+        /// Enables or disables an off-mesh link at runtime in <c>O(1)</c> with 0 B GC, updating
+        /// <see cref="HasActiveNonMetricEdges"/> and incrementing <see cref="TopologyVersion"/> on actual change.
+        /// </summary>
+        /// <param name="linkId">Link index in <c>[0, LinkCount)</c>.</param>
+        /// <param name="enabled">Desired enabled state.</param>
+        /// <returns><c>true</c> if the link existed and its state changed; otherwise <c>false</c>.</returns>
+        public bool SetLinkEnabled(int linkId, bool enabled)
+        {
+            if (linkId < 0 || linkId >= _linkEnabledStates.Length)
+            {
+                return false;
+            }
+
+            if (_linkEnabledStates[linkId] == enabled)
+            {
+                return false;
+            }
+
+            _linkEnabledStates[linkId] = enabled;
+
+            if (_links[linkId].IsNonMetric)
+            {
+                _activeNonMetricLinkCount += enabled ? 1 : -1;
+                if (_activeNonMetricLinkCount < 0)
+                {
+                    _activeNonMetricLinkCount = 0;
+                }
+            }
+
+            _topologyVersion++;
+            return true;
+        }
+
+        /// <summary>
+        /// Finds the first resolved off-mesh link matching <paramref name="sourceId"/> without allocations.
+        /// </summary>
+        /// <param name="sourceId">Originating source identifier (e.g. <c>NavigationLink2D.GetInstanceID()</c>).</param>
+        /// <param name="linkId">Matching link index, or <see cref="OffMeshLink2D.InvalidId"/> if not found.</param>
+        /// <returns><c>true</c> if a link with <paramref name="sourceId"/> was found; otherwise <c>false</c>.</returns>
+        public bool TryFindLinkBySourceId(int sourceId, out int linkId)
+        {
+            for (int i = 0; i < _links.Length; i++)
+            {
+                if (_links[i].SourceId == sourceId)
+                {
+                    linkId = i;
+                    return true;
+                }
+            }
+
+            linkId = OffMeshLink2D.InvalidId;
+            return false;
+        }
+
+        /// <summary>
+        /// Returns <c>true</c> when <paramref name="edge"/> is enabled both statically and via its owning link state.
+        /// </summary>
+        /// <param name="edge">Graph edge to check.</param>
+        /// <returns><c>true</c> if the edge may be traversed; otherwise <c>false</c>.</returns>
+        public bool IsEdgeTraversable(in GraphEdge edge)
+        {
+            if (!edge.IsEnabled)
+            {
+                return false;
+            }
+
+            int linkId = edge.LinkId;
+            return linkId < 0 || (linkId < _linkEnabledStates.Length && _linkEnabledStates[linkId]);
         }
 
         /// <summary>
@@ -248,5 +381,77 @@ namespace PlatformNavigation2D.Core.Graph
         internal int[] RawNodeEdgeOffsets => _nodeEdgeOffsets;
 
         internal GraphEdge[] RawEdges => _edges;
+
+        internal OffMeshLink2D[] RawLinks => _links;
+
+        internal bool HasStaticNonMetricEdges => _hasStaticNonMetricEdges;
+
+        /// <summary>
+        /// Walks the monotonic intra-subspan Walk chain starting from <c>subspan.StartNodeId</c>
+        /// to locate the two nodes immediately bracketing <paramref name="parametricT"/> (0 B GC).
+        /// </summary>
+        internal void FindBracketingNodesOnSubspan(
+            int subspanId,
+            float parametricT,
+            out int leftNodeId,
+            out int rightNodeId)
+        {
+            WalkableSubspan subspan = _subspans[subspanId];
+            leftNodeId = subspan.StartNodeId;
+            rightNodeId = subspan.EndNodeId;
+
+            if (leftNodeId == rightNodeId)
+            {
+                return;
+            }
+
+            int current = subspan.StartNodeId;
+            int safetySteps = 0;
+            int maxSteps = _nodes.Length;
+
+            while (current != subspan.EndNodeId && safetySteps < maxSteps)
+            {
+                safetySteps++;
+                float currentT = _nodes[current].ParametricT;
+                int nextOnSubspan = SurfaceNode.InvalidId;
+                float bestNextT = float.MaxValue;
+
+                GetNodeEdgeRange(current, out int edgeStart, out int edgeCount);
+                for (int i = 0; i < edgeCount; i++)
+                {
+                    GraphEdge edge = _edges[edgeStart + i];
+                    if (edge.Kind != TraversalKind.Walk || edge.SpanId != subspan.SpanId || edge.LinkId >= 0)
+                    {
+                        continue;
+                    }
+
+                    SurfaceNode candidate = _nodes[edge.ToNodeId];
+                    if (candidate.SubspanId != subspanId || candidate.ParametricT <= currentT)
+                    {
+                        continue;
+                    }
+
+                    if (candidate.ParametricT < bestNextT)
+                    {
+                        bestNextT = candidate.ParametricT;
+                        nextOnSubspan = candidate.Id;
+                    }
+                }
+
+                if (nextOnSubspan < 0)
+                {
+                    break;
+                }
+
+                if (parametricT >= currentT && parametricT <= bestNextT)
+                {
+                    leftNodeId = current;
+                    rightNodeId = nextOnSubspan;
+                    return;
+                }
+
+                current = nextOnSubspan;
+            }
+        }
     }
 }

@@ -29,6 +29,7 @@ namespace PlatformNavigation2D.Core.Search
         private float[] _fScore;
         private int[] _parentNode;
         private TraversalKind[] _parentTraversal;
+        private int[] _parentLinkId;
         private uint[] _nodeGeneration;
         private byte[] _nodeState;
         private int[] _heapNodes;
@@ -54,6 +55,7 @@ namespace PlatformNavigation2D.Core.Search
             _fScore = new float[slotCount];
             _parentNode = new int[slotCount];
             _parentTraversal = new TraversalKind[slotCount];
+            _parentLinkId = new int[slotCount];
             _nodeGeneration = new uint[slotCount];
             _nodeState = new byte[slotCount];
             _heapNodes = new int[slotCount];
@@ -84,6 +86,7 @@ namespace PlatformNavigation2D.Core.Search
             _fScore = new float[newSize];
             _parentNode = new int[newSize];
             _parentTraversal = new TraversalKind[newSize];
+            _parentLinkId = new int[newSize];
             _nodeGeneration = new uint[newSize];
             _nodeState = new byte[newSize];
             _heapNodes = new int[newSize];
@@ -139,12 +142,18 @@ namespace PlatformNavigation2D.Core.Search
             return _parentTraversal[nodeId];
         }
 
+        internal int GetParentLinkId(int nodeId)
+        {
+            return _parentLinkId[nodeId];
+        }
+
         internal bool TryRelaxNode(
             int nodeId,
             float candidateG,
             float heuristic,
             int parentNodeId,
-            TraversalKind incomingTraversal)
+            TraversalKind incomingTraversal,
+            int incomingLinkId = OffMeshLink2D.InvalidId)
         {
             bool isSeen = _nodeGeneration[nodeId] == _generation;
             if (isSeen)
@@ -159,6 +168,7 @@ namespace PlatformNavigation2D.Core.Search
                 _fScore[nodeId] = candidateG + heuristic;
                 _parentNode[nodeId] = parentNodeId;
                 _parentTraversal[nodeId] = incomingTraversal;
+                _parentLinkId[nodeId] = incomingLinkId;
                 SiftUp(_heapPositions[nodeId]);
                 return true;
             }
@@ -169,6 +179,7 @@ namespace PlatformNavigation2D.Core.Search
             _fScore[nodeId] = candidateG + heuristic;
             _parentNode[nodeId] = parentNodeId;
             _parentTraversal[nodeId] = incomingTraversal;
+            _parentLinkId[nodeId] = incomingLinkId;
 
             int heapIndex = _heapCount++;
             _heapNodes[heapIndex] = nodeId;

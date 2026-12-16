@@ -50,6 +50,12 @@ namespace PlatformNavigation2D.Core.Search
         public TraversalKind IncomingTraversal { get; }
 
         /// <summary>
+        /// Off-mesh link identifier traversed to reach this waypoint, or
+        /// <see cref="OffMeshLink2D.InvalidId"/> (<c>-1</c>) for standard Walk/Step transitions (see ADR-006).
+        /// </summary>
+        public int LinkId { get; }
+
+        /// <summary>
         /// Initializes a new <see cref="PathWaypoint"/>.
         /// </summary>
         /// <param name="position">World-space waypoint position.</param>
@@ -59,6 +65,7 @@ namespace PlatformNavigation2D.Core.Search
         /// <param name="parametricT">Parametric coordinate along the span in <c>[0, 1]</c>.</param>
         /// <param name="areaId">Navigation area index in <c>[0, 31]</c>.</param>
         /// <param name="incomingTraversal">Traversal kind leading into this waypoint.</param>
+        /// <param name="linkId">Owning off-mesh link identifier, or <see cref="OffMeshLink2D.InvalidId"/>.</param>
         public PathWaypoint(
             Vector2 position,
             Vector2 outwardNormal,
@@ -66,7 +73,8 @@ namespace PlatformNavigation2D.Core.Search
             int subspanId,
             float parametricT,
             byte areaId,
-            TraversalKind incomingTraversal)
+            TraversalKind incomingTraversal,
+            int linkId = OffMeshLink2D.InvalidId)
         {
             Position = position;
             OutwardNormal = outwardNormal;
@@ -75,6 +83,7 @@ namespace PlatformNavigation2D.Core.Search
             ParametricT = parametricT;
             AreaId = areaId;
             IncomingTraversal = incomingTraversal;
+            LinkId = linkId;
         }
 
         /// <inheritdoc />
@@ -86,7 +95,8 @@ namespace PlatformNavigation2D.Core.Search
                 && SubspanId == other.SubspanId
                 && ParametricT.Equals(other.ParametricT)
                 && AreaId == other.AreaId
-                && IncomingTraversal == other.IncomingTraversal;
+                && IncomingTraversal == other.IncomingTraversal
+                && LinkId == other.LinkId;
         }
 
         /// <inheritdoc />
@@ -98,7 +108,7 @@ namespace PlatformNavigation2D.Core.Search
         /// <inheritdoc />
         public override int GetHashCode()
         {
-            return HashCode.Combine(Position, OutwardNormal, SpanId, SubspanId, ParametricT, AreaId, IncomingTraversal);
+            return HashCode.Combine(Position, OutwardNormal, SpanId, SubspanId, ParametricT, AreaId, IncomingTraversal, LinkId);
         }
     }
 }

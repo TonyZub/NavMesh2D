@@ -98,15 +98,25 @@ namespace PlatformNavigation2D.Core.Search
             int areaMask = request.AreaMask;
             float minAreaCost = profile.ComputeMinAreaCostMultiplier(areaMask);
 
-            // Disable Euclidean heuristic scaling if non-metric edges (e.g. teleports) exist so
-            // A* degrades safely to optimal Dijkstra (see ADR-005 section 3.4.2).
-            float heuristicScale = graph.HasNonMetricEdges ? 0f : minAreaCost;
+            // Disable Euclidean heuristic scaling whenever any active non-metric edge (e.g. enabled
+            // teleport link) exists so A* degrades safely to optimal Dijkstra (see ADR-005 & ADR-006).
+            float heuristicScale = graph.HasActiveNonMetricEdges ? 0f : minAreaCost;
             float startHeuristic = Vector2.Distance(startHit.Position, goalHit.Position) * heuristicScale;
 
             context.TryRelaxNode(virtualStart, 0f, startHeuristic, SurfaceNode.InvalidId, TraversalKind.Walk);
 
-            WalkableSubspan startSubspan = graph.GetSubspan(startHit.SubspanId);
-            WalkableSubspan goalSubspan = graph.GetSubspan(goalHit.SubspanId);
+            graph.FindBracketingNodesOnSubspan(
+                startHit.SubspanId,
+                startHit.ParametricT,
+                out int startLeftNodeId,
+                out int startRightNodeId);
+
+            graph.FindBracketingNodesOnSubspan(
+                goalHit.SubspanId,
+                goalHit.ParametricT,
+                out int goalLeftNodeId,
+                out int goalRightNodeId);
+
             float startAreaCost = profile.GetAreaCostMultiplier(startHit.AreaId);
             float goalAreaCost = profile.GetAreaCostMultiplier(goalHit.AreaId);
 
@@ -139,7 +149,8 @@ namespace PlatformNavigation2D.Core.Search
                         graph,
                         startHit,
                         goalHit,
-                        startSubspan,
+                        startLeftNodeId,
+                        startRightNodeId,
                         startAreaCost,
                         heuristicScale,
                         virtualStart,
@@ -158,7 +169,7 @@ namespace PlatformNavigation2D.Core.Search
                     ref bestPartialDistSq,
                     ref bestPartialG);
 
-                if (current == goalSubspan.StartNodeId || current == goalSubspan.EndNodeId)
+                if (current == goalLeftNodeId || current == goalRightNodeId)
                 {
                     float toGoalCost = Vector2.Distance(currentNode.Position, goalHit.Position) * goalAreaCost;
                     context.TryRelaxNode(virtualGoal, currentG + toGoalCost, 0f, current, TraversalKind.Walk);
@@ -215,28 +226,29 @@ namespace PlatformNavigation2D.Core.Search
             SurfaceGraph graph,
             in SurfacePoint startHit,
             in SurfacePoint goalHit,
-            in WalkableSubspan startSubspan,
+            int startLeftNodeId,
+            int startRightNodeId,
             float startAreaCost,
             float heuristicScale,
             int virtualStart,
             int virtualGoal,
             PathQueryContext context)
         {
-            SurfaceNode startEndA = graph.GetNode(startSubspan.StartNodeId);
-            float costToA = Vector2.Distance(startHit.Position, startEndA.Position) * startAreaCost;
-            float heuristicA = Vector2.Distance(startEndA.Position, goalHit.Position) * heuristicScale;
-            context.TryRelaxNode(startSubspan.StartNodeId, costToA, heuristicA, virtualStart, TraversalKind.Walk);
+            SurfaceNode leftNode = graph.GetNode(startLeftNodeId);
+            float costToLeft = Vector2.Distance(startHit.Position, leftNode.Position) * startAreaCost;
+            float heuristicLeft = Vector2.Distance(leftNode.Position, goalHit.Position) * heuristicScale;
+            context.TryRelaxNode(startLeftNodeId, costToLeft, heuristicLeft, virtualStart, TraversalKind.Walk);
 
-            if (startSubspan.EndNodeId != startSubspan.StartNodeId)
+            if (startRightNodeId != startLeftNodeId)
             {
-                SurfaceNode startEndB = graph.GetNode(startSubspan.EndNodeId);
-                float costToB = Vector2.Distance(startHit.Position, startEndB.Position) * startAreaCost;
-                float heuristicB = Vector2.Distance(startEndB.Position, goalHit.Position) * heuristicScale;
-                context.TryRelaxNode(startSubspan.EndNodeId, costToB, heuristicB, virtualStart, TraversalKind.Walk);
+                SurfaceNode rightNode = graph.GetNode(startRightNodeId);
+                float costToRight = Vector2.Distance(startHit.Position, rightNode.Position) * startAreaCost;
+                float heuristicRight = Vector2.Distance(rightNode.Position, goalHit.Position) * heuristicScale;
+                context.TryRelaxNode(startRightNodeId, costToRight, heuristicRight, virtualStart, TraversalKind.Walk);
             }
 
             // Same-subspan direct edge competes in the open set against detours through cheaper
-            // neighboring areas, preserving strict optimality against Dijkstra (ADR-005).
+            // neighboring areas or links, preserving strict optimality against Dijkstra (ADR-005).
             if (startHit.SubspanId == goalHit.SubspanId)
             {
                 float directCost = Vector2.Distance(startHit.Position, goalHit.Position) * startAreaCost;
@@ -260,7 +272,9 @@ namespace PlatformNavigation2D.Core.Search
             for (int e = edgeStart; e < edgeEnd; e++)
             {
                 GraphEdge edge = graph.GetEdge(e);
-                if (!edge.IsEnabled || (areaMask & (1 << edge.AreaId)) == 0)
+                if (!graph.IsEdgeTraversable(edge)
+                    || (areaMask & (1 << edge.AreaId)) == 0
+                    || !profile.HasCapabilities(edge.CapabilityMask))
                 {
                     continue;
                 }
@@ -278,7 +292,7 @@ namespace PlatformNavigation2D.Core.Search
                     ? Vector2.Distance(graph.GetNode(neighborId).Position, goalPosition) * heuristicScale
                     : 0f;
 
-                context.TryRelaxNode(neighborId, tentativeG, heuristic, currentNodeId, edge.Kind);
+                context.TryRelaxNode(neighborId, tentativeG, heuristic, currentNodeId, edge.Kind, edge.LinkId);
             }
         }
 
@@ -338,11 +352,23 @@ namespace PlatformNavigation2D.Core.Search
             for (int i = reversePath.Count - 1; i >= 0; i--)
             {
                 int nodeId = reversePath[i];
-                TraversalKind incoming = i == reversePath.Count - 1
+                bool isFirst = i == reversePath.Count - 1;
+                TraversalKind incoming = isFirst
                     ? TraversalKind.Walk
                     : context.GetParentTraversal(nodeId);
+                int incomingLinkId = isFirst
+                    ? OffMeshLink2D.InvalidId
+                    : context.GetParentLinkId(nodeId);
 
-                PathWaypoint waypoint = CreateWaypoint(graph, nodeId, virtualStart, virtualGoal, startHit, goalHit, incoming);
+                PathWaypoint waypoint = CreateWaypoint(
+                    graph,
+                    nodeId,
+                    virtualStart,
+                    virtualGoal,
+                    startHit,
+                    goalHit,
+                    incoming,
+                    incomingLinkId);
                 AppendWaypointDeduplicatingCoincident(waypoints, waypoint);
             }
 
@@ -360,7 +386,8 @@ namespace PlatformNavigation2D.Core.Search
             int virtualGoal,
             in SurfacePoint startHit,
             in SurfacePoint goalHit,
-            TraversalKind incomingTraversal)
+            TraversalKind incomingTraversal,
+            int incomingLinkId)
         {
             if (nodeId == virtualStart)
             {
@@ -371,7 +398,8 @@ namespace PlatformNavigation2D.Core.Search
                     startHit.SubspanId,
                     startHit.ParametricT,
                     startHit.AreaId,
-                    TraversalKind.Walk);
+                    TraversalKind.Walk,
+                    OffMeshLink2D.InvalidId);
             }
 
             if (nodeId == virtualGoal)
@@ -383,7 +411,8 @@ namespace PlatformNavigation2D.Core.Search
                     goalHit.SubspanId,
                     goalHit.ParametricT,
                     goalHit.AreaId,
-                    incomingTraversal);
+                    incomingTraversal,
+                    incomingLinkId);
             }
 
             SurfaceNode node = graph.GetNode(nodeId);
@@ -394,7 +423,8 @@ namespace PlatformNavigation2D.Core.Search
                 node.SubspanId,
                 node.ParametricT,
                 node.AreaId,
-                incomingTraversal);
+                incomingTraversal,
+                incomingLinkId);
         }
 
         private static void AppendWaypointDeduplicatingCoincident(
@@ -415,10 +445,11 @@ namespace PlatformNavigation2D.Core.Search
                 return;
             }
 
-            // Preserve surface change or non-Walk transition even when endpoints coincide (e.g. convex corner).
+            // Preserve surface change, non-Walk transition, or off-mesh link endpoints even when coincident.
             bool sameSurfaceAndWalk = previous.AreaId == candidate.AreaId
                 && Vector2.Dot(previous.OutwardNormal, candidate.OutwardNormal) >= NormalDotTolerance
-                && candidate.IncomingTraversal == TraversalKind.Walk;
+                && candidate.IncomingTraversal == TraversalKind.Walk
+                && candidate.LinkId == OffMeshLink2D.InvalidId;
 
             if (!sameSurfaceAndWalk)
             {
@@ -464,7 +495,9 @@ namespace PlatformNavigation2D.Core.Search
             in PathWaypoint next)
         {
             if (current.IncomingTraversal != TraversalKind.Walk
-                || next.IncomingTraversal != TraversalKind.Walk)
+                || next.IncomingTraversal != TraversalKind.Walk
+                || current.LinkId != OffMeshLink2D.InvalidId
+                || next.LinkId != OffMeshLink2D.InvalidId)
             {
                 return false;
             }

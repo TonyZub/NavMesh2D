@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using PlatformNavigation2D.Core.Geometry;
+using PlatformNavigation2D.Core.Graph;
 
 namespace PlatformNavigation2D.Core.Serialization
 {
@@ -25,6 +26,8 @@ namespace PlatformNavigation2D.Core.Serialization
         private const byte SourceTagBox = 1;
         private const byte SourceTagContour = 2;
         private const byte SourceTagEdge = 3;
+        private const byte SourceTagOffMeshLink = 4;
+        private const uint OffMeshLinkBlockMagic = 0x4C494E4BU;
 
         /// <summary>
         /// Computes a deterministic 128-bit input hash for span-backed geometry sources and bake settings.
@@ -46,6 +49,42 @@ namespace PlatformNavigation2D.Core.Serialization
             Vector2 gravityDirection,
             ReadOnlySpan<BakeHash128> profileHashes = default)
         {
+            return ComputeSourceInputHash(
+                boxes,
+                contours,
+                edges,
+                ReadOnlySpan<RawOffMeshLink2D>.Empty,
+                filter,
+                normalizationOptions,
+                gravityDirection,
+                profileHashes);
+        }
+
+        /// <summary>
+        /// Computes a deterministic 128-bit input hash for span-backed geometry sources, off-mesh links, and bake settings.
+        /// </summary>
+        /// <param name="boxes">Raw box sources (filtered internally by <paramref name="filter"/>).</param>
+        /// <param name="contours">Raw contour paths (filtered internally by <paramref name="filter"/>).</param>
+        /// <param name="edges">Raw open edge sources (filtered internally by <paramref name="filter"/>).</param>
+        /// <param name="links">Raw off-mesh traversal links (order-independent, excluding <c>SourceId</c>).</param>
+        /// <param name="filter">Source inclusion filter.</param>
+        /// <param name="normalizationOptions">Contour normalization tolerances.</param>
+        /// <param name="gravityDirection">Global gravity vector in world space (normalized internally).</param>
+        /// <param name="profileHashes">Optional agent profile digests (order-independent).</param>
+        /// <returns>
+        /// Deterministic 128-bit <see cref="BakeHash128"/> independent of <c>SourceId</c> and input order;
+        /// bitwise identical to Sprint 2 hashes when <paramref name="links"/> is empty (see ADR-006).
+        /// </returns>
+        public static BakeHash128 ComputeSourceInputHash(
+            ReadOnlySpan<RawBoxSource2D> boxes,
+            ReadOnlySpan<RawContourSource2D> contours,
+            ReadOnlySpan<RawEdgeSource2D> edges,
+            ReadOnlySpan<RawOffMeshLink2D> links,
+            in GeometryExtractionFilter filter,
+            in ContourNormalizationOptions normalizationOptions,
+            Vector2 gravityDirection,
+            ReadOnlySpan<BakeHash128> profileHashes = default)
+        {
             HashStream128 stream = HashStream128.Create();
             WriteSourceHeader(ref stream, filter, normalizationOptions, gravityDirection, profileHashes);
 
@@ -53,20 +92,26 @@ namespace PlatformNavigation2D.Core.Serialization
             if (maxSources == 0)
             {
                 stream.WriteInt32(0);
-                return stream.FinalizeHash();
             }
-
-            if (maxSources <= StackSourceHashLimit)
+            else if (maxSources <= StackSourceHashLimit)
             {
                 Span<BakeHash128> sourceHashes = stackalloc BakeHash128[maxSources];
                 int includedCount = CollectSourceHashes(boxes, contours, edges, filter, sourceHashes);
                 WriteSortedHashes(ref stream, sourceHashes.Slice(0, includedCount));
-                return stream.FinalizeHash();
+            }
+            else
+            {
+                BakeHash128[] heapHashes = new BakeHash128[maxSources];
+                int count = CollectSourceHashes(boxes, contours, edges, filter, heapHashes);
+                WriteSortedHashes(ref stream, heapHashes.AsSpan(0, count));
             }
 
-            BakeHash128[] heapHashes = new BakeHash128[maxSources];
-            int count = CollectSourceHashes(boxes, contours, edges, filter, heapHashes);
-            WriteSortedHashes(ref stream, heapHashes.AsSpan(0, count));
+            // Preserve bitwise Sprint 2 hash compatibility when no off-mesh links are present (ADR-006).
+            if (links.Length > 0)
+            {
+                WriteOffMeshLinkSourceHashes(ref stream, links);
+            }
+
             return stream.FinalizeHash();
         }
 
@@ -91,6 +136,43 @@ namespace PlatformNavigation2D.Core.Serialization
             Vector2 gravityDirection,
             ReadOnlySpan<BakeHash128> profileHashes = default)
         {
+            return ComputeSourceInputHashFromLists(
+                boxes,
+                contours,
+                edges,
+                links: null,
+                filter,
+                normalizationOptions,
+                gravityDirection,
+                profileHashes);
+        }
+
+        /// <summary>
+        /// Computes a deterministic 128-bit input hash for list-backed geometry sources, off-mesh links, and bake settings.
+        /// Any source list may be <c>null</c>.
+        /// </summary>
+        /// <param name="boxes">Optional list of raw box sources.</param>
+        /// <param name="contours">Optional list of raw contour paths.</param>
+        /// <param name="edges">Optional list of raw open edge sources.</param>
+        /// <param name="links">Optional list of raw off-mesh traversal links.</param>
+        /// <param name="filter">Source inclusion filter.</param>
+        /// <param name="normalizationOptions">Contour normalization tolerances.</param>
+        /// <param name="gravityDirection">Global gravity vector in world space (normalized internally).</param>
+        /// <param name="profileHashes">Optional agent profile digests (order-independent).</param>
+        /// <returns>
+        /// Deterministic 128-bit <see cref="BakeHash128"/> independent of <c>SourceId</c> and input order;
+        /// bitwise identical to Sprint 2 hashes when <paramref name="links"/> is null or empty (see ADR-006).
+        /// </returns>
+        public static BakeHash128 ComputeSourceInputHashFromLists(
+            IReadOnlyList<RawBoxSource2D> boxes,
+            IReadOnlyList<RawContourSource2D> contours,
+            IReadOnlyList<RawEdgeSource2D> edges,
+            IReadOnlyList<RawOffMeshLink2D> links,
+            in GeometryExtractionFilter filter,
+            in ContourNormalizationOptions normalizationOptions,
+            Vector2 gravityDirection,
+            ReadOnlySpan<BakeHash128> profileHashes = default)
+        {
             HashStream128 stream = HashStream128.Create();
             WriteSourceHeader(ref stream, filter, normalizationOptions, gravityDirection, profileHashes);
 
@@ -102,20 +184,25 @@ namespace PlatformNavigation2D.Core.Serialization
             if (maxSources == 0)
             {
                 stream.WriteInt32(0);
-                return stream.FinalizeHash();
             }
-
-            if (maxSources <= StackSourceHashLimit)
+            else if (maxSources <= StackSourceHashLimit)
             {
                 Span<BakeHash128> sourceHashes = stackalloc BakeHash128[maxSources];
                 int includedCount = CollectListSourceHashes(boxes, contours, edges, filter, sourceHashes);
                 WriteSortedHashes(ref stream, sourceHashes.Slice(0, includedCount));
-                return stream.FinalizeHash();
+            }
+            else
+            {
+                BakeHash128[] heapHashes = new BakeHash128[maxSources];
+                int count = CollectListSourceHashes(boxes, contours, edges, filter, heapHashes);
+                WriteSortedHashes(ref stream, heapHashes.AsSpan(0, count));
             }
 
-            BakeHash128[] heapHashes = new BakeHash128[maxSources];
-            int count = CollectListSourceHashes(boxes, contours, edges, filter, heapHashes);
-            WriteSortedHashes(ref stream, heapHashes.AsSpan(0, count));
+            if (links != null && links.Count > 0)
+            {
+                WriteOffMeshLinkListHashes(ref stream, links);
+            }
+
             return stream.FinalizeHash();
         }
 
@@ -289,6 +376,42 @@ namespace PlatformNavigation2D.Core.Serialization
                 stream.WriteByte(e.AreaId);
                 stream.WriteBool(e.IsOneWay);
                 stream.WriteBool(e.IsEnabled);
+            }
+
+            // Append tagged off-mesh links block only when links are present to keep Sprint 2
+            // bake assets (such as Golden_06_BakeAsset.asset) bitwise valid (see ADR-006).
+            SerializedOffMeshLink2D[] links = variant.RawLinks;
+            if (links != null && links.Length > 0)
+            {
+                stream.WriteUInt32(OffMeshLinkBlockMagic);
+                stream.WriteInt32(links.Length);
+                for (int i = 0; i < links.Length; i++)
+                {
+                    SerializedOffMeshLink2D link = links[i];
+                    stream.WriteInt32(link.Id);
+                    stream.WriteInt32(link.StartNodeId);
+                    stream.WriteInt32(link.EndNodeId);
+                    WriteVector2(ref stream, link.StartPosition);
+                    WriteVector2(ref stream, link.EndPosition);
+                    stream.WriteByte((byte)link.Kind);
+                    stream.WriteBool(link.IsBidirectional);
+                    stream.WriteByte(link.AreaId);
+                    stream.WriteFloat(link.BaseDistance);
+                    stream.WriteFloat(link.CostMultiplier);
+                    stream.WriteBool(link.IsNonMetric);
+                    stream.WriteBool(link.DefaultEnabled);
+                    stream.WriteUInt32(link.RequiredCapabilityMask);
+                    stream.WriteInt32(link.ExecutorId);
+                }
+
+                for (int i = 0; i < edges.Length; i++)
+                {
+                    if (edges[i].LinkId >= 0)
+                    {
+                        stream.WriteInt32(i);
+                        stream.WriteInt32(edges[i].LinkId);
+                    }
+                }
             }
         }
 
@@ -489,6 +612,80 @@ namespace PlatformNavigation2D.Core.Serialization
                 WriteVector2(ref stream, worldPoint);
             }
 
+            return stream.FinalizeHash();
+        }
+
+        private static void WriteOffMeshLinkSourceHashes(
+            ref HashStream128 stream,
+            ReadOnlySpan<RawOffMeshLink2D> links)
+        {
+            stream.WriteUInt32(OffMeshLinkBlockMagic);
+            if (links.Length <= StackSourceHashLimit)
+            {
+                Span<BakeHash128> hashes = stackalloc BakeHash128[links.Length];
+                for (int i = 0; i < links.Length; i++)
+                {
+                    hashes[i] = HashOffMeshLinkSource(links[i]);
+                }
+
+                WriteSortedHashes(ref stream, hashes);
+                return;
+            }
+
+            BakeHash128[] heapHashes = new BakeHash128[links.Length];
+            for (int i = 0; i < links.Length; i++)
+            {
+                heapHashes[i] = HashOffMeshLinkSource(links[i]);
+            }
+
+            WriteSortedHashes(ref stream, heapHashes);
+        }
+
+        private static void WriteOffMeshLinkListHashes(
+            ref HashStream128 stream,
+            IReadOnlyList<RawOffMeshLink2D> links)
+        {
+            stream.WriteUInt32(OffMeshLinkBlockMagic);
+            int count = links.Count;
+            if (count <= StackSourceHashLimit)
+            {
+                Span<BakeHash128> hashes = stackalloc BakeHash128[count];
+                for (int i = 0; i < count; i++)
+                {
+                    hashes[i] = HashOffMeshLinkSource(links[i]);
+                }
+
+                WriteSortedHashes(ref stream, hashes);
+                return;
+            }
+
+            BakeHash128[] heapHashes = new BakeHash128[count];
+            for (int i = 0; i < count; i++)
+            {
+                heapHashes[i] = HashOffMeshLinkSource(links[i]);
+            }
+
+            WriteSortedHashes(ref stream, heapHashes);
+        }
+
+        private static BakeHash128 HashOffMeshLinkSource(in RawOffMeshLink2D link)
+        {
+            HashStream128 stream = HashStream128.Create();
+            stream.WriteByte(SourceTagOffMeshLink);
+            WriteVector2(ref stream, link.StartPosition);
+            WriteVector2(ref stream, link.EndPosition);
+            stream.WriteByte((byte)link.Kind);
+            stream.WriteBool(link.IsBidirectional);
+            stream.WriteByte(link.AreaId);
+            stream.WriteFloat(link.CostMultiplier);
+            stream.WriteFloat(link.ExplicitCost);
+            stream.WriteBool(link.IsNonMetric);
+            stream.WriteBool(link.IsEnabled);
+            stream.WriteFloat(link.MaxAnchorSnapDistance);
+            stream.WriteFloat(link.MaxAllowedAgentRadius);
+            stream.WriteFloat(link.MaxAllowedAgentHeight);
+            stream.WriteUInt32(link.RequiredCapabilityMask);
+            stream.WriteInt32(link.ExecutorId);
             return stream.FinalizeHash();
         }
 

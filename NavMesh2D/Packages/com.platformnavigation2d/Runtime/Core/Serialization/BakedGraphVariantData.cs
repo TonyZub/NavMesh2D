@@ -25,6 +25,7 @@ namespace PlatformNavigation2D.Core.Serialization
         [SerializeField] private int[] _nodeEdgeOffsets;
         [SerializeField] private SerializedGraphEdge[] _edges;
         [SerializeField] private SerializedUniformGrid2D _spatialIndex;
+        [SerializeField] private SerializedOffMeshLink2D[] _links;
 
         /// <summary>
         /// Deterministic 128-bit structural hash of the <c>AgentProfile</c> that produced this variant.
@@ -62,6 +63,11 @@ namespace PlatformNavigation2D.Core.Serialization
         public int EdgeCount => _edges != null ? _edges.Length : 0;
 
         /// <summary>
+        /// Number of serialized off-mesh traversal links.
+        /// </summary>
+        public int LinkCount => _links != null ? _links.Length : 0;
+
+        /// <summary>
         /// Serialized flat CSR spatial index.
         /// </summary>
         public SerializedUniformGrid2D SpatialIndex => _spatialIndex;
@@ -80,6 +86,7 @@ namespace PlatformNavigation2D.Core.Serialization
             _nodeEdgeOffsets = new int[] { 0 };
             _edges = Array.Empty<SerializedGraphEdge>();
             _spatialIndex = SerializedUniformGrid2D.FromGrid(UniformGrid2D.CreateEmpty());
+            _links = Array.Empty<SerializedOffMeshLink2D>();
         }
 
         /// <summary>
@@ -112,6 +119,7 @@ namespace PlatformNavigation2D.Core.Serialization
             SurfaceNode[] rawNodes = graph.RawNodes;
             int[] rawOffsets = graph.RawNodeEdgeOffsets;
             GraphEdge[] rawEdges = graph.RawEdges;
+            OffMeshLink2D[] rawLinks = graph.RawLinks;
 
             SerializedWalkableSubspan[] subspans = rawSubspans.Length > 0
                 ? new SerializedWalkableSubspan[rawSubspans.Length]
@@ -137,17 +145,26 @@ namespace PlatformNavigation2D.Core.Serialization
                 edges[i] = SerializedGraphEdge.FromEdge(rawEdges[i]);
             }
 
+            SerializedOffMeshLink2D[] links = rawLinks.Length > 0
+                ? new SerializedOffMeshLink2D[rawLinks.Length]
+                : Array.Empty<SerializedOffMeshLink2D>();
+            for (int i = 0; i < rawLinks.Length; i++)
+            {
+                links[i] = SerializedOffMeshLink2D.FromLink(rawLinks[i]);
+            }
+
             return new BakedGraphVariantData
             {
                 _profileHash = graph.ProfileHash,
                 _profileName = profileName ?? string.Empty,
                 _worldBounds = graph.WorldBounds,
-                _hasNonMetricEdges = graph.HasNonMetricEdges,
+                _hasNonMetricEdges = graph.HasStaticNonMetricEdges,
                 _subspans = subspans,
                 _nodes = nodes,
                 _nodeEdgeOffsets = rawOffsets.Length > 0 ? (int[])rawOffsets.Clone() : new int[] { 0 },
                 _edges = edges,
-                _spatialIndex = SerializedUniformGrid2D.FromGrid(graph.SpatialIndex)
+                _spatialIndex = SerializedUniformGrid2D.FromGrid(graph.SpatialIndex),
+                _links = links
             };
         }
 
@@ -190,6 +207,14 @@ namespace PlatformNavigation2D.Core.Serialization
                 edges[i] = _edges[i].ToEdge();
             }
 
+            OffMeshLink2D[] links = _links != null && _links.Length > 0
+                ? new OffMeshLink2D[_links.Length]
+                : Array.Empty<OffMeshLink2D>();
+            for (int i = 0; i < links.Length; i++)
+            {
+                links[i] = _links[i].ToLink();
+            }
+
             UniformGrid2D spatialIndex = _spatialIndex.ToGrid();
             return new SurfaceGraph(
                 _profileHash,
@@ -201,7 +226,8 @@ namespace PlatformNavigation2D.Core.Serialization
                 nodes,
                 offsets,
                 edges,
-                spatialIndex);
+                spatialIndex,
+                links);
         }
 
         internal SerializedWalkableSubspan[] RawSubspans => _subspans;
@@ -211,5 +237,7 @@ namespace PlatformNavigation2D.Core.Serialization
         internal int[] RawNodeEdgeOffsets => _nodeEdgeOffsets;
 
         internal SerializedGraphEdge[] RawEdges => _edges;
+
+        internal SerializedOffMeshLink2D[] RawLinks => _links;
     }
 }

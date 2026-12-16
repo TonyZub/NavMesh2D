@@ -34,6 +34,8 @@ namespace PlatformNavigation2D.Core.Graph
         public const float MaxMeasuredClearance = 100f;
 
         private const float CornerJoinEpsilon = 1e-3f;
+        private const float AnchorNodeReuseEpsilon = 1e-3f;
+        private const float DegenerateLinkDistanceSquared = 1e-6f;
         private const float EndpointTolerance = 1e-4f;
         private const float SolidProbeMaxOffset = 0.05f;
         private const float StepHorizontalMargin = 0.05f;
@@ -42,6 +44,7 @@ namespace PlatformNavigation2D.Core.Graph
 
         private static readonly Comparison<FloatInterval> IntervalComparison = CompareIntervals;
         private static readonly Comparison<GraphEdge> EdgeComparison = CompareEdges;
+        private static readonly Comparison<IndexedRawLink> RawLinkComparison = CompareRawLinks;
 
         /// <summary>
         /// Builds a <see cref="SurfaceGraph"/> from span-backed geometry using default global gravity.
@@ -66,11 +69,36 @@ namespace PlatformNavigation2D.Core.Graph
             in AgentProfile profile,
             Vector2 gravityDirection)
         {
+            return Build(spans, ReadOnlySpan<RawOffMeshLink2D>.Empty, profile, gravityDirection);
+        }
+
+        /// <summary>
+        /// Builds a <see cref="SurfaceGraph"/> from span-backed geometry and off-mesh traversal links.
+        /// </summary>
+        /// <param name="spans">Normalized spans in canonical order.</param>
+        /// <param name="links">Optional raw off-mesh traversal links to snap and inject into the CSR graph.</param>
+        /// <param name="profile">Agent profile governing inclination, clearance, attachment, and step height.</param>
+        /// <param name="gravityDirection">Global gravity vector in world space (normalized internally).</param>
+        /// <param name="linkValidationResults">
+        /// Optional output list cleared and filled with one <see cref="OffMeshLinkValidationCode"/> per input link.
+        /// </param>
+        /// <returns>Constructed <see cref="SurfaceGraph"/>.</returns>
+        public SurfaceGraph Build(
+            ReadOnlySpan<DirectedSurfaceSpan> spans,
+            ReadOnlySpan<RawOffMeshLink2D> links,
+            in AgentProfile profile,
+            Vector2 gravityDirection,
+            List<OffMeshLinkValidationCode> linkValidationResults = null)
+        {
             DirectedSurfaceSpan[] spanCopy = spans.Length > 0
                 ? spans.ToArray()
                 : Array.Empty<DirectedSurfaceSpan>();
 
-            return BuildInternal(spanCopy, profile, gravityDirection);
+            RawOffMeshLink2D[] linkCopy = links.Length > 0
+                ? links.ToArray()
+                : Array.Empty<RawOffMeshLink2D>();
+
+            return BuildInternal(spanCopy, linkCopy, profile, gravityDirection, linkValidationResults);
         }
 
         /// <summary>
@@ -96,6 +124,27 @@ namespace PlatformNavigation2D.Core.Graph
             in AgentProfile profile,
             Vector2 gravityDirection)
         {
+            return BuildFromLists(spans, links: null, profile, gravityDirection);
+        }
+
+        /// <summary>
+        /// Builds a <see cref="SurfaceGraph"/> from list-backed spans and optional off-mesh traversal links.
+        /// </summary>
+        /// <param name="spans">Optional list of normalized spans.</param>
+        /// <param name="links">Optional list of raw off-mesh traversal links.</param>
+        /// <param name="profile">Agent profile governing inclination, clearance, attachment, and step height.</param>
+        /// <param name="gravityDirection">Global gravity vector in world space (normalized internally).</param>
+        /// <param name="linkValidationResults">
+        /// Optional output list cleared and filled with one <see cref="OffMeshLinkValidationCode"/> per input link.
+        /// </param>
+        /// <returns>Constructed <see cref="SurfaceGraph"/>.</returns>
+        public SurfaceGraph BuildFromLists(
+            IReadOnlyList<DirectedSurfaceSpan> spans,
+            IReadOnlyList<RawOffMeshLink2D> links,
+            in AgentProfile profile,
+            Vector2 gravityDirection,
+            List<OffMeshLinkValidationCode> linkValidationResults = null)
+        {
             DirectedSurfaceSpan[] spanCopy;
             if (spans == null || spans.Count == 0)
             {
@@ -110,16 +159,41 @@ namespace PlatformNavigation2D.Core.Graph
                 }
             }
 
-            return BuildInternal(spanCopy, profile, gravityDirection);
+            RawOffMeshLink2D[] linkCopy;
+            if (links == null || links.Count == 0)
+            {
+                linkCopy = Array.Empty<RawOffMeshLink2D>();
+            }
+            else
+            {
+                linkCopy = new RawOffMeshLink2D[links.Count];
+                for (int i = 0; i < links.Count; i++)
+                {
+                    linkCopy[i] = links[i];
+                }
+            }
+
+            return BuildInternal(spanCopy, linkCopy, profile, gravityDirection, linkValidationResults);
         }
 
         private static SurfaceGraph BuildInternal(
             DirectedSurfaceSpan[] spans,
+            RawOffMeshLink2D[] rawLinks,
             in AgentProfile profile,
-            Vector2 gravityDirection)
+            Vector2 gravityDirection,
+            List<OffMeshLinkValidationCode> linkValidationResults)
         {
             Vector2 unitGravity = NormalizeGravityOrDefault(gravityDirection);
             var profileHash = profile.ComputeBakeProfileHash();
+
+            if (linkValidationResults != null)
+            {
+                linkValidationResults.Clear();
+                for (int i = 0; i < rawLinks.Length; i++)
+                {
+                    linkValidationResults.Add(OffMeshLinkValidationCode.StartAnchorUnresolved);
+                }
+            }
 
             if (spans.Length == 0)
             {
@@ -133,7 +207,8 @@ namespace PlatformNavigation2D.Core.Graph
                     Array.Empty<SurfaceNode>(),
                     new int[] { 0 },
                     Array.Empty<GraphEdge>(),
-                    UniformGrid2D.CreateEmpty());
+                    UniformGrid2D.CreateEmpty(),
+                    Array.Empty<OffMeshLink2D>());
             }
 
             var context = new BuildContext(spans, profile, unitGravity);
@@ -142,7 +217,14 @@ namespace PlatformNavigation2D.Core.Graph
             BuildWalkableSubspans(context);
             ConnectContourCorners(context);
             ConnectSteps(context);
-            return FinalizeGraph(context, profileHash);
+
+            WalkableSubspan[] subspans = context.Subspans.ToArray();
+            float desiredCellSize = Mathf.Max(context.Profile.Height, context.Profile.Radius * 2f) * 2f;
+            UniformGrid2D spatialIndex = UniformGrid2D.Build(context.Spans, subspans, desiredCellSize);
+
+            InjectOffMeshLinks(context, subspans, spatialIndex, rawLinks, linkValidationResults);
+            EmitSubspanWalkChains(context);
+            return FinalizeGraph(context, subspans, spatialIndex, profileHash);
         }
 
         private static void ClassifySpans(BuildContext context)
@@ -456,17 +538,7 @@ namespace PlatformNavigation2D.Core.Graph
             }
 
             context.LastSubspanOfSpan[spanIndex] = subspanId;
-
-            float baseDistance = Mathf.Max(0f, interval.End - interval.Start);
-            AddBidirectionalEdge(
-                context,
-                startNodeId,
-                endNodeId,
-                span.Id,
-                baseDistance,
-                TraversalKind.Walk,
-                span.AreaId,
-                span.AreaId);
+            context.SubspanNodeChains.Add(new List<int>(2) { startNodeId, endNodeId });
         }
 
         private static void ConnectContourCorners(BuildContext context)
@@ -748,9 +820,240 @@ namespace PlatformNavigation2D.Core.Graph
             return !IntersectsForeignBlocker(context, upperLifted, upperHead, lowerNode.SpanId, upperNode.SpanId);
         }
 
-        private static SurfaceGraph FinalizeGraph(BuildContext context, BakeHash128 profileHash)
+        private static void InjectOffMeshLinks(
+            BuildContext context,
+            WalkableSubspan[] subspans,
+            UniformGrid2D spatialIndex,
+            RawOffMeshLink2D[] rawLinks,
+            List<OffMeshLinkValidationCode> linkValidationResults)
         {
-            WalkableSubspan[] subspans = context.Subspans.ToArray();
+            if (rawLinks.Length == 0 || subspans.Length == 0)
+            {
+                return;
+            }
+
+            // Canonical geometric sorting guarantees deterministic LinkIds regardless of Unity
+            // object hierarchy ordering or GetInstanceID() (see ADR-006 section 3.1.3).
+            IndexedRawLink[] sortedLinks = new IndexedRawLink[rawLinks.Length];
+            for (int i = 0; i < rawLinks.Length; i++)
+            {
+                sortedLinks[i] = new IndexedRawLink(rawLinks[i], i);
+            }
+
+            Array.Sort(sortedLinks, RawLinkComparison);
+
+            for (int i = 0; i < sortedLinks.Length; i++)
+            {
+                RawOffMeshLink2D raw = sortedLinks[i].Link;
+                int originalIndex = sortedLinks[i].OriginalIndex;
+                OffMeshLinkValidationCode validation = TryInjectSingleLink(context, subspans, spatialIndex, raw);
+                if (linkValidationResults != null)
+                {
+                    linkValidationResults[originalIndex] = validation;
+                }
+            }
+        }
+
+        private static OffMeshLinkValidationCode TryInjectSingleLink(
+            BuildContext context,
+            WalkableSubspan[] subspans,
+            UniformGrid2D spatialIndex,
+            in RawOffMeshLink2D raw)
+        {
+            if (!IsFinite(raw.StartPosition) || !IsFinite(raw.EndPosition)
+                || !IsFinite(raw.MaxAnchorSnapDistance) || raw.MaxAnchorSnapDistance <= 0f
+                || !IsFinite(raw.CostMultiplier) || !IsFinite(raw.ExplicitCost))
+            {
+                return OffMeshLinkValidationCode.InvalidCoordinates;
+            }
+
+            if ((raw.MaxAllowedAgentRadius > 0f && context.Profile.Radius > raw.MaxAllowedAgentRadius)
+                || (raw.MaxAllowedAgentHeight > 0f && context.Profile.Height > raw.MaxAllowedAgentHeight))
+            {
+                return OffMeshLinkValidationCode.AgentExceedsSizeLimits;
+            }
+
+            if (!spatialIndex.TryFindNearestSurfacePoint(
+                context.Spans,
+                subspans,
+                raw.StartPosition,
+                raw.MaxAnchorSnapDistance,
+                AgentProfile.AllAreasMask,
+                out SurfacePoint startSurface))
+            {
+                return OffMeshLinkValidationCode.StartAnchorUnresolved;
+            }
+
+            if (!spatialIndex.TryFindNearestSurfacePoint(
+                context.Spans,
+                subspans,
+                raw.EndPosition,
+                raw.MaxAnchorSnapDistance,
+                AgentProfile.AllAreasMask,
+                out SurfacePoint endSurface))
+            {
+                return OffMeshLinkValidationCode.EndAnchorUnresolved;
+            }
+
+            float euclideanDistance = Vector2.Distance(startSurface.Position, endSurface.Position);
+            if (raw.Kind != TraversalKind.Teleport
+                && (startSurface.Position - endSurface.Position).sqrMagnitude <= DegenerateLinkDistanceSquared)
+            {
+                return OffMeshLinkValidationCode.DegenerateLink;
+            }
+
+            int startNodeId = ResolveOrInsertAnchorNode(context, startSurface);
+            int endNodeId = ResolveOrInsertAnchorNode(context, endSurface);
+
+            float baseDistance;
+            float costMultiplier;
+            bool isNonMetric;
+
+            if (raw.ExplicitCost > 0f)
+            {
+                baseDistance = raw.ExplicitCost;
+                costMultiplier = 1f;
+                isNonMetric = raw.IsNonMetric
+                    || raw.Kind == TraversalKind.Teleport
+                    || raw.ExplicitCost < euclideanDistance;
+            }
+            else
+            {
+                baseDistance = euclideanDistance;
+                costMultiplier = Mathf.Max(1f, raw.CostMultiplier);
+                isNonMetric = raw.IsNonMetric || raw.Kind == TraversalKind.Teleport;
+            }
+
+            int linkId = context.Links.Count;
+            context.Links.Add(new OffMeshLink2D(
+                linkId,
+                raw.SourceId,
+                startNodeId,
+                endNodeId,
+                startSurface,
+                endSurface,
+                raw.Kind,
+                raw.IsBidirectional,
+                raw.AreaId,
+                baseDistance,
+                costMultiplier,
+                isNonMetric,
+                raw.IsEnabled,
+                raw.RequiredCapabilityMask,
+                raw.ExecutorId));
+
+            // Edges stay statically enabled; runtime active state is controlled O(1) via SurfaceGraph._linkEnabledStates.
+            context.Edges.Add(new GraphEdge(
+                startNodeId,
+                endNodeId,
+                DirectedSurfaceSpan.InvalidId,
+                baseDistance,
+                costMultiplier,
+                raw.Kind,
+                raw.RequiredCapabilityMask,
+                raw.AreaId,
+                isOneWay: !raw.IsBidirectional,
+                isEnabled: true,
+                linkId: linkId));
+
+            if (raw.IsBidirectional)
+            {
+                context.Edges.Add(new GraphEdge(
+                    endNodeId,
+                    startNodeId,
+                    DirectedSurfaceSpan.InvalidId,
+                    baseDistance,
+                    costMultiplier,
+                    raw.Kind,
+                    raw.RequiredCapabilityMask,
+                    raw.AreaId,
+                    isOneWay: false,
+                    isEnabled: true,
+                    linkId: linkId));
+            }
+
+            return OffMeshLinkValidationCode.Valid;
+        }
+
+        private static int ResolveOrInsertAnchorNode(BuildContext context, in SurfacePoint anchorSurface)
+        {
+            List<int> chain = context.SubspanNodeChains[anchorSurface.SubspanId];
+            for (int i = 0; i < chain.Count; i++)
+            {
+                int existingNodeId = chain[i];
+                if (Vector2.Distance(context.Nodes[existingNodeId].Position, anchorSurface.Position)
+                    <= AnchorNodeReuseEpsilon)
+                {
+                    return existingNodeId;
+                }
+            }
+
+            int newNodeId = context.Nodes.Count;
+            context.Nodes.Add(new SurfaceNode(
+                newNodeId,
+                anchorSurface.SpanId,
+                anchorSurface.SubspanId,
+                anchorSurface.ParametricT,
+                anchorSurface.Position,
+                anchorSurface.OutwardNormal,
+                anchorSurface.AreaId));
+
+            chain.Add(newNodeId);
+            return newNodeId;
+        }
+
+        private static void EmitSubspanWalkChains(BuildContext context)
+        {
+            for (int subspanId = 0; subspanId < context.Subspans.Count; subspanId++)
+            {
+                WalkableSubspan subspan = context.Subspans[subspanId];
+                List<int> chain = context.SubspanNodeChains[subspanId];
+                SortNodeChainByParametricT(context.Nodes, chain);
+
+                for (int i = 0; i < chain.Count - 1; i++)
+                {
+                    int nodeA = chain[i];
+                    int nodeB = chain[i + 1];
+                    float distance = Vector2.Distance(
+                        context.Nodes[nodeA].Position,
+                        context.Nodes[nodeB].Position);
+
+                    AddBidirectionalEdge(
+                        context,
+                        nodeA,
+                        nodeB,
+                        subspan.SpanId,
+                        distance,
+                        TraversalKind.Walk,
+                        subspan.AreaId,
+                        subspan.AreaId);
+                }
+            }
+        }
+
+        private static void SortNodeChainByParametricT(List<SurfaceNode> nodes, List<int> chain)
+        {
+            for (int i = 1; i < chain.Count; i++)
+            {
+                int keyNodeId = chain[i];
+                float keyT = nodes[keyNodeId].ParametricT;
+                int j = i - 1;
+                while (j >= 0 && nodes[chain[j]].ParametricT > keyT)
+                {
+                    chain[j + 1] = chain[j];
+                    j--;
+                }
+
+                chain[j + 1] = keyNodeId;
+            }
+        }
+
+        private static SurfaceGraph FinalizeGraph(
+            BuildContext context,
+            WalkableSubspan[] subspans,
+            UniformGrid2D spatialIndex,
+            BakeHash128 profileHash)
+        {
             SurfaceNode[] nodes = context.Nodes.ToArray();
 
             context.Edges.Sort(EdgeComparison);
@@ -769,8 +1072,7 @@ namespace PlatformNavigation2D.Core.Graph
             }
 
             GraphEdge[] edges = deduplicated.Count > 0 ? deduplicated.ToArray() : Array.Empty<GraphEdge>();
-            float desiredCellSize = Mathf.Max(context.Profile.Height, context.Profile.Radius * 2f) * 2f;
-            UniformGrid2D spatialIndex = UniformGrid2D.Build(context.Spans, subspans, desiredCellSize);
+            OffMeshLink2D[] links = context.Links.Count > 0 ? context.Links.ToArray() : Array.Empty<OffMeshLink2D>();
             Rect worldBounds = subspans.Length > 0 ? spatialIndex.Bounds : Rect.zero;
 
             return new SurfaceGraph(
@@ -783,7 +1085,8 @@ namespace PlatformNavigation2D.Core.Graph
                 nodes,
                 nodeEdgeOffsets,
                 edges,
-                spatialIndex);
+                spatialIndex,
+                links);
         }
 
         private static List<GraphEdge> DeduplicateSortedEdges(List<GraphEdge> sortedEdges)
@@ -797,7 +1100,8 @@ namespace PlatformNavigation2D.Core.Graph
                     GraphEdge previous = result[result.Count - 1];
                     if (previous.FromNodeId == current.FromNodeId
                         && previous.ToNodeId == current.ToNodeId
-                        && previous.Kind == current.Kind)
+                        && previous.Kind == current.Kind
+                        && previous.LinkId == current.LinkId)
                     {
                         continue;
                     }
@@ -1229,6 +1533,16 @@ namespace PlatformNavigation2D.Core.Graph
             return cmp != 0 ? cmp : a.End.CompareTo(b.End);
         }
 
+        private static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+
+        private static bool IsFinite(Vector2 value)
+        {
+            return IsFinite(value.x) && IsFinite(value.y);
+        }
+
         private static int CompareEdges(GraphEdge a, GraphEdge b)
         {
             int cmp = a.FromNodeId.CompareTo(b.FromNodeId);
@@ -1249,7 +1563,53 @@ namespace PlatformNavigation2D.Core.Graph
                 return cmp;
             }
 
+            cmp = a.LinkId.CompareTo(b.LinkId);
+            if (cmp != 0)
+            {
+                return cmp;
+            }
+
             return a.BaseDistance.CompareTo(b.BaseDistance);
+        }
+
+        private static int CompareRawLinks(IndexedRawLink a, IndexedRawLink b)
+        {
+            RawOffMeshLink2D x = a.Link;
+            RawOffMeshLink2D y = b.Link;
+
+            int cmp = x.StartPosition.x.CompareTo(y.StartPosition.x);
+            if (cmp != 0) return cmp;
+            cmp = x.StartPosition.y.CompareTo(y.StartPosition.y);
+            if (cmp != 0) return cmp;
+            cmp = x.EndPosition.x.CompareTo(y.EndPosition.x);
+            if (cmp != 0) return cmp;
+            cmp = x.EndPosition.y.CompareTo(y.EndPosition.y);
+            if (cmp != 0) return cmp;
+            cmp = ((byte)x.Kind).CompareTo((byte)y.Kind);
+            if (cmp != 0) return cmp;
+            cmp = x.IsBidirectional.CompareTo(y.IsBidirectional);
+            if (cmp != 0) return cmp;
+            cmp = x.AreaId.CompareTo(y.AreaId);
+            if (cmp != 0) return cmp;
+            cmp = x.CostMultiplier.CompareTo(y.CostMultiplier);
+            if (cmp != 0) return cmp;
+            cmp = x.ExplicitCost.CompareTo(y.ExplicitCost);
+            if (cmp != 0) return cmp;
+            cmp = x.RequiredCapabilityMask.CompareTo(y.RequiredCapabilityMask);
+            if (cmp != 0) return cmp;
+            return x.ExecutorId.CompareTo(y.ExecutorId);
+        }
+
+        private readonly struct IndexedRawLink
+        {
+            public RawOffMeshLink2D Link { get; }
+            public int OriginalIndex { get; }
+
+            public IndexedRawLink(RawOffMeshLink2D link, int originalIndex)
+            {
+                Link = link;
+                OriginalIndex = originalIndex;
+            }
         }
 
         private readonly struct FloatInterval
@@ -1291,8 +1651,10 @@ namespace PlatformNavigation2D.Core.Graph
             public readonly List<int> BlockingSpanIds = new List<int>();
             public readonly List<SolidContourLoop> ClosedSolidContours = new List<SolidContourLoop>();
             public readonly List<WalkableSubspan> Subspans = new List<WalkableSubspan>();
+            public readonly List<List<int>> SubspanNodeChains = new List<List<int>>();
             public readonly List<SurfaceNode> Nodes = new List<SurfaceNode>();
             public readonly List<GraphEdge> Edges = new List<GraphEdge>();
+            public readonly List<OffMeshLink2D> Links = new List<OffMeshLink2D>();
             public readonly HashSet<ulong> ConnectedPairs = new HashSet<ulong>();
 
             public BuildContext(DirectedSurfaceSpan[] spans, in AgentProfile profile, Vector2 unitGravity)
