@@ -6,9 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- Recorded `ADR-004` (`docs/adr/ADR-004-static-bake-and-extended-colliders.md`): M1.2 contracts for `EdgeCollider2D` (`RawEdgeSource2D`, centerline policy + `UnsupportedEdgeRadius`), `CompositeCollider2D` (`Outlines` and `Polygons` half-edge cancellation + Unity 6 `compositeOperation` deduplication), `PlatformEffector2D` mapping, `Core.Serialization` static bake format (`BakeFormatVersion`, `BakeHash128`, `BakeHashCalculator`, `BakedSurfaceData`, `BakeDataValidator`), `NavigationBakeAsset2D`, and the C# 9.0 `ReadOnlySpan<T>`/`IReadOnlyList<T>` overload disambiguation rule (added to `CodingStandards.md`).
+
 ### Planned
-- Sprint 1 / P1: Assembly definition scaffolds (`Core`, `Unity`, `Editor`, `Tests.EditMode`, `Tests.PlayMode`, `Samples`) and smoke tests.
-- Sprint 1 / P2–P3: `ContourNormalizer`, `DirectedSurfaceSpan`, `GeometryExtractor2D` (`BoxCollider2D`, `PolygonCollider2D`), `NavigationSurface2D`, 5 Golden Scenes, and Scene View Debug Gizmos.
+- Sprint 2 / M1.2: Extended 2D colliders (`Edge`, `Composite`/`Tilemap`, `PlatformEffector2D`), static bake serialization (`Core.Serialization`, `NavigationBakeAsset2D`, `IsBakeStale`), and `Golden_06_CompositeTilemapAndOneWay`.
+- Sprint 2 / M2: `AgentProfile`, clearance model, CSR `SurfaceGraph`, spatial index, zero-GC A* pathfinder, `NavigationWorld2D`, Editor bake/walkability tools, and Dijkstra-oracle verification.
 
 ## [0.1.0-preview.1] - 2026-12-16
 
