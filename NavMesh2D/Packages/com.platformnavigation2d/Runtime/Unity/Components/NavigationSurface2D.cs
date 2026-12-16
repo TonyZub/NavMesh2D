@@ -1,23 +1,28 @@
 // Copyright (c) 2026 Tony. Licensed under the MIT License.
 // Package: com.platformnavigation2d
-// Purpose: Configures 2D collider source collection and exposes extracted surface spans in Unity.
+// Purpose: Configures 2D collider source collection, static bake state, and span extraction in Unity.
 
 using System;
 using System.Collections.Generic;
 using UnityEngine;
 using PlatformNavigation2D.Core.Geometry;
+using PlatformNavigation2D.Core.Serialization;
 using PlatformNavigation2D.Unity.Adapters;
+using PlatformNavigation2D.Unity.World;
 
 namespace PlatformNavigation2D.Unity.Components
 {
     /// <summary>
     /// Scene component defining a 2D navigation geometry source root for extracting normalized
-    /// <see cref="DirectedSurfaceSpan"/> surfaces from Unity <see cref="BoxCollider2D"/> and
-    /// <see cref="PolygonCollider2D"/> colliders (see ADR-001, ADR-002, and ADR-003).
+    /// <see cref="DirectedSurfaceSpan"/> surfaces from Unity <see cref="BoxCollider2D"/>,
+    /// <see cref="PolygonCollider2D"/>, <see cref="EdgeCollider2D"/>, and
+    /// <see cref="CompositeCollider2D"/> colliders and tracking static bake staleness
+    /// (see ADR-001, ADR-002, ADR-003, and ADR-004).
     /// </summary>
     /// <remarks>
-    /// Static surface extraction is pull-driven via <see cref="RefreshSpans"/> or
-    /// <see cref="ExtractSpans"/>; this component intentionally defines no per-frame <c>Update</c> loop.
+    /// Static surface extraction and baking are pull-driven via <see cref="RefreshSpans"/>,
+    /// <see cref="ExtractSpans"/>, and <see cref="BuildBakedData"/>; this component intentionally
+    /// defines no per-frame <c>Update</c> loop.
     /// </remarks>
     [DisallowMultipleComponent]
     [AddComponentMenu("Platform Navigation 2D/Navigation Surface 2D")]
@@ -30,6 +35,10 @@ namespace PlatformNavigation2D.Unity.Components
 
         private const float MinAllowedEdgeLength = 1e-6f;
 
+        [Header("Static Bake (ADR-004)")]
+        [Tooltip("Optional ScriptableObject asset holding the serialized static navigation bake.")]
+        [SerializeField] private NavigationBakeAsset2D _bakedAsset;
+
         [Header("Source Collection")]
         [Tooltip("Physics2D layers included when extracting navigation surfaces.")]
         [SerializeField] private LayerMask _includedLayers = GeometryExtractionFilter.AllLayersMask;
@@ -37,6 +46,9 @@ namespace PlatformNavigation2D.Unity.Components
         [Tooltip("Navigation area index (0..31) assigned to surfaces extracted by this component.")]
         [Range(0, MaxAreaId)]
         [SerializeField] private int _areaId = 0;
+
+        [Tooltip("Default side emission policy applied to EdgeCollider2D open chains.")]
+        [SerializeField] private EdgeSurfacePolicy _defaultEdgePolicy = EdgeSurfacePolicy.BothSides;
 
         [Tooltip("Include child GameObjects when scanning for supported Collider2D components.")]
         [SerializeField] private bool _includeChildren = true;
@@ -74,7 +86,17 @@ namespace PlatformNavigation2D.Unity.Components
         private Collider2DSourceAdapter _sourceAdapter;
         private readonly List<DirectedSurfaceSpan> _extractedSpans = new List<DirectedSurfaceSpan>();
         private readonly List<GeometryDiagnostic> _diagnostics = new List<GeometryDiagnostic>();
+        private readonly List<DirectedSurfaceSpan> _bakeSpanScratch = new List<DirectedSurfaceSpan>();
         private bool _hasExtractedSpans;
+
+        /// <summary>
+        /// Optional static bake asset linked to this navigation surface (see ADR-004 section 3.2.4).
+        /// </summary>
+        public NavigationBakeAsset2D BakedAsset
+        {
+            get => _bakedAsset;
+            set => _bakedAsset = value;
+        }
 
         /// <summary>
         /// Layer mask selecting which <see cref="Collider2D"/> components participate in extraction.
@@ -92,6 +114,15 @@ namespace PlatformNavigation2D.Unity.Components
         {
             get => (byte)Mathf.Clamp(_areaId, 0, MaxAreaId);
             set => _areaId = Mathf.Clamp(value, 0, MaxAreaId);
+        }
+
+        /// <summary>
+        /// Default side emission policy applied to <see cref="EdgeCollider2D"/> open chains.
+        /// </summary>
+        public EdgeSurfacePolicy DefaultEdgePolicy
+        {
+            get => _defaultEdgePolicy;
+            set => _defaultEdgePolicy = value;
         }
 
         /// <summary>
@@ -184,6 +215,21 @@ namespace PlatformNavigation2D.Unity.Components
         /// </summary>
         public bool HasExtractedSpans => _hasExtractedSpans;
 
+        /// <summary>
+        /// Indicates whether <see cref="BakedAsset"/> is assigned and passes structural and schema validation.
+        /// </summary>
+        public bool HasValidBake =>
+            _bakedAsset != null
+            && _bakedAsset.Validate(verifyContentHash: false) == BakeValidationStatus.Valid;
+
+        /// <summary>
+        /// Indicates whether the linked static bake is missing, invalid, or out of sync with the
+        /// current scene colliders, settings, or gravity vector (see ADR-004 section 3.2.4).
+        /// </summary>
+        public bool IsBakeStale =>
+            !HasValidBake
+            || !_bakedAsset.SourceInputHash.Equals(ComputeCurrentSourceHash());
+
         private void OnValidate()
         {
             _areaId = Mathf.Clamp(_areaId, 0, MaxAreaId);
@@ -242,12 +288,88 @@ namespace PlatformNavigation2D.Unity.Components
                 transform,
                 _includeChildren,
                 AreaId,
+                _defaultEdgePolicy,
                 filter,
                 options,
                 destination,
                 diagnostics);
 
             return destination.Count;
+        }
+
+        /// <summary>
+        /// Computes the deterministic 128-bit input hash for the current colliders, settings, and gravity.
+        /// </summary>
+        /// <param name="profileHashes">Optional agent profile digests included in the hash (M2+).</param>
+        /// <returns>Deterministic <see cref="BakeHash128"/> independent of Unity instance IDs.</returns>
+        public BakeHash128 ComputeCurrentSourceHash(ReadOnlySpan<BakeHash128> profileHashes = default)
+        {
+            GeometryExtractionFilter filter = ExtractionFilter;
+            ContourNormalizationOptions options = BuildNormalizationOptions();
+            Collider2DSourceAdapter adapter = GetOrCreateAdapter();
+
+            return adapter.ComputeSourceInputHashFromHierarchy(
+                transform,
+                _includeChildren,
+                AreaId,
+                _defaultEdgePolicy,
+                filter,
+                options,
+                EffectiveGravityDirection,
+                profileHashes);
+        }
+
+        /// <summary>
+        /// Performs a complete static extraction and builds a versioned, content-hashed
+        /// <see cref="BakedSurfaceData"/> payload ready for storage in <see cref="NavigationBakeAsset2D"/>.
+        /// </summary>
+        /// <param name="diagnostics">Optional buffer cleared and populated with bake-time diagnostics.</param>
+        /// <param name="profileHashes">Optional agent profile digests included in the source input hash.</param>
+        /// <returns>A newly built <see cref="BakedSurfaceData"/> payload.</returns>
+        public BakedSurfaceData BuildBakedData(
+            List<GeometryDiagnostic> diagnostics = null,
+            ReadOnlySpan<BakeHash128> profileHashes = default)
+        {
+            GeometryExtractionFilter filter = ExtractionFilter;
+            ContourNormalizationOptions options = BuildNormalizationOptions();
+            Collider2DSourceAdapter adapter = GetOrCreateAdapter();
+
+            return adapter.BuildBakedDataFromHierarchy(
+                transform,
+                _includeChildren,
+                AreaId,
+                _defaultEdgePolicy,
+                filter,
+                options,
+                EffectiveGravityDirection,
+                _bakeSpanScratch,
+                diagnostics,
+                profileHashes);
+        }
+
+        /// <summary>
+        /// Copies spans from <see cref="BakedAsset"/> into <paramref name="destination"/> if
+        /// <see cref="HasValidBake"/> is <c>true</c>; otherwise clears <paramref name="destination"/>.
+        /// </summary>
+        /// <param name="destination">Reusable target list cleared and populated with baked spans.</param>
+        /// <returns>Number of baked spans copied, or <c>0</c> if no valid bake is linked.</returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="destination"/> is <c>null</c>.
+        /// </exception>
+        public int CopyBakedSpansTo(List<DirectedSurfaceSpan> destination)
+        {
+            if (destination == null)
+            {
+                throw new ArgumentNullException(nameof(destination));
+            }
+
+            if (!HasValidBake)
+            {
+                destination.Clear();
+                return 0;
+            }
+
+            return _bakedAsset.CopySpansTo(destination);
         }
 
         private Collider2DSourceAdapter GetOrCreateAdapter()

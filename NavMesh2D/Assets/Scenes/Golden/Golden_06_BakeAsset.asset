@@ -1,0 +1,450 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb853bbbc92f0ba4e8ba052956dba1da, type: 3}
+  m_Name: Golden_06_BakeAsset
+  m_EditorClassIdentifier: PlatformNavigation2D.Unity::PlatformNavigation2D.Unity.World.NavigationBakeAsset2D
+  _data:
+    _header:
+      _formatVersion: 1
+      _sourceInputHash:
+        _low: 9151338178104253962
+        _high: 15041045347986368609
+      _contentHash:
+        _low: 9511798548976939475
+        _high: 17824141272626750482
+      _gravityDirection: {x: 0, y: -1}
+      _normalizationOptions:
+        _vertexMergeEpsilon: 0.0001
+        _minEdgeLength: 0.001
+        _minContourArea: 0.000001
+        _maxCollinearDeviation: 0.005
+        _detectSelfIntersections: 1
+      _sourceCount: 5
+      _contourCount: 6
+      _spanCount: 22
+      _diagnosticCount: 0
+      _worldBounds:
+        serializedVersion: 2
+        x: -11
+        y: -4
+        width: 19
+        height: 8
+    _spans:
+    - _id: 0
+      _sourceId: 80612
+      _contourIndex: 0
+      _segmentIndex: 0
+      _start: {x: -11, y: -0.000029300001}
+      _end: {x: -10.99997, y: -4}
+      _outwardNormal: {x: -1, y: -0.0000073910305}
+      _length: 3.9999707
+      _bounds:
+        serializedVersion: 2
+        x: -11
+        y: -4
+        width: 0.000029563904
+        height: 3.9999707
+      _areaId: 0
+      _flags: 0
+    - _id: 1
+      _sourceId: 80612
+      _contourIndex: 0
+      _segmentIndex: 1
+      _start: {x: -10.99997, y: -4}
+      _end: {x: -5.000029, y: -4}
+      _outwardNormal: {x: 0, y: -1}
+      _length: 5.9999413
+      _bounds:
+        serializedVersion: 2
+        x: -10.99997
+        y: -4
+        width: 5.9999413
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 2
+      _sourceId: 80612
+      _contourIndex: 0
+      _segmentIndex: 2
+      _start: {x: -5.000029, y: -4}
+      _end: {x: -5.000029, y: 0}
+      _outwardNormal: {x: 1, y: 0}
+      _length: 4
+      _bounds:
+        serializedVersion: 2
+        x: -5.000029
+        y: -4
+        width: 0
+        height: 4
+      _areaId: 0
+      _flags: 0
+    - _id: 3
+      _sourceId: 80612
+      _contourIndex: 0
+      _segmentIndex: 3
+      _start: {x: -5.000029, y: 0}
+      _end: {x: -11, y: -0.000029300001}
+      _outwardNormal: {x: -0.000004883357, y: 1}
+      _length: 5.999971
+      _bounds:
+        serializedVersion: 2
+        x: -11
+        y: -0.000029300001
+        width: 5.999971
+        height: 0.000029300001
+      _areaId: 0
+      _flags: 0
+    - _id: 4
+      _sourceId: 80628
+      _contourIndex: 1
+      _segmentIndex: 0
+      _start: {x: -4.5, y: 3.8}
+      _end: {x: -9.5, y: 3.8}
+      _outwardNormal: {x: 0, y: 1}
+      _length: 5
+      _bounds:
+        serializedVersion: 2
+        x: -9.5
+        y: 3.8
+        width: 5
+        height: 0
+      _areaId: 0
+      _flags: 4
+    - _id: 5
+      _sourceId: 80612
+      _contourIndex: 2
+      _segmentIndex: 0
+      _start: {x: -9, y: -2.9999707}
+      _end: {x: -8.99997, y: -1}
+      _outwardNormal: {x: 1, y: -0.000014782168}
+      _length: 1.9999707
+      _bounds:
+        serializedVersion: 2
+        x: -9
+        y: -2.9999707
+        width: 0.000029563904
+        height: 1.9999707
+      _areaId: 0
+      _flags: 1
+    - _id: 6
+      _sourceId: 80612
+      _contourIndex: 2
+      _segmentIndex: 1
+      _start: {x: -8.99997, y: -1}
+      _end: {x: -7, y: -1.0000294}
+      _outwardNormal: {x: -0.000014722565, y: -1}
+      _length: 1.9999704
+      _bounds:
+        serializedVersion: 2
+        x: -8.99997
+        y: -1.0000294
+        width: 1.9999704
+        height: 0.000029444695
+      _areaId: 0
+      _flags: 1
+    - _id: 7
+      _sourceId: 80612
+      _contourIndex: 2
+      _segmentIndex: 2
+      _start: {x: -7, y: -1.0000294}
+      _end: {x: -7, y: -2.9999707}
+      _outwardNormal: {x: -1, y: 0}
+      _length: 1.9999412
+      _bounds:
+        serializedVersion: 2
+        x: -7
+        y: -2.9999707
+        width: 0
+        height: 1.9999412
+      _areaId: 0
+      _flags: 1
+    - _id: 8
+      _sourceId: 80612
+      _contourIndex: 2
+      _segmentIndex: 3
+      _start: {x: -7, y: -2.9999707}
+      _end: {x: -9, y: -2.9999707}
+      _outwardNormal: {x: 0, y: 1}
+      _length: 2
+      _bounds:
+        serializedVersion: 2
+        x: -9
+        y: -2.9999707
+        width: 2
+        height: 0
+      _areaId: 0
+      _flags: 1
+    - _id: 9
+      _sourceId: 80584
+      _contourIndex: 3
+      _segmentIndex: 0
+      _start: {x: -4, y: 1}
+      _end: {x: -1, y: 1.8}
+      _outwardNormal: {x: 0.25766262, y: -0.9662349}
+      _length: 3.104835
+      _bounds:
+        serializedVersion: 2
+        x: -4
+        y: 1
+        width: 3
+        height: 0.79999995
+      _areaId: 0
+      _flags: 2
+    - _id: 10
+      _sourceId: 80584
+      _contourIndex: 3
+      _segmentIndex: 1
+      _start: {x: -1, y: 1.8}
+      _end: {x: -4, y: 1}
+      _outwardNormal: {x: -0.25766262, y: 0.9662349}
+      _length: 3.104835
+      _bounds:
+        serializedVersion: 2
+        x: -4
+        y: 1
+        width: 3
+        height: 0.79999995
+      _areaId: 0
+      _flags: 2
+    - _id: 11
+      _sourceId: 80584
+      _contourIndex: 3
+      _segmentIndex: 2
+      _start: {x: -1, y: 1.8}
+      _end: {x: 2, y: 1}
+      _outwardNormal: {x: -0.25766262, y: -0.9662349}
+      _length: 3.104835
+      _bounds:
+        serializedVersion: 2
+        x: -1
+        y: 1
+        width: 3
+        height: 0.79999995
+      _areaId: 0
+      _flags: 2
+    - _id: 12
+      _sourceId: 80584
+      _contourIndex: 3
+      _segmentIndex: 3
+      _start: {x: 2, y: 1}
+      _end: {x: -1, y: 1.8}
+      _outwardNormal: {x: 0.25766262, y: 0.9662349}
+      _length: 3.104835
+      _bounds:
+        serializedVersion: 2
+        x: -1
+        y: 1
+        width: 3
+        height: 0.79999995
+      _areaId: 0
+      _flags: 2
+    - _id: 13
+      _sourceId: 80584
+      _contourIndex: 3
+      _segmentIndex: 4
+      _start: {x: 2, y: 1}
+      _end: {x: 5, y: 1}
+      _outwardNormal: {x: 0, y: -1}
+      _length: 3
+      _bounds:
+        serializedVersion: 2
+        x: 2
+        y: 1
+        width: 3
+        height: 0
+      _areaId: 0
+      _flags: 2
+    - _id: 14
+      _sourceId: 80584
+      _contourIndex: 3
+      _segmentIndex: 5
+      _start: {x: 5, y: 1}
+      _end: {x: 2, y: 1}
+      _outwardNormal: {x: 0, y: 1}
+      _length: 3
+      _bounds:
+        serializedVersion: 2
+        x: 2
+        y: 1
+        width: 3
+        height: 0
+      _areaId: 0
+      _flags: 2
+    - _id: 15
+      _sourceId: 80604
+      _contourIndex: 4
+      _segmentIndex: 0
+      _start: {x: 0, y: -2.0000293}
+      _end: {x: 0.000029300001, y: -4}
+      _outwardNormal: {x: -1, y: -0.000014650215}
+      _length: 1.9999707
+      _bounds:
+        serializedVersion: 2
+        x: 0
+        y: -4
+        width: 0.000029300001
+        height: 1.9999707
+      _areaId: 0
+      _flags: 0
+    - _id: 16
+      _sourceId: 80604
+      _contourIndex: 4
+      _segmentIndex: 1
+      _start: {x: 0.000029300001, y: -4}
+      _end: {x: 7.9999704, y: -4}
+      _outwardNormal: {x: 0, y: -1}
+      _length: 7.9999413
+      _bounds:
+        serializedVersion: 2
+        x: 0.000029300001
+        y: -4
+        width: 7.9999413
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 17
+      _sourceId: 80604
+      _contourIndex: 4
+      _segmentIndex: 2
+      _start: {x: 7.9999704, y: -4}
+      _end: {x: 7.9999704, y: -1}
+      _outwardNormal: {x: 1, y: 0}
+      _length: 3
+      _bounds:
+        serializedVersion: 2
+        x: 7.9999704
+        y: -4
+        width: 0
+        height: 3
+      _areaId: 0
+      _flags: 0
+    - _id: 18
+      _sourceId: 80604
+      _contourIndex: 4
+      _segmentIndex: 3
+      _start: {x: 7.9999704, y: -1}
+      _end: {x: 4, y: -1.0000293}
+      _outwardNormal: {x: -0.0000073314254, y: 1}
+      _length: 3.9999704
+      _bounds:
+        serializedVersion: 2
+        x: 4
+        y: -1.0000293
+        width: 3.9999704
+        height: 0.000029325485
+      _areaId: 0
+      _flags: 0
+    - _id: 19
+      _sourceId: 80604
+      _contourIndex: 4
+      _segmentIndex: 4
+      _start: {x: 4, y: -1.0000293}
+      _end: {x: 3.9999704, y: -2}
+      _outwardNormal: {x: -1, y: 0.000029564771}
+      _length: 0.9999707
+      _bounds:
+        serializedVersion: 2
+        x: 3.9999704
+        y: -2
+        width: 0.000029563904
+        height: 0.9999707
+      _areaId: 0
+      _flags: 0
+    - _id: 20
+      _sourceId: 80604
+      _contourIndex: 4
+      _segmentIndex: 5
+      _start: {x: 3.9999704, y: -2}
+      _end: {x: 0, y: -2.0000293}
+      _outwardNormal: {x: -0.0000073314254, y: 1}
+      _length: 3.9999704
+      _bounds:
+        serializedVersion: 2
+        x: 0
+        y: -2.0000293
+        width: 3.9999704
+        height: 0.000029325485
+      _areaId: 0
+      _flags: 0
+    - _id: 21
+      _sourceId: 80598
+      _contourIndex: 5
+      _segmentIndex: 0
+      _start: {x: 8, y: 4}
+      _end: {x: 2, y: 4}
+      _outwardNormal: {x: 0, y: 1}
+      _length: 6
+      _bounds:
+        serializedVersion: 2
+        x: 2
+        y: 4
+        width: 6
+        height: 0
+      _areaId: 0
+      _flags: 6
+    _sources:
+    - _sourceId: 80612
+      _sourceName: Tilemap_CompositeOutlines
+      _kind: 4
+      _areaId: 0
+      _spanCount: 8
+      _worldBounds:
+        serializedVersion: 2
+        x: -11
+        y: -4
+        width: 5.999971
+        height: 4
+    - _sourceId: 80604
+      _sourceName: Composite_Polygons_MergedBoxes
+      _kind: 4
+      _areaId: 0
+      _spanCount: 6
+      _worldBounds:
+        serializedVersion: 2
+        x: 0
+        y: -4
+        width: 7.9999704
+        height: 3
+    - _sourceId: 80584
+      _sourceName: EdgeBridge_OpenChain
+      _kind: 3
+      _areaId: 0
+      _spanCount: 6
+      _worldBounds:
+        serializedVersion: 2
+        x: -4
+        y: 1
+        width: 9
+        height: 0.79999995
+    - _sourceId: 80628
+      _sourceName: OneWay_BoxPlatform
+      _kind: 1
+      _areaId: 0
+      _spanCount: 1
+      _worldBounds:
+        serializedVersion: 2
+        x: -9.5
+        y: 3.8
+        width: 5
+        height: 0
+    - _sourceId: 80598
+      _sourceName: OneWay_EdgePlatform
+      _kind: 3
+      _areaId: 0
+      _spanCount: 1
+      _worldBounds:
+        serializedVersion: 2
+        x: 2
+        y: 4
+        width: 6
+        height: 0
+    _graphVariants: []
