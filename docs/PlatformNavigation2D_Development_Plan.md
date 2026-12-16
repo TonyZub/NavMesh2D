@@ -1,6 +1,6 @@
 # Platform Navigation 2D — Technical Design & Development Roadmap
 
-**Версия документа:** 0.3 (Sprint 2 architecture contracts: ADR-004 Static Bake & M1.2 colliders, ADR-005 SurfaceGraph CSR, Clearance & Zero-GC A*)  
+**Версия документа:** 0.4 (Sprint 3 architecture contract: ADR-006 Traversal Links, TraversalStateMachine, NavigationAgent2D/IMovementAdapter2D & Showcase)  
 **Дата:** 16 декабря 2026  
 **Статус:** актуальная архитектурная спецификация (изменения публичных контрактов — через ADR)  
 **Аудитория:** разработчик проекта, команда ролей ai-crew, технические ревьюеры
@@ -186,10 +186,10 @@ Sprint DoD: открывается в выбранной Unity 6 версии, �
 2) ~~Что означает «поверхность» для EdgeCollider2D и PlatformEffector2D?~~ **Решено:** см. [ADR-001](adr/ADR-001-coordinate-spaces.md) и детализацию M1.2 (вкл. `edgeRadius`, `CompositeCollider2D` и `PlatformEffector2D`) в [ADR-004](adr/ADR-004-static-bake-and-extended-colliders.md).
 3) ~~Нужна ли произвольная локальная гравитация в v1 или только глобальная?~~ **Решено:** только глобальная гравитация в v1, см. [ADR-003](adr/ADR-003-agent-orientation-and-gravity.md).
 4) ~~Профили агентов запекаются отдельно или общий граф + clearance?~~ **Решено (M2):** per-profile baked CSR-варианты `SurfaceGraph` внутри `NavigationBakeAsset2D` (`WalkableSubspan` + `MeasuredClearance`), а `AreaMask` и `AreaCostMultipliers` оцениваются в runtime без перезапечки — см. [ADR-005](adr/ADR-005-surface-graph-clearance-and-astar.md).
-5) Jump reachability: физическая модель reference controller или ручные links по умолчанию?
+5) ~~Jump reachability: физическая модель reference controller или ручные links по умолчанию?~~ **Решено (M3):** ручные `NavigationLink2D` с привязкой якорей по умолчанию + опциональный консервативный валидатор `IJumpReachabilityValidator` / `ParabolicJumpReachabilityValidator` — см. [ADR-006](adr/ADR-006-traversal-links-state-machine-and-agent-api.md).
 6) Динамические коллайдеры: bake локальных островов в Editor и runtime transform; где граница поддержки runtime topology changes?
-7) Как определяется area cost для переходов разной природы? **Частично решено (M2 Walk/Step):** `BaseDistance * CostMultiplier * AreaCostMultiplier(AreaId)` с гарантией допустимости эвристики A* ([ADR-005](adr/ADR-005-surface-graph-clearance-and-astar.md)); неметрические и `Jump`/`Drop` переходы уточняются в M3.
-8) Как репланировать при изменении geometry version и отмене traversal?
+7) ~~Как определяется area cost для переходов разной природы?~~ **Решено (M2–M3):** метрические переходы (`Walk`/`Step`/`Jump`/`Drop`/`Climb`) используют `BaseDistance * CostMultiplier * AreaCostMultiplier(AreaId)` с допустимой эвристикой; неметрические и `Teleport`-линки выставляют `IsNonMetric = true`, переводя A* в безопасный режим `heuristicScale = 0` при активных неметрических рёбрах ([ADR-005](adr/ADR-005-surface-graph-clearance-and-astar.md), [ADR-006](adr/ADR-006-traversal-links-state-machine-and-agent-api.md)).
+8) ~~Как репланировать при изменении geometry version и отмене traversal?~~ **Решено (M3):** отслеживание `SurfaceGraph.TopologyVersion` / `NavigationBakeAsset2D.Revision` (`PathInvalidated`), токен-защищённая атомарная отмена `CancelTraversal()`, `TraversalFailurePolicy` и debounce через `RepathScheduler` — см. [ADR-006](adr/ADR-006-traversal-links-state-machine-and-agent-api.md).
 9) Какие функции должны быть публичными API, а какие experimental?
 10) Какой набор benchmark scenes считать публичным эталоном?
 
