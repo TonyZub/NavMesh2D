@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d74c75c665b94f4428e102ec0d02dabf, type: 3}
+  m_Name: Showcase_Agent_GroundWalker
+  m_EditorClassIdentifier: PlatformNavigation2D.Unity::PlatformNavigation2D.Unity.World.NavigationAgentType2D
+  _radius: 0.3
+  _height: 0.85
+  _orientationMode: 0
+  _attachmentMode: 0
+  _maxGroundSlopeDegrees: 45
+  _minWallAngleDegrees: 45
+  _maxWallAngleDegrees: 135
+  _minCeilingAngleDegrees: 135
+  _canWalkGround: 1
+  _canClimbWalls: 0
+  _canTraverseCeilings: 0
+  _maxStepHeight: 0.4
+  _traversalCapabilities: 34
+  _areaMask: -1
+  _areaCostOverrides: []

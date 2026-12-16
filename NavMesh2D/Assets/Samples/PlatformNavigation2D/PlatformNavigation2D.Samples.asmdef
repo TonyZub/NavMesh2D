@@ -3,7 +3,8 @@
     "rootNamespace": "PlatformNavigation2D.Samples",
     "references": [
         "PlatformNavigation2D.Core",
-        "PlatformNavigation2D.Unity"
+        "PlatformNavigation2D.Unity",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
