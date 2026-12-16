@@ -170,6 +170,7 @@ crashlytics-build.properties
 .agents/mcp_config.json
 .codex/hooks.json
 .codex/config.toml
+/sandbox/
 __pycache__/
 *.pyc
 

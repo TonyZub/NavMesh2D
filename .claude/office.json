@@ -16,7 +16,7 @@
       "item": "window"
     },
     "harness": {
-      "room": "Управление",
+      "room": "Инструменты_и_QA",
       "hat": "hardhat",
       "item": "gear"
     },
@@ -36,7 +36,7 @@
       "item": "cube"
     }
   },
-  "harness": "harness",
+  "harness": "manager",
   "rooms": [
     {
       "decor": [
