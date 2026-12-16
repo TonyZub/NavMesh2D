@@ -270,6 +270,304 @@ namespace PlatformNavigation2D.Tests.EditMode.Traversal
             Assert.That(checkedSpriteRenderers, Is.GreaterThanOrEqualTo(20), "Expected Ori-style SpriteRenderers across InteractiveShowcase.");
         }
 
+        [Test]
+        public void ShowcaseArtPack_AlphaEdgePixels_HaveNoBrightWhiteHaloArtifacts()
+        {
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            string assetsArtDir = Path.Combine(projectRoot, AssetsArtRelativePath);
+            string[] pngFiles = Directory.GetFiles(assetsArtDir, "*.png", SearchOption.AllDirectories);
+            Assert.That(pngFiles.Length, Is.GreaterThanOrEqualTo(ExpectedMinimumArtTextures));
+
+            int auditedCount = 0;
+            for (int i = 0; i < pngFiles.Length; i++)
+            {
+                string fullPath = pngFiles[i];
+                string fileName = Path.GetFileName(fullPath);
+
+                // Skip intentionally white/emissive glow assets (neutral tintable spirit body, eyes glow, beacon, UI, full-opaque far sky, subtle mist).
+                if (IsIntentionallyWhiteOrEmissiveAsset(fileName))
+                {
+                    continue;
+                }
+
+                auditedCount++;
+                int brightHaloPixels = CountBrightDesaturatedAlphaEdgePixels(fullPath);
+                int maxAllowed = string.Equals(fileName, "Char_Crawler_Sheet.png", StringComparison.Ordinal) ? 10 : 2;
+
+                Assert.That(
+                    brightHaloPixels,
+                    Is.LessThanOrEqualTo(maxAllowed),
+                    fileName + " contains " + brightHaloPixels + " bright white/grey halo pixels on semi-transparent edges (max " + maxAllowed + ").");
+            }
+
+            Assert.That(auditedCount, Is.GreaterThanOrEqualTo(18), "Expected at least 18 environment/character textures audited for alpha halos.");
+        }
+
+        [Test]
+        public void InteractiveShowcaseScene_BackgroundComposition_UsesPanoramicFarMidAndSubtleTiledMist()
+        {
+            EditorSceneManager.OpenScene(ShowcaseScenePath, OpenSceneMode.Single);
+
+            GameObject farObj = GameObject.Find("BG_Cavern_Far");
+            GameObject midObj = GameObject.Find("BG_Cavern_Mid");
+            GameObject mistObj = GameObject.Find("BG_Cavern_NearMist");
+
+            Assert.That(farObj, Is.Not.Null, "Missing BG_Cavern_Far.");
+            Assert.That(midObj, Is.Not.Null, "Missing BG_Cavern_Mid.");
+            Assert.That(mistObj, Is.Not.Null, "Missing BG_Cavern_NearMist.");
+
+            SpriteRenderer farRenderer = farObj.GetComponent<SpriteRenderer>();
+            SpriteRenderer midRenderer = midObj.GetComponent<SpriteRenderer>();
+            SpriteRenderer mistRenderer = mistObj.GetComponent<SpriteRenderer>();
+
+            Assert.That(farRenderer, Is.Not.Null);
+            Assert.That(midRenderer, Is.Not.Null);
+            Assert.That(mistRenderer, Is.Not.Null);
+
+            Assert.That(farRenderer.drawMode, Is.Not.EqualTo(SpriteDrawMode.Tiled), "BG_Cavern_Far must be panoramic (non-tiled).");
+            Assert.That(midRenderer.drawMode, Is.Not.EqualTo(SpriteDrawMode.Tiled), "BG_Cavern_Mid must be panoramic (non-tiled).");
+            Assert.That(mistRenderer.drawMode, Is.EqualTo(SpriteDrawMode.Tiled), "BG_Cavern_NearMist must use SpriteDrawMode.Tiled.");
+            Assert.That(mistRenderer.color.a, Is.LessThanOrEqualTo(0.22f), "BG_Cavern_NearMist alpha must stay subtle (<= 0.22).");
+        }
+
+        [Test]
+        public void InteractiveShowcaseScene_PlatformColliders_AlignWithVisibleTopArtEdgeWithinTolerance()
+        {
+            const float maxAllowedGapWorldUnits = 0.085f;
+            EditorSceneManager.OpenScene(ShowcaseScenePath, OpenSceneMode.Single);
+
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            string[] platformNames =
+            {
+                "Island_JumpLeft_West",
+                "Island_JumpLeft_East",
+                "Island_JumpCenter",
+                "Island_JumpRight",
+                "DockLedge_Left",
+                "DockLedge_Right",
+                "OneWay_StepUp",
+                "MovingPlatform_DynamicIsland",
+                "Floor_LowerMain"
+            };
+
+            var decodedTextures = new Dictionary<string, Texture2D>(16);
+            try
+            {
+                int checkedPlatforms = 0;
+                for (int i = 0; i < platformNames.Length; i++)
+                {
+                    GameObject platform = GameObject.Find(platformNames[i]);
+                    Assert.That(platform, Is.Not.Null, "Missing platform in InteractiveShowcase: " + platformNames[i]);
+
+                    Collider2D collider = platform.GetComponent<Collider2D>();
+                    Assert.That(collider, Is.Not.Null, platformNames[i] + " must have a Collider2D.");
+
+                    SpriteRenderer visual = FindRepresentativePlatformSpriteRenderer(platform);
+                    Assert.That(visual, Is.Not.Null, platformNames[i] + " must have a visual SpriteRenderer.");
+                    Assert.That(visual.sprite, Is.Not.Null);
+
+                    float sampleWorldX = visual.transform.position.x;
+                    float artTopWorldY = ComputeVisibleTopArtWorldY(projectRoot, visual, decodedTextures);
+                    float colliderTopWorldY = EvaluateColliderTopWorldYAtX(collider, sampleWorldX);
+                    float verticalDelta = Mathf.Abs(colliderTopWorldY - artTopWorldY);
+
+                    Assert.That(
+                        verticalDelta,
+                        Is.LessThanOrEqualTo(maxAllowedGapWorldUnits),
+                        platformNames[i] + " collider top Y (" + colliderTopWorldY.ToString("F3")
+                        + ") diverges from visible top art Y (" + artTopWorldY.ToString("F3")
+                        + ") by " + verticalDelta.ToString("F3") + "m (max " + maxAllowedGapWorldUnits.ToString("F3") + "m).");
+
+                    checkedPlatforms++;
+                }
+
+                Assert.That(checkedPlatforms, Is.EqualTo(platformNames.Length));
+            }
+            finally
+            {
+                foreach (KeyValuePair<string, Texture2D> pair in decodedTextures)
+                {
+                    if (pair.Value != null)
+                    {
+                        UnityEngine.Object.DestroyImmediate(pair.Value);
+                    }
+                }
+            }
+        }
+
+        private static bool IsIntentionallyWhiteOrEmissiveAsset(string fileName)
+        {
+            return string.Equals(fileName, "Char_Spirit_Body_Sheet.png", StringComparison.Ordinal)
+                || string.Equals(fileName, "Char_Spirit_EyesGlow_Sheet.png", StringComparison.Ordinal)
+                || string.Equals(fileName, "FX_TargetBeacon.png", StringComparison.Ordinal)
+                || string.Equals(fileName, "UI_BadgeFrame_9Slice.png", StringComparison.Ordinal)
+                || string.Equals(fileName, "BG_Cavern_Far.png", StringComparison.Ordinal)
+                || string.Equals(fileName, "BG_Cavern_NearMist.png", StringComparison.Ordinal);
+        }
+
+        private static int CountBrightDesaturatedAlphaEdgePixels(string pngFullPath)
+        {
+            byte[] pngBytes = File.ReadAllBytes(pngFullPath);
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false);
+            try
+            {
+                Assert.That(tex.LoadImage(pngBytes, markNonReadable: false), Is.True, "Failed to decode PNG: " + pngFullPath);
+                Color32[] pixels = tex.GetPixels32();
+                int count = 0;
+
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    Color32 p = pixels[i];
+                    if (p.a < 8 || p.a > 200)
+                    {
+                        continue;
+                    }
+
+                    byte maxC = p.r > p.g ? (p.r > p.b ? p.r : p.b) : (p.g > p.b ? p.g : p.b);
+                    byte minC = p.r < p.g ? (p.r < p.b ? p.r : p.b) : (p.g < p.b ? p.g : p.b);
+                    if (p.r > 215 && p.g > 215 && p.b > 215 && (maxC - minC) < 25)
+                    {
+                        count++;
+                    }
+                }
+
+                return count;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(tex);
+            }
+        }
+
+        private static SpriteRenderer FindRepresentativePlatformSpriteRenderer(GameObject platform)
+        {
+            SpriteRenderer direct = platform.GetComponent<SpriteRenderer>();
+            if (direct != null && direct.sprite != null)
+            {
+                return direct;
+            }
+
+            SpriteRenderer[] children = platform.GetComponentsInChildren<SpriteRenderer>(includeInactive: false);
+            if (children.Length == 0)
+            {
+                return null;
+            }
+
+            // Pick a central moss/platform tile closest to the platform's center X.
+            float centerX = platform.transform.position.x;
+            SpriteRenderer best = null;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < children.Length; i++)
+            {
+                if (children[i].sprite == null)
+                {
+                    continue;
+                }
+
+                float d = Mathf.Abs(children[i].transform.position.x - centerX);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = children[i];
+                }
+            }
+
+            return best;
+        }
+
+        private static float ComputeVisibleTopArtWorldY(
+            string projectRoot,
+            SpriteRenderer renderer,
+            Dictionary<string, Texture2D> textureCache)
+        {
+            Sprite sprite = renderer.sprite;
+            string assetPath = AssetDatabase.GetAssetPath(sprite.texture);
+            Assert.That(assetPath, Is.Not.Null.And.Not.Empty, "Missing asset path for sprite " + sprite.name);
+
+            if (!textureCache.TryGetValue(assetPath, out Texture2D decoded))
+            {
+                string fullPath = Path.Combine(projectRoot, assetPath);
+                decoded = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false);
+                Assert.That(decoded.LoadImage(File.ReadAllBytes(fullPath), markNonReadable: false), Is.True);
+                textureCache[assetPath] = decoded;
+            }
+
+            Rect rect = sprite.rect;
+            int minX = Mathf.Clamp(Mathf.RoundToInt(rect.x + (rect.width * 0.25f)), 0, decoded.width - 1);
+            int maxX = Mathf.Clamp(Mathf.RoundToInt(rect.x + (rect.width * 0.75f)), minX, decoded.width - 1);
+            int minY = Mathf.Clamp(Mathf.RoundToInt(rect.y), 0, decoded.height - 1);
+            int maxY = Mathf.Clamp(Mathf.RoundToInt(rect.yMax) - 1, minY, decoded.height - 1);
+
+            Color32[] pixels = decoded.GetPixels32();
+            int texWidth = decoded.width;
+            var columnTopRows = new List<int>(maxX - minX + 1);
+
+            for (int x = minX; x <= maxX; x++)
+            {
+                for (int y = maxY; y >= minY; y--)
+                {
+                    if (pixels[(y * texWidth) + x].a > 32)
+                    {
+                        columnTopRows.Add(y);
+                        break;
+                    }
+                }
+            }
+
+            Assert.That(columnTopRows.Count, Is.GreaterThan(0), "No opaque pixels found in central band of " + sprite.name);
+            columnTopRows.Sort();
+            int medianTopRow = columnTopRows[columnTopRows.Count / 2];
+
+            float localTopY = (medianTopRow - rect.y - sprite.pivot.y) / sprite.pixelsPerUnit;
+            return renderer.transform.TransformPoint(new Vector3(0f, localTopY, 0f)).y;
+        }
+
+        private static float EvaluateColliderTopWorldYAtX(Collider2D collider, float worldX)
+        {
+            if (collider is PolygonCollider2D polygon)
+            {
+                float bestY = float.NegativeInfinity;
+                bool foundIntersection = false;
+                Transform tr = polygon.transform;
+
+                for (int p = 0; p < polygon.pathCount; p++)
+                {
+                    Vector2[] pts = polygon.GetPath(p);
+                    int n = pts.Length;
+                    for (int i = 0; i < n; i++)
+                    {
+                        Vector2 a = tr.TransformPoint(pts[i] + polygon.offset);
+                        Vector2 b = tr.TransformPoint(pts[(i + 1) % n] + polygon.offset);
+
+                        float xMin = Mathf.Min(a.x, b.x);
+                        float xMax = Mathf.Max(a.x, b.x);
+                        if (worldX < xMin - 1e-4f || worldX > xMax + 1e-4f)
+                        {
+                            continue;
+                        }
+
+                        float spanX = b.x - a.x;
+                        float yAtX = Mathf.Abs(spanX) > 1e-5f
+                            ? Mathf.Lerp(a.y, b.y, Mathf.Clamp01((worldX - a.x) / spanX))
+                            : Mathf.Max(a.y, b.y);
+
+                        if (yAtX > bestY)
+                        {
+                            bestY = yAtX;
+                            foundIntersection = true;
+                        }
+                    }
+                }
+
+                if (foundIntersection)
+                {
+                    return bestY;
+                }
+            }
+
+            return collider.bounds.max.y;
+        }
+
         private static void AssertMinimumSubSpriteCount(string assetPath, int expectedCount)
         {
             UnityEngine.Object[] subAssets = AssetDatabase.LoadAllAssetRepresentationsAtPath(assetPath);

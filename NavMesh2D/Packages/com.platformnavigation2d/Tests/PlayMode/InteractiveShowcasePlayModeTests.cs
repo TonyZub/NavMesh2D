@@ -417,6 +417,305 @@ namespace PlatformNavigation2D.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator InteractiveShowcaseScene_PlayerIdleFootGroundingAndSmoothRun_NoLevitationOrGroundedJitter()
+        {
+#if UNITY_EDITOR
+            yield return LoadSceneAsync(ShowcaseScenePath);
+
+            NavigationWorld2D world = UnityEngine.Object.FindFirstObjectByType<NavigationWorld2D>();
+            GameObject playerObj = GameObject.Find("Player");
+            Assert.That(world, Is.Not.Null);
+            Assert.That(playerObj, Is.Not.Null);
+
+            Component controller = FindComponentByTypeName(playerObj, "SamplePlayerController2D");
+            Rigidbody2D body = playerObj.GetComponent<Rigidbody2D>();
+            Assert.That(controller, Is.Not.Null, "Player must have SamplePlayerController2D.");
+            Assert.That(body, Is.Not.Null, "Player must have Rigidbody2D.");
+
+            // Let Player and all 4 NPCs settle on their starting surfaces.
+            float settleElapsed = 0f;
+            while (settleElapsed < 0.45f)
+            {
+                yield return null;
+                settleElapsed += Time.deltaTime;
+            }
+
+            Type ctrlType = controller.GetType();
+            PropertyInfo isGroundedProp = ctrlType.GetProperty("IsGrounded", BindingFlags.Instance | BindingFlags.Public);
+            PropertyInfo isVisuallyGroundedProp = ctrlType.GetProperty("IsVisuallyGrounded", BindingFlags.Instance | BindingFlags.Public);
+            FieldInfo horizField = ctrlType.GetField("_horizontalInput", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo vertField = ctrlType.GetField("_verticalInput", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo downField = ctrlType.GetField("_holdingDown", BindingFlags.Instance | BindingFlags.NonPublic);
+
+            Assert.That(isGroundedProp, Is.Not.Null);
+            Assert.That(isVisuallyGroundedProp, Is.Not.Null);
+            Assert.That(horizField, Is.Not.Null);
+            Assert.That(vertField, Is.Not.Null);
+            Assert.That(downField, Is.Not.Null);
+
+            // 1. Verify Idle stability: IsGrounded == true, near-zero velocity, and Spirit Idle sprites active.
+            Assert.That((bool)isGroundedProp.GetValue(controller), Is.True, "Idle player on floor must have IsGrounded == true.");
+            Assert.That(Mathf.Abs(body.linearVelocity.x), Is.LessThan(0.1f), "Idle player must have ~0 horizontal velocity.");
+            Assert.That(Mathf.Abs(body.linearVelocity.y), Is.LessThan(0.1f), "Idle player must have ~0 vertical velocity.");
+
+            Transform bodyVisual = playerObj.transform.Find("Visual_Body");
+            Transform glowVisual = playerObj.transform.Find("Visual_EyesGlow");
+            Assert.That(bodyVisual, Is.Not.Null);
+            Assert.That(glowVisual, Is.Not.Null);
+
+            SpriteRenderer bodyRenderer = bodyVisual.GetComponent<SpriteRenderer>();
+            SpriteRenderer glowRenderer = glowVisual.GetComponent<SpriteRenderer>();
+            Assert.That(bodyRenderer.sprite.name.StartsWith("Spirit_Body_Idle_", StringComparison.Ordinal), Is.True, "Idle player must show Spirit_Body_Idle_* (was " + bodyRenderer.sprite.name + ").");
+            Assert.That(glowRenderer.sprite.name.StartsWith("Spirit_Glow_Idle_", StringComparison.Ordinal), Is.True, "Idle player must show Spirit_Glow_Idle_* (was " + glowRenderer.sprite.name + ").");
+
+            // 2. Verify zero-levitation foot contact for Player and grounded NPCs.
+            AssertFootNearSurface(world, playerObj, null, maxGap: 0.14f);
+            string[] groundedNpcNames = { "NPC_GroundWalker", "NPC_AgileJumper", "NPC_HeavyBrute" };
+            for (int i = 0; i < groundedNpcNames.Length; i++)
+            {
+                GameObject npc = GameObject.Find(groundedNpcNames[i]);
+                Assert.That(npc, Is.Not.Null);
+                NavigationAgent2D agent = npc.GetComponent<NavigationAgent2D>();
+                AssertFootNearSurface(world, npc, agent.AgentType, maxGap: 0.18f);
+            }
+
+            // 3. Drive smooth horizontal run rightward from spawn (-12.5) across the 20 deg Slope_Gentle20_Left
+            // (-12.8 -> -9.6 -> -6.4) and onto the flat Floor_LowerMain plateau (-6.4 -> +8.8).
+            // Yielding null executes right after Update() and right before the next FixedUpdate(), so setting
+            // the input fields after every yield ensures 100% of FixedUpdate steps receive steady synthetic input.
+            float startX = playerObj.transform.position.x;
+            float previousX = startX;
+            int groundedDrops = 0;
+            int velocityStalls = 0;
+            float runElapsed = 0f;
+
+            while (runElapsed < 1.35f)
+            {
+                horizField.SetValue(controller, 1.0f);
+                vertField.SetValue(controller, 0.0f);
+                downField.SetValue(controller, false);
+
+                yield return null;
+                runElapsed += Time.deltaTime;
+
+                float currentX = playerObj.transform.position.x;
+                if (runElapsed > 0.25f)
+                {
+                    if (!(bool)isVisuallyGroundedProp.GetValue(controller))
+                    {
+                        groundedDrops++;
+                    }
+
+                    if (body.linearVelocity.x < 1.0f)
+                    {
+                        velocityStalls++;
+                    }
+
+                    Assert.That(
+                        currentX,
+                        Is.GreaterThanOrEqualTo(previousX - 0.02f),
+                        "Player X must progress smoothly rightward without snagging backward.");
+                }
+
+                previousX = currentX;
+            }
+
+            float totalTravelX = playerObj.transform.position.x - startX;
+            Assert.That(totalTravelX, Is.GreaterThan(5.0f), "Player should travel smoothly across 20 deg slope + flat plateau (travel=" + totalTravelX + ").");
+            Assert.That(groundedDrops, Is.EqualTo(0), "Player must not chatter/drop IsVisuallyGrounded during 20 deg slope + flat run.");
+            Assert.That(velocityStalls, Is.EqualTo(0), "Player horizontal velocity must not stall to 0 during 20 deg slope + flat run.");
+#else
+            Assert.Ignore("EditorSceneManager.LoadSceneAsyncInPlayMode is Editor PlayMode only.");
+            yield break;
+#endif
+        }
+
+        [UnityTest]
+        public IEnumerator InteractiveShowcaseScene_ModularLadderOneWayTopHatch_WalkOverClimbUpAndClimbDown()
+        {
+#if UNITY_EDITOR
+            yield return LoadSceneAsync(ShowcaseScenePath);
+
+            GameObject playerObj = GameObject.Find("Player");
+            GameObject ladderObj = GameObject.Find("Ladder_MainVertical");
+            GameObject hatchObj = GameObject.Find("Ladder_TopHatch");
+
+            Assert.That(playerObj, Is.Not.Null);
+            Assert.That(ladderObj, Is.Not.Null, "InteractiveShowcase must contain Ladder_MainVertical.");
+            Assert.That(hatchObj, Is.Not.Null, "InteractiveShowcase must contain Ladder_TopHatch.");
+
+            Collider2D hatchCollider = hatchObj.GetComponent<Collider2D>();
+            PlatformEffector2D hatchEffector = hatchObj.GetComponent<PlatformEffector2D>();
+            Assert.That(hatchCollider, Is.Not.Null, "Ladder_TopHatch must have a Collider2D.");
+            Assert.That(hatchEffector, Is.Not.Null, "Ladder_TopHatch must use PlatformEffector2D.");
+            Assert.That(hatchEffector.useOneWay, Is.True, "Ladder_TopHatch PlatformEffector2D must be one-way.");
+
+            Component controller = FindComponentByTypeName(playerObj, "SamplePlayerController2D");
+            Component ladderComp = FindComponentByTypeName(ladderObj, "SampleLadder2D");
+            Rigidbody2D body = playerObj.GetComponent<Rigidbody2D>();
+            Assert.That(controller, Is.Not.Null);
+            Assert.That(ladderComp, Is.Not.Null);
+            Assert.That(body, Is.Not.Null);
+
+            Type ctrlType = controller.GetType();
+            PropertyInfo isClimbingProp = ctrlType.GetProperty("IsClimbingLadder", BindingFlags.Instance | BindingFlags.Public);
+            FieldInfo horizField = ctrlType.GetField("_horizontalInput", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo vertField = ctrlType.GetField("_verticalInput", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo downField = ctrlType.GetField("_holdingDown", BindingFlags.Instance | BindingFlags.NonPublic);
+
+            Type ladderType = ladderComp.GetType();
+            float centerX = (float)ladderType.GetProperty("CenterX", BindingFlags.Instance | BindingFlags.Public).GetValue(ladderComp);
+            float bottomY = (float)ladderType.GetProperty("BottomY", BindingFlags.Instance | BindingFlags.Public).GetValue(ladderComp);
+            float topSurfaceY = hatchCollider.bounds.max.y;
+
+            // 1. Walk horizontally OVER Ladder_TopHatch without pressing S: player must NOT fall into the shaft.
+            TeleportPlayer(playerObj, body, new Vector2(centerX - 1.4f, topSurfaceY + 0.04f));
+            yield return WaitFixedSteps(4);
+
+            float minYDuringWalkOver = float.MaxValue;
+            float elapsed = 0f;
+            while (elapsed < 1.5f && playerObj.transform.position.x < centerX + 1.2f)
+            {
+                horizField.SetValue(controller, 1.0f);
+                vertField.SetValue(controller, 0.0f);
+                downField.SetValue(controller, false);
+
+                yield return null;
+                elapsed += Time.deltaTime;
+                if (playerObj.transform.position.y < minYDuringWalkOver)
+                {
+                    minYDuringWalkOver = playerObj.transform.position.y;
+                }
+            }
+
+            Assert.That(
+                playerObj.transform.position.x,
+                Is.GreaterThanOrEqualTo(centerX + 0.9f),
+                "Player must walk smoothly across Ladder_TopHatch onto the opposite ledge.");
+            Assert.That(
+                minYDuringWalkOver,
+                Is.GreaterThanOrEqualTo(topSurfaceY - 0.18f),
+                "Walking across Ladder_TopHatch without pressing S must NOT fall into the ladder shaft (minY=" + minYDuringWalkOver + ", topY=" + topSurfaceY + ").");
+
+            // 2. Climb UP from the bottom of Ladder_MainVertical all the way through the one-way hatch onto upper platform.
+            TeleportPlayer(playerObj, body, new Vector2(centerX, bottomY + 0.08f));
+            yield return WaitFixedSteps(4);
+
+            bool enteredClimbUp = false;
+            bool reachedTopPlatform = false;
+            elapsed = 0f;
+            while (elapsed < 3.5f)
+            {
+                horizField.SetValue(controller, 0.0f);
+                vertField.SetValue(controller, 1.0f);
+                downField.SetValue(controller, false);
+
+                yield return null;
+                elapsed += Time.deltaTime;
+
+                bool climbing = (bool)isClimbingProp.GetValue(controller);
+                if (climbing)
+                {
+                    enteredClimbUp = true;
+                }
+
+                if (playerObj.transform.position.y >= topSurfaceY - 0.04f && !climbing)
+                {
+                    reachedTopPlatform = true;
+                    break;
+                }
+            }
+
+            Assert.That(enteredClimbUp, Is.True, "Holding Up at bottom of Ladder_MainVertical must enter climbing mode.");
+            Assert.That(
+                reachedTopPlatform || playerObj.transform.position.y >= topSurfaceY - 0.04f,
+                Is.True,
+                "Player climbing up must pass through one-way Ladder_TopHatch and step onto top platform (y=" + playerObj.transform.position.y + ", topY=" + topSurfaceY + ").");
+
+            // 3. Climb DOWN from upper platform through Ladder_TopHatch by holding S (Down).
+            TeleportPlayer(playerObj, body, new Vector2(centerX, topSurfaceY + 0.04f));
+            yield return WaitFixedSteps(4);
+
+            bool enteredClimbDown = false;
+            bool reachedBottomFloor = false;
+            elapsed = 0f;
+            while (elapsed < 3.5f)
+            {
+                horizField.SetValue(controller, 0.0f);
+                vertField.SetValue(controller, -1.0f);
+                downField.SetValue(controller, true);
+
+                yield return null;
+                elapsed += Time.deltaTime;
+
+                if ((bool)isClimbingProp.GetValue(controller))
+                {
+                    enteredClimbDown = true;
+                }
+
+                if (playerObj.transform.position.y <= bottomY + 0.35f)
+                {
+                    reachedBottomFloor = true;
+                    break;
+                }
+            }
+
+            Assert.That(enteredClimbDown, Is.True, "Holding Down over Ladder_TopHatch must enter ladder descent through one-way hatch.");
+            Assert.That(
+                reachedBottomFloor,
+                Is.True,
+                "Player must pass through Ladder_TopHatch and descend smoothly to the lower floor (y=" + playerObj.transform.position.y + ", bottomY=" + bottomY + ").");
+#else
+            Assert.Ignore("EditorSceneManager.LoadSceneAsyncInPlayMode is Editor PlayMode only.");
+            yield break;
+#endif
+        }
+
+        private static void AssertFootNearSurface(
+            NavigationWorld2D world,
+            GameObject character,
+            NavigationAgentType2D agentType,
+            float maxGap)
+        {
+            Vector2 rootPos = character.transform.position;
+            Assert.That(
+                world.TrySamplePosition(rootPos, agentType, 1.5f, out SurfaceSample2D sample),
+                Is.True,
+                character.name + " must have a navigable surface directly underneath.");
+
+            Transform visualBody = character.transform.Find("Visual_Body");
+            SpriteRenderer renderer = visualBody != null
+                ? visualBody.GetComponent<SpriteRenderer>()
+                : character.GetComponentInChildren<SpriteRenderer>();
+            Assert.That(renderer, Is.Not.Null);
+
+            float footWorldY = renderer.bounds.min.y;
+            float gap = Mathf.Abs(footWorldY - sample.Position.y);
+            Assert.That(
+                gap,
+                Is.LessThanOrEqualTo(maxGap),
+                character.name + " visible foot Y (" + footWorldY.ToString("F3")
+                + ") must rest cleanly on surface Y (" + sample.Position.y.ToString("F3")
+                + "), gap=" + gap.ToString("F3") + "m.");
+        }
+
+        private static void TeleportPlayer(GameObject playerObj, Rigidbody2D body, Vector2 targetPos)
+        {
+            body.linearVelocity = Vector2.zero;
+            body.position = targetPos;
+            playerObj.transform.position = new Vector3(targetPos.x, targetPos.y, playerObj.transform.position.z);
+            Physics2D.SyncTransforms();
+        }
+
+        private static IEnumerator WaitFixedSteps(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                yield return new WaitForFixedUpdate();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Golden07Scene_InPlayMode_LoadsNavigationWorldWithActiveLinks()
         {
 #if UNITY_EDITOR
