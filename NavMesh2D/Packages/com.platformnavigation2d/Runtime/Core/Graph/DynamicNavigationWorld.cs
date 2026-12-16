@@ -1094,6 +1094,61 @@ namespace PlatformNavigation2D.Core.Graph
             return _bridgeBuilder.GetEdge(index);
         }
 
+        /// <summary>
+        /// Estimates the total managed memory footprint of this composite world in bytes without reflection or GC,
+        /// deduplicating shared prefab <see cref="SurfaceGraph"/> instances (see ADR-008 section 3.1.3).
+        /// </summary>
+        /// <returns>Total estimated managed bytes across unique graphs, islands, bridges, obstacles, and change history.</returns>
+        public long EstimateMemoryBytes()
+        {
+            const long WorldObjectHeaderBytes = 160L;
+            const long ChangeRecordStrideBytes = 32L;
+            const long ObstacleEntryBaseBytes = 160L;
+            const long ItemRefStrideBytes = 8L;
+
+            long total = WorldObjectHeaderBytes
+                + ((long)_changes.RecordCapacity * ChangeRecordStrideBytes)
+                + _bridgeBuilder.EstimateMemoryBytes();
+
+            for (int i = 0; i < _islands.Count; i++)
+            {
+                NavigationIsland island = _islands[i].Island;
+                total += island.EstimatePerInstanceMemoryBytes();
+
+                SurfaceGraph graph = island.LocalGraph;
+                if (graph == null)
+                {
+                    continue;
+                }
+
+                // Count each shared SurfaceGraph asset once across prefab instances (0 B GC).
+                bool alreadyCounted = false;
+                for (int prev = 0; prev < i; prev++)
+                {
+                    if (ReferenceEquals(_islands[prev].Island.LocalGraph, graph))
+                    {
+                        alreadyCounted = true;
+                        break;
+                    }
+                }
+
+                if (!alreadyCounted)
+                {
+                    total += graph.EstimateMemoryBytes();
+                }
+            }
+
+            for (int i = 0; i < _obstacles.Count; i++)
+            {
+                ObstacleEntry entry = _obstacles[i];
+                total += ObstacleEntryBaseBytes
+                    + ((long)entry.AffectedEdges.Capacity * ItemRefStrideBytes)
+                    + ((long)entry.AffectedSubspans.Capacity * ItemRefStrideBytes);
+            }
+
+            return total;
+        }
+
         private bool ProcessPendingIslandChanges(int candidateVersion, ref bool needFullBridgeRebuild)
         {
             bool anyChanged = false;

@@ -316,6 +316,18 @@ namespace PlatformNavigation2D.Core.Graph
             return true;
         }
 
+        internal long EstimatePerInstanceMemoryBytes()
+        {
+            const long IslandObjectHeaderBytes = 128L;
+            const long ArrayHeaderBytes = 24L;
+            return IslandObjectHeaderBytes
+                + (ArrayHeaderBytes * 4L)
+                + ((long)_edgeBlockCounts.Length * sizeof(ushort))
+                + ((long)_subspanBlockCounts.Length * sizeof(ushort))
+                + ((long)_subspanRotationValid.Length * sizeof(byte))
+                + ((long)_linkEnabledOverrides.Length * sizeof(byte));
+        }
+
         internal void SetGlobalNodeOffset(int offset)
         {
             _globalNodeOffset = offset;

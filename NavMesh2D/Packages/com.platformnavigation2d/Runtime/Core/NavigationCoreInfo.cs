@@ -17,7 +17,7 @@ namespace PlatformNavigation2D.Core
         /// <summary>
         /// Current semantic version of the core navigation assembly.
         /// </summary>
-        public const string PackageVersion = "0.1.0-preview.1";
+        public const string PackageVersion = "0.1.0";
 
         /// <summary>
         /// Assembly definition name of the pure algorithmic navigation core.

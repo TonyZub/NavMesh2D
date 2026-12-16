@@ -65,6 +65,19 @@ namespace PlatformNavigation2D.Core.Graph
         public int EntryCount => _subspanIndices.Length;
 
         /// <summary>
+        /// Estimates the managed memory footprint of this spatial grid in bytes without reflection or GC (ADR-008).
+        /// </summary>
+        /// <returns>Estimated footprint in bytes.</returns>
+        public long EstimateMemoryBytes()
+        {
+            const long GridObjectHeaderBytes = 64L;
+            const long ArrayHeaderBytes = 24L;
+            long offsetsBytes = ArrayHeaderBytes + ((long)_cellOffsets.Length * sizeof(int));
+            long indicesBytes = ArrayHeaderBytes + ((long)_subspanIndices.Length * sizeof(int));
+            return GridObjectHeaderBytes + offsetsBytes + indicesBytes;
+        }
+
+        /// <summary>
         /// Initializes a <see cref="UniformGrid2D"/> from precomputed CSR arrays.
         /// </summary>
         /// <param name="bounds">World-space grid bounds.</param>

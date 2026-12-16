@@ -88,6 +88,28 @@ namespace PlatformNavigation2D.Core.Graph
         }
 
         /// <summary>
+        /// Estimates the managed memory footprint of this pooled bridge builder in bytes (0 B GC).
+        /// </summary>
+        public long EstimateMemoryBytes()
+        {
+            const long BuilderObjectHeaderBytes = 128L;
+            const long ArrayHeaderBytes = 24L;
+            const long BridgeEdgeStrideBytes = 48L;
+            const long SpecStrideBytes = 64L;
+            const long AnchorStrideBytes = 44L;
+
+            long csrBytes = (ArrayHeaderBytes * 3L)
+                + ((long)_nodeEdgeOffsets.Length * sizeof(int))
+                + ((long)_csrWriteCursors.Length * sizeof(int))
+                + ((long)_csrEdges.Length * BridgeEdgeStrideBytes);
+            long poolBytes = ((long)_persistentSpecs.Capacity * SpecStrideBytes)
+                + ((long)_transitAnchors.Capacity * AnchorStrideBytes)
+                + ((long)_scratchEdges.Capacity * BridgeEdgeStrideBytes);
+
+            return BuilderObjectHeaderBytes + csrBytes + poolBytes;
+        }
+
+        /// <summary>
         /// Clears all persistent bridge specs, transit anchors, and CSR dynamic edges without releasing pools.
         /// </summary>
         public void Clear()

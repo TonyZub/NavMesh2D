@@ -372,6 +372,55 @@ namespace PlatformNavigation2D.Core.Graph
                 out projection);
         }
 
+        /// <summary>
+        /// Returns a detailed reflection-free estimate of the managed memory occupied by this graph (0 B GC, ADR-008).
+        /// </summary>
+        /// <returns>Structured <see cref="GraphMemoryEstimate"/> breakdown and per-element ratios.</returns>
+        public GraphMemoryEstimate GetMemoryEstimate()
+        {
+            const long ArrayHeaderBytes = 24L;
+            const long GraphObjectHeaderBytes = 128L;
+            const long SpanStrideBytes = 64L;
+            const long SubspanStrideBytes = 32L;
+            const long NodeStrideBytes = 36L;
+            const long EdgeStrideBytes = 32L;
+            const long LinkStrideBytes = 112L;
+
+            long spansBytes = ArrayHeaderBytes + ((long)_spans.Length * SpanStrideBytes);
+            long subspansBytes = ArrayHeaderBytes + ((long)_subspans.Length * SubspanStrideBytes);
+            long nodesBytes = ArrayHeaderBytes + ((long)_nodes.Length * NodeStrideBytes);
+            long edgesBytes = (ArrayHeaderBytes * 2L)
+                + ((long)_edges.Length * EdgeStrideBytes)
+                + ((long)_nodeEdgeOffsets.Length * sizeof(int));
+            long linksBytes = (ArrayHeaderBytes * 2L)
+                + ((long)_links.Length * LinkStrideBytes)
+                + ((long)_linkEnabledStates.Length * sizeof(byte));
+            long spatialIndexBytes = SpatialIndex != null ? SpatialIndex.EstimateMemoryBytes() : 0L;
+
+            return new GraphMemoryEstimate(
+                spansBytes,
+                subspansBytes,
+                nodesBytes,
+                edgesBytes,
+                linksBytes,
+                spatialIndexBytes,
+                GraphObjectHeaderBytes,
+                _spans.Length,
+                _subspans.Length,
+                _nodes.Length,
+                _edges.Length,
+                _links.Length);
+        }
+
+        /// <summary>
+        /// Estimates the total managed memory footprint of this graph in bytes without reflection or GC (ADR-008).
+        /// </summary>
+        /// <returns>Total estimated managed bytes.</returns>
+        public long EstimateMemoryBytes()
+        {
+            return GetMemoryEstimate().TotalBytes;
+        }
+
         internal DirectedSurfaceSpan[] RawSpans => _spans;
 
         internal WalkableSubspan[] RawSubspans => _subspans;
