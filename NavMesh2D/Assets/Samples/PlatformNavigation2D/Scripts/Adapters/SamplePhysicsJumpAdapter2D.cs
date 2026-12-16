@@ -41,6 +41,13 @@ namespace PlatformNavigation2D.Samples.Adapters
         [Min(1f)]
         [SerializeField] private float _dropGravity = 22f;
 
+        [Tooltip("Vertical climbing speed along Ladder links in world units per second.")]
+        [Min(MinPositiveSpeed)]
+        [SerializeField] private float _ladderClimbSpeed = 3.6f;
+
+        private Rigidbody2D _body;
+        private bool _hasSavedGravityScale;
+        private float _savedGravityScale = 1f;
         private bool _isExecutingTraversal;
         private int _activeToken;
         private TraversalSegment _activeSegment;
@@ -78,6 +85,11 @@ namespace PlatformNavigation2D.Samples.Adapters
 
         /// <inheritdoc />
         public bool IsExecutingTraversal => _isExecutingTraversal;
+
+        private void Awake()
+        {
+            TryGetComponent(out _body);
+        }
 
         private void OnDisable()
         {
@@ -118,6 +130,11 @@ namespace PlatformNavigation2D.Samples.Adapters
                 return;
             }
 
+            if (_activeSegment.Kind == TraversalKind.Ladder)
+            {
+                SuspendBodyGravityForLadder();
+            }
+
             _traversalDuration = ComputeDuration(_activeSegment);
             _isExecutingTraversal = true;
         }
@@ -153,6 +170,11 @@ namespace PlatformNavigation2D.Samples.Adapters
 
         private float ComputeDuration(in TraversalSegment segment)
         {
+            if (segment.Kind == TraversalKind.Ladder || segment.Kind == TraversalKind.Climb)
+            {
+                return Mathf.Max(0.10f, segment.Length / Mathf.Max(MinPositiveSpeed, _ladderClimbSpeed));
+            }
+
             if (segment.Kind == TraversalKind.Drop)
             {
                 float dropHeight = Mathf.Max(0.2f, segment.StartPosition.y - segment.EndPosition.y);
@@ -169,6 +191,11 @@ namespace PlatformNavigation2D.Samples.Adapters
         {
             Vector2 start = segment.StartPosition;
             Vector2 end = segment.EndPosition;
+
+            if (segment.Kind == TraversalKind.Ladder || segment.Kind == TraversalKind.Climb)
+            {
+                return Vector2.Lerp(start, end, t);
+            }
 
             if (segment.Kind == TraversalKind.Drop)
             {
@@ -191,11 +218,36 @@ namespace PlatformNavigation2D.Samples.Adapters
 
         private void ClearTraversal()
         {
+            RestoreBodyGravityAfterLadder();
             _isExecutingTraversal = false;
             _activeToken = 0;
             _traversalDuration = 0f;
             _traversalElapsed = 0f;
             _onCompleted = null;
+        }
+
+        private void SuspendBodyGravityForLadder()
+        {
+            if (_body == null || _hasSavedGravityScale)
+            {
+                return;
+            }
+
+            _savedGravityScale = _body.gravityScale;
+            _hasSavedGravityScale = true;
+            _body.gravityScale = 0f;
+            _body.linearVelocity = Vector2.zero;
+        }
+
+        private void RestoreBodyGravityAfterLadder()
+        {
+            if (_body == null || !_hasSavedGravityScale)
+            {
+                return;
+            }
+
+            _body.gravityScale = _savedGravityScale;
+            _hasSavedGravityScale = false;
         }
 
         private void SetFootPosition(Vector2 footPosition)

@@ -5,6 +5,7 @@
 using System;
 using UnityEngine;
 using PlatformNavigation2D.Unity.Components;
+using PlatformNavigation2D.Samples.World;
 
 namespace PlatformNavigation2D.Samples.AI
 {
@@ -21,7 +22,12 @@ namespace PlatformNavigation2D.Samples.AI
         /// <summary>
         /// Continuously pursues the player target using <see cref="NavigationAgent2D"/> repath debouncing.
         /// </summary>
-        ChasePlayer = 1
+        ChasePlayer = 1,
+
+        /// <summary>
+        /// Navigates toward the user-placed Click-to-Move <see cref="SampleTargetBeacon2D"/>.
+        /// </summary>
+        MoveToBeacon = 2
     }
 
     /// <summary>
@@ -47,6 +53,9 @@ namespace PlatformNavigation2D.Samples.AI
 
         [Tooltip("Optional player Transform pursued in ChasePlayer mode.")]
         [SerializeField] private Transform _playerTarget;
+
+        [Tooltip("Optional Click-to-Move beacon pursued in MoveToBeacon mode.")]
+        [SerializeField] private SampleTargetBeacon2D _targetBeacon;
 
         [Tooltip("Ordered world-space waypoints cycled in Patrol mode.")]
         [SerializeField] private Vector2[] _patrolPoints = Array.Empty<Vector2>();
@@ -129,25 +138,28 @@ namespace PlatformNavigation2D.Samples.AI
         }
 
         /// <summary>
-        /// Configures showcase identity, player target, and patrol points programmatically.
+        /// Configures showcase identity, player target, patrol points, and optional beacon programmatically.
         /// </summary>
         /// <param name="displayName">HUD label for this archetype.</param>
         /// <param name="accentColor">Path visualization color.</param>
         /// <param name="mode">Initial AI mode.</param>
         /// <param name="playerTarget">Player transform for ChasePlayer mode.</param>
         /// <param name="patrolPoints">Ordered world-space patrol targets.</param>
+        /// <param name="targetBeacon">Optional Click-to-Move target beacon for MoveToBeacon mode.</param>
         public void Configure(
             string displayName,
             Color accentColor,
             SampleNpcMode mode,
             Transform playerTarget,
-            Vector2[] patrolPoints)
+            Vector2[] patrolPoints,
+            SampleTargetBeacon2D targetBeacon = null)
         {
             _displayName = displayName ?? string.Empty;
             _accentColor = accentColor;
             _mode = mode;
             _playerTarget = playerTarget;
             _patrolPoints = patrolPoints ?? Array.Empty<Vector2>();
+            _targetBeacon = targetBeacon;
             _patrolIndex = 0;
             _hasAssignedPatrolDestination = false;
             _dwellRemaining = 0f;
@@ -166,7 +178,23 @@ namespace PlatformNavigation2D.Samples.AI
                 return;
             }
 
+            if (_mode == SampleNpcMode.MoveToBeacon)
+            {
+                StepMoveToBeacon();
+                return;
+            }
+
             StepPatrol(deltaTime);
+        }
+
+        private void StepMoveToBeacon()
+        {
+            if (_targetBeacon == null)
+            {
+                return;
+            }
+
+            _agent.SetDestination(_targetBeacon.TargetPosition);
         }
 
         private void StepChasePlayer()

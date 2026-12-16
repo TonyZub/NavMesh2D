@@ -60,6 +60,11 @@ namespace PlatformNavigation2D.Samples.Adapters
         /// <inheritdoc />
         public bool IsExecutingTraversal => _isExecutingTraversal;
 
+        /// <summary>
+        /// Current unit outward surface normal tracked by this crawler (0 deg floor, 90 deg wall, 180 deg ceiling).
+        /// </summary>
+        public Vector2 CurrentNormal => _currentNormal;
+
         private void Awake()
         {
             _body = GetComponent<Rigidbody2D>();

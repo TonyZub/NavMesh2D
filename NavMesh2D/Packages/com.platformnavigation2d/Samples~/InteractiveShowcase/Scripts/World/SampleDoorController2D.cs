@@ -24,8 +24,14 @@ namespace PlatformNavigation2D.Samples.World
         [Tooltip("Optional physical collider disabled while the door is open so the player can walk through.")]
         [SerializeField] private Collider2D _doorCollider;
 
-        [Tooltip("Optional sprite renderer tinted to reflect closed vs open door state.")]
+        [Tooltip("Optional sprite renderer updated to reflect closed vs open door state.")]
         [SerializeField] private SpriteRenderer _doorRenderer;
+
+        [Tooltip("Optional sprite shown while the runic gate is closed (Env_Gate_Closed).")]
+        [SerializeField] private Sprite _closedSprite;
+
+        [Tooltip("Optional sprite shown while the runic gate is open (Env_Gate_Open).")]
+        [SerializeField] private Sprite _openSprite;
 
         [Tooltip("Initial closed state of the door when the scene starts.")]
         [SerializeField] private bool _startClosed = true;
@@ -47,21 +53,27 @@ namespace PlatformNavigation2D.Samples.World
         }
 
         /// <summary>
-        /// Binds door components and initial state for programmatic showcase setup.
+        /// Binds door components, optional closed/open sprites, and initial state for showcase setup.
         /// </summary>
         /// <param name="obstacle">Navigation obstacle component.</param>
         /// <param name="doorCollider">Optional physical collider.</param>
         /// <param name="doorRenderer">Optional door sprite renderer.</param>
         /// <param name="startClosed">Initial closed state.</param>
+        /// <param name="closedSprite">Optional runic closed-gate sprite.</param>
+        /// <param name="openSprite">Optional runic open-gate sprite.</param>
         public void Configure(
             NavigationObstacle2D obstacle,
             Collider2D doorCollider,
             SpriteRenderer doorRenderer,
-            bool startClosed = true)
+            bool startClosed = true,
+            Sprite closedSprite = null,
+            Sprite openSprite = null)
         {
             _obstacle = obstacle;
             _doorCollider = doorCollider;
             _doorRenderer = doorRenderer;
+            _closedSprite = closedSprite;
+            _openSprite = openSprite;
             _startClosed = startClosed;
             ApplyDoorState(startClosed);
         }
@@ -117,7 +129,16 @@ namespace PlatformNavigation2D.Samples.World
 
             if (_doorRenderer != null)
             {
-                _doorRenderer.color = closed ? ClosedColor : OpenColor;
+                Sprite targetSprite = closed ? _closedSprite : _openSprite;
+                if (targetSprite != null)
+                {
+                    _doorRenderer.sprite = targetSprite;
+                    _doorRenderer.color = Color.white;
+                }
+                else
+                {
+                    _doorRenderer.color = closed ? ClosedColor : OpenColor;
+                }
             }
         }
     }

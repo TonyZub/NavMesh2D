@@ -16,11 +16,11 @@ MonoBehaviour:
     _header:
       _formatVersion: 1
       _sourceInputHash:
-        _low: 8736018217495065377
-        _high: 1547559518896718654
+        _low: 7337618912172789476
+        _high: 12451470068716881719
       _contentHash:
-        _low: 12661647810424288651
-        _high: 7939603805148647196
+        _low: 11753431888202661238
+        _high: 14020976359414137944
       _gravityDirection: {x: 0, y: -1}
       _normalizationOptions:
         _vertexMergeEpsilon: 0.0001
@@ -35,77 +35,77 @@ MonoBehaviour:
       _worldBounds:
         serializedVersion: 2
         x: -1.8
-        y: -0.25
+        y: -0.3
         width: 3.6
-        height: 0.5
+        height: 0.6
       _isLocalSpace: 1
     _spans:
     - _id: 0
-      _sourceId: -120598
+      _sourceId: -169930
       _contourIndex: 0
       _segmentIndex: 0
-      _start: {x: -1.8, y: -0.25}
-      _end: {x: 1.8, y: -0.25}
+      _start: {x: -1.8, y: -0.3}
+      _end: {x: 1.8, y: -0.3}
       _outwardNormal: {x: 0, y: -1}
       _length: 3.6
       _bounds:
         serializedVersion: 2
         x: -1.8
-        y: -0.25
+        y: -0.3
         width: 3.6
         height: 0
       _areaId: 0
       _flags: 0
     - _id: 1
-      _sourceId: -120598
+      _sourceId: -169930
       _contourIndex: 0
       _segmentIndex: 1
-      _start: {x: 1.8, y: -0.25}
-      _end: {x: 1.8, y: 0.25}
+      _start: {x: 1.8, y: -0.3}
+      _end: {x: 1.8, y: 0.3}
       _outwardNormal: {x: 1, y: 0}
-      _length: 0.5
+      _length: 0.6
       _bounds:
         serializedVersion: 2
         x: 1.8
-        y: -0.25
+        y: -0.3
         width: 0
-        height: 0.5
+        height: 0.6
       _areaId: 0
       _flags: 0
     - _id: 2
-      _sourceId: -120598
+      _sourceId: -169930
       _contourIndex: 0
       _segmentIndex: 2
-      _start: {x: 1.8, y: 0.25}
-      _end: {x: -1.8, y: 0.25}
+      _start: {x: 1.8, y: 0.3}
+      _end: {x: -1.8, y: 0.3}
       _outwardNormal: {x: 0, y: 1}
       _length: 3.6
       _bounds:
         serializedVersion: 2
         x: -1.8
-        y: 0.25
+        y: 0.3
         width: 3.6
         height: 0
       _areaId: 0
       _flags: 0
     - _id: 3
-      _sourceId: -120598
+      _sourceId: -169930
       _contourIndex: 0
       _segmentIndex: 3
-      _start: {x: -1.8, y: 0.25}
-      _end: {x: -1.8, y: -0.25}
+      _start: {x: -1.8, y: 0.3}
+      _end: {x: -1.8, y: -0.3}
       _outwardNormal: {x: -1, y: 0}
-      _length: 0.5
+      _length: 0.6
       _bounds:
         serializedVersion: 2
         x: -1.8
-        y: -0.25
+        y: -0.3
         width: 0
-        height: 0.5
+        height: 0.6
       _areaId: 0
       _flags: 0
     _sources:
-    - _sourceId: -120598
+    - _sourceId: -169930
       _sourceName: MovingPlatform_DynamicIsland
       _kind: 1
       _areaId: 0
@@ -113,9 +113,9 @@ MonoBehaviour:
       _worldBounds:
         serializedVersion: 2
         x: -1.8
-        y: -0.25
+        y: -0.3
         width: 3.6
-        height: 0.5
+        height: 0.6
     _graphVariants:
     - _profileHash:
         _low: 16015344377036347132
@@ -124,9 +124,9 @@ MonoBehaviour:
       _worldBounds:
         serializedVersion: 2
         x: -1.81
-        y: 0.24
+        y: 0.29000002
         width: 3.62
-        height: 0.019999996
+        height: 0.01999998
       _hasNonMetricEdges: 0
       _subspans:
       - _id: 0
@@ -143,14 +143,14 @@ MonoBehaviour:
         _spanId: 2
         _subspanId: 0
         _parametricT: 0
-        _position: {x: 1.8, y: 0.25}
+        _position: {x: 1.8, y: 0.3}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 1
         _spanId: 2
         _subspanId: 0
         _parametricT: 1
-        _position: {x: -1.8, y: 0.25}
+        _position: {x: -1.8, y: 0.3}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       _nodeEdgeOffsets: 000000000100000002000000
@@ -181,9 +181,9 @@ MonoBehaviour:
         _bounds:
           serializedVersion: 2
           x: -1.81
-          y: 0.24
+          y: 0.29000002
           width: 3.62
-          height: 0.019999996
+          height: 0.01999998
         _cellSize: 1.7
         _columns: 3
         _rows: 1
@@ -197,9 +197,9 @@ MonoBehaviour:
       _worldBounds:
         serializedVersion: 2
         x: -1.81
-        y: 0.24
+        y: 0.29000002
         width: 3.62
-        height: 0.019999996
+        height: 0.01999998
       _hasNonMetricEdges: 0
       _subspans:
       - _id: 0
@@ -216,14 +216,14 @@ MonoBehaviour:
         _spanId: 2
         _subspanId: 0
         _parametricT: 0
-        _position: {x: 1.8, y: 0.25}
+        _position: {x: 1.8, y: 0.3}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 1
         _spanId: 2
         _subspanId: 0
         _parametricT: 1
-        _position: {x: -1.8, y: 0.25}
+        _position: {x: -1.8, y: 0.3}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       _nodeEdgeOffsets: 000000000100000002000000
@@ -254,9 +254,9 @@ MonoBehaviour:
         _bounds:
           serializedVersion: 2
           x: -1.81
-          y: 0.24
+          y: 0.29000002
           width: 3.62
-          height: 0.019999996
+          height: 0.01999998
         _cellSize: 1.6
         _columns: 3
         _rows: 1
@@ -270,9 +270,9 @@ MonoBehaviour:
       _worldBounds:
         serializedVersion: 2
         x: -1.81
-        y: 0.24
+        y: 0.29000002
         width: 3.62
-        height: 0.019999996
+        height: 0.01999998
       _hasNonMetricEdges: 0
       _subspans:
       - _id: 0
@@ -289,14 +289,14 @@ MonoBehaviour:
         _spanId: 2
         _subspanId: 0
         _parametricT: 0
-        _position: {x: 1.8, y: 0.25}
+        _position: {x: 1.8, y: 0.3}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 1
         _spanId: 2
         _subspanId: 0
         _parametricT: 1
-        _position: {x: -1.8, y: 0.25}
+        _position: {x: -1.8, y: 0.3}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       _nodeEdgeOffsets: 000000000100000002000000
@@ -327,9 +327,9 @@ MonoBehaviour:
         _bounds:
           serializedVersion: 2
           x: -1.81
-          y: 0.24
+          y: 0.29000002
           width: 3.62
-          height: 0.019999996
+          height: 0.01999998
         _cellSize: 3.6
         _columns: 2
         _rows: 1
@@ -343,9 +343,9 @@ MonoBehaviour:
       _worldBounds:
         serializedVersion: 2
         x: -1.81
-        y: -0.26
+        y: -0.31
         width: 3.62
-        height: 0.52
+        height: 0.62
       _hasNonMetricEdges: 0
       _subspans:
       - _id: 0
@@ -389,56 +389,56 @@ MonoBehaviour:
         _spanId: 0
         _subspanId: 0
         _parametricT: 0
-        _position: {x: -1.8, y: -0.25}
+        _position: {x: -1.8, y: -0.3}
         _outwardNormal: {x: 0, y: -1}
         _areaId: 0
       - _id: 1
         _spanId: 0
         _subspanId: 0
         _parametricT: 1
-        _position: {x: 1.8, y: -0.25}
+        _position: {x: 1.8, y: -0.3}
         _outwardNormal: {x: 0, y: -1}
         _areaId: 0
       - _id: 2
         _spanId: 1
         _subspanId: 1
         _parametricT: 0
-        _position: {x: 1.8, y: -0.25}
+        _position: {x: 1.8, y: -0.3}
         _outwardNormal: {x: 1, y: 0}
         _areaId: 0
       - _id: 3
         _spanId: 1
         _subspanId: 1
         _parametricT: 1
-        _position: {x: 1.8, y: 0.25}
+        _position: {x: 1.8, y: 0.3}
         _outwardNormal: {x: 1, y: 0}
         _areaId: 0
       - _id: 4
         _spanId: 2
         _subspanId: 2
         _parametricT: 0
-        _position: {x: 1.8, y: 0.25}
+        _position: {x: 1.8, y: 0.3}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 5
         _spanId: 2
         _subspanId: 2
         _parametricT: 1
-        _position: {x: -1.8, y: 0.25}
+        _position: {x: -1.8, y: 0.3}
         _outwardNormal: {x: 0, y: 1}
         _areaId: 0
       - _id: 6
         _spanId: 3
         _subspanId: 3
         _parametricT: 0
-        _position: {x: -1.8, y: 0.25}
+        _position: {x: -1.8, y: 0.3}
         _outwardNormal: {x: -1, y: 0}
         _areaId: 0
       - _id: 7
         _spanId: 3
         _subspanId: 3
         _parametricT: 1
-        _position: {x: -1.8, y: -0.25}
+        _position: {x: -1.8, y: -0.3}
         _outwardNormal: {x: -1, y: 0}
         _areaId: 0
       _nodeEdgeOffsets: 00000000020000000400000006000000080000000a0000000c0000000e00000010000000
@@ -501,7 +501,7 @@ MonoBehaviour:
       - _fromNodeId: 2
         _toNodeId: 3
         _spanId: 1
-        _baseDistance: 0.5
+        _baseDistance: 0.6
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -512,7 +512,7 @@ MonoBehaviour:
       - _fromNodeId: 3
         _toNodeId: 2
         _spanId: 1
-        _baseDistance: 0.5
+        _baseDistance: 0.6
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -589,7 +589,7 @@ MonoBehaviour:
       - _fromNodeId: 6
         _toNodeId: 7
         _spanId: 3
-        _baseDistance: 0.5
+        _baseDistance: 0.6
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -611,7 +611,7 @@ MonoBehaviour:
       - _fromNodeId: 7
         _toNodeId: 6
         _spanId: 3
-        _baseDistance: 0.5
+        _baseDistance: 0.6
         _costMultiplier: 1
         _kind: 0
         _capabilityMask: 0
@@ -623,9 +623,9 @@ MonoBehaviour:
         _bounds:
           serializedVersion: 2
           x: -1.81
-          y: -0.26
+          y: -0.31
           width: 3.62
-          height: 0.52
+          height: 0.62
         _cellSize: 1.4
         _columns: 3
         _rows: 1

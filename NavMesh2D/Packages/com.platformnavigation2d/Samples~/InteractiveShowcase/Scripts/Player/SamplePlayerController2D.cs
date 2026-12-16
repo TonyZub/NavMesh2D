@@ -9,6 +9,7 @@ using UnityEngine.InputSystem;
 using PlatformNavigation2D.Unity.Components;
 using PlatformNavigation2D.Samples.AI;
 using PlatformNavigation2D.Samples.UI;
+using PlatformNavigation2D.Samples.Visuals;
 using PlatformNavigation2D.Samples.World;
 
 namespace PlatformNavigation2D.Samples.Player
@@ -22,7 +23,8 @@ namespace PlatformNavigation2D.Samples.Player
     public sealed class SamplePlayerController2D : MonoBehaviour
     {
         private const float GroundCheckRadius = 0.16f;
-        private const float GroundProbeOffsetY = -0.45f;
+        private const float GroundProbeOffsetY = -0.05f;
+        private const float LadderCenterAlignSpeed = 8.0f;
 
         [Header("Locomotion")]
         [Tooltip("Horizontal run speed in world units per second.")]
@@ -32,6 +34,10 @@ namespace PlatformNavigation2D.Samples.Player
         [Tooltip("Upward jump impulse velocity in world units per second.")]
         [Min(1f)]
         [SerializeField] private float _jumpVelocity = 11.5f;
+
+        [Tooltip("Vertical climbing speed on SampleLadder2D in world units per second.")]
+        [Min(0.5f)]
+        [SerializeField] private float _ladderClimbSpeed = 4.0f;
 
         [Tooltip("Extra downward speed applied while holding Down in mid-air.")]
         [Min(0f)]
@@ -47,22 +53,42 @@ namespace PlatformNavigation2D.Samples.Player
         [Tooltip("Optional dynamic door toggled with the F key to demonstrate 0 B GC NavigationObstacle2D.")]
         [SerializeField] private SampleDoorController2D _doorController;
 
-        [Tooltip("Optional NPC brains switched between Patrol and Chase with the Tab key.")]
+        [Tooltip("Optional showcase camera toggled between Overview and FollowPlayer with the C key.")]
+        [SerializeField] private SampleShowcaseCamera2D _showcaseCamera;
+
+        [Tooltip("Optional Click-to-Move target beacon activated when cycling to MoveToBeacon mode.")]
+        [SerializeField] private SampleTargetBeacon2D _targetBeacon;
+
+        [Tooltip("Optional NPC brains cycled across Patrol, ChasePlayer, and MoveToBeacon with Tab.")]
         [SerializeField] private SampleNpcBrain2D[] _npcBrains = System.Array.Empty<SampleNpcBrain2D>();
 
         [Tooltip("Optional runtime path visualizer toggled with the V key.")]
         [SerializeField] private SampleRuntimePathVisualizer2D _pathVisualizer;
 
         private Rigidbody2D _body;
+        private float _defaultGravityScale = 2.6f;
         private float _horizontalInput;
+        private float _verticalInput;
         private bool _jumpQueued;
         private bool _holdingDown;
         private bool _isGrounded;
+        private bool _isClimbingLadder;
+        private SampleLadder2D _overlappingLadder;
 
         /// <summary>
         /// Returns <c>true</c> while the player is standing on a ground collider.
         /// </summary>
         public bool IsGrounded => _isGrounded;
+
+        /// <summary>
+        /// Returns <c>true</c> while the player is actively climbing a <see cref="SampleLadder2D"/>.
+        /// </summary>
+        public bool IsClimbingLadder => _isClimbingLadder;
+
+        /// <summary>
+        /// Current linear velocity of the player physics body.
+        /// </summary>
+        public Vector2 CurrentVelocity => _body != null ? _body.linearVelocity : Vector2.zero;
 
         /// <summary>
         /// Optional <see cref="NavigationLink2D"/> toggled by the player during the showcase.
@@ -85,6 +111,10 @@ namespace PlatformNavigation2D.Samples.Player
         private void Awake()
         {
             _body = GetComponent<Rigidbody2D>();
+            if (_body != null)
+            {
+                _defaultGravityScale = _body.gravityScale > 0f ? _body.gravityScale : 2.6f;
+            }
         }
 
         private void Update()
@@ -96,27 +126,59 @@ namespace PlatformNavigation2D.Samples.Player
         private void FixedUpdate()
         {
             UpdateGroundState();
+            UpdateLadderState(Time.fixedDeltaTime);
+            if (_isClimbingLadder)
+            {
+                ApplyLadderMotion(Time.fixedDeltaTime);
+                return;
+            }
+
             ApplyHorizontalMotion();
             ApplyVerticalMotion(Time.fixedDeltaTime);
+        }
+
+        private void OnTriggerEnter2D(Collider2D other)
+        {
+            if (other != null && other.TryGetComponent(out SampleLadder2D ladder))
+            {
+                _overlappingLadder = ladder;
+            }
+        }
+
+        private void OnTriggerExit2D(Collider2D other)
+        {
+            if (other != null
+                && other.TryGetComponent(out SampleLadder2D ladder)
+                && ReferenceEquals(_overlappingLadder, ladder))
+            {
+                _overlappingLadder = null;
+                ExitLadderMode();
+            }
         }
 
         /// <summary>
         /// Assigns showcase scene references for hotkey interactions.
         /// </summary>
         /// <param name="toggleableLink">Off-mesh link toggled via the E key.</param>
-        /// <param name="npcBrains">NPC brains toggled between Patrol and Chase via Tab.</param>
+        /// <param name="npcBrains">NPC brains cycled via Tab.</param>
         /// <param name="pathVisualizer">Runtime path overlay toggled via V.</param>
         /// <param name="doorController">Optional dynamic door toggled via F.</param>
+        /// <param name="showcaseCamera">Optional camera toggled via C.</param>
+        /// <param name="targetBeacon">Optional Click-to-Move target beacon.</param>
         public void ConfigureShowcaseBindings(
             NavigationLink2D toggleableLink,
             SampleNpcBrain2D[] npcBrains,
             SampleRuntimePathVisualizer2D pathVisualizer,
-            SampleDoorController2D doorController = null)
+            SampleDoorController2D doorController = null,
+            SampleShowcaseCamera2D showcaseCamera = null,
+            SampleTargetBeacon2D targetBeacon = null)
         {
             _toggleableLink = toggleableLink;
             _npcBrains = npcBrains ?? System.Array.Empty<SampleNpcBrain2D>();
             _pathVisualizer = pathVisualizer;
             _doorController = doorController;
+            _showcaseCamera = showcaseCamera;
+            _targetBeacon = targetBeacon;
         }
 
         /// <summary>
@@ -142,7 +204,18 @@ namespace PlatformNavigation2D.Samples.Player
         }
 
         /// <summary>
-        /// Cycles all bound showcase NPCs between Patrol and ChasePlayer modes.
+        /// Toggles the showcase camera between FullArena overview and FollowPlayer modes.
+        /// </summary>
+        public void ToggleCameraMode()
+        {
+            if (_showcaseCamera != null)
+            {
+                _showcaseCamera.ToggleMode();
+            }
+        }
+
+        /// <summary>
+        /// Cycles all bound showcase NPCs across Patrol, ChasePlayer, and MoveToBeacon modes.
         /// </summary>
         public void ToggleNpcBehaviorMode()
         {
@@ -151,9 +224,19 @@ namespace PlatformNavigation2D.Samples.Player
                 return;
             }
 
-            SampleNpcMode nextMode = _npcBrains[0] != null && _npcBrains[0].Mode == SampleNpcMode.ChasePlayer
-                ? SampleNpcMode.Patrol
-                : SampleNpcMode.ChasePlayer;
+            SampleNpcMode current = _npcBrains[0] != null ? _npcBrains[0].Mode : SampleNpcMode.Patrol;
+            SampleNpcMode nextMode = current == SampleNpcMode.Patrol
+                ? SampleNpcMode.ChasePlayer
+                : (current == SampleNpcMode.ChasePlayer ? SampleNpcMode.MoveToBeacon : SampleNpcMode.Patrol);
+
+            if (nextMode == SampleNpcMode.MoveToBeacon)
+            {
+                _targetBeacon?.EnsureVisibleForBeaconMode();
+            }
+            else
+            {
+                _targetBeacon?.HideBeacon();
+            }
 
             for (int i = 0; i < _npcBrains.Length; i++)
             {
@@ -167,7 +250,8 @@ namespace PlatformNavigation2D.Samples.Player
         private void ReadMovementInput()
         {
             _horizontalInput = ReadHorizontalAxis();
-            _holdingDown = ReadDownHeld();
+            _verticalInput = ReadVerticalAxis();
+            _holdingDown = _verticalInput < -0.5f;
 
             if (ReadJumpPressed())
             {
@@ -187,6 +271,11 @@ namespace PlatformNavigation2D.Samples.Player
                 ToggleDoor();
             }
 
+            if (ReadToggleCameraPressed())
+            {
+                ToggleCameraMode();
+            }
+
             if (ReadToggleModePressed())
             {
                 ToggleNpcBehaviorMode();
@@ -196,6 +285,82 @@ namespace PlatformNavigation2D.Samples.Player
             {
                 _pathVisualizer.IsVisible = !_pathVisualizer.IsVisible;
             }
+        }
+
+        private void UpdateLadderState(float fixedDeltaTime)
+        {
+            if (_overlappingLadder == null)
+            {
+                ExitLadderMode();
+                return;
+            }
+
+            if (!_isClimbingLadder && Mathf.Abs(_verticalInput) > 0.25f)
+            {
+                EnterLadderMode();
+            }
+
+            if (!_isClimbingLadder)
+            {
+                return;
+            }
+
+            if (_jumpQueued)
+            {
+                ExitLadderMode();
+                Vector2 jumpVel = _body.linearVelocity;
+                jumpVel.y = _jumpVelocity * 0.85f;
+                _body.linearVelocity = jumpVel;
+                _jumpQueued = false;
+                return;
+            }
+
+            float playerY = transform.position.y;
+            if ((playerY > _overlappingLadder.TopY + 0.15f && _verticalInput > 0f)
+                || (playerY <= _overlappingLadder.BottomY + 0.05f && _verticalInput < 0f && _isGrounded))
+            {
+                ExitLadderMode();
+            }
+        }
+
+        private void EnterLadderMode()
+        {
+            _isClimbingLadder = true;
+            if (_body != null)
+            {
+                _body.gravityScale = 0f;
+                _body.linearVelocity = Vector2.zero;
+            }
+        }
+
+        private void ExitLadderMode()
+        {
+            if (!_isClimbingLadder)
+            {
+                return;
+            }
+
+            _isClimbingLadder = false;
+            if (_body != null)
+            {
+                _body.gravityScale = _defaultGravityScale;
+            }
+        }
+
+        private void ApplyLadderMotion(float fixedDeltaTime)
+        {
+            if (_body == null || _overlappingLadder == null)
+            {
+                return;
+            }
+
+            float alignX = (_overlappingLadder.CenterX - transform.position.x) * LadderCenterAlignSpeed;
+            float horizontalVel = Mathf.Abs(_horizontalInput) > 0.1f
+                ? _horizontalInput * (_moveSpeed * 0.45f)
+                : alignX;
+
+            _body.linearVelocity = new Vector2(horizontalVel, _verticalInput * _ladderClimbSpeed);
+            _jumpQueued = false;
         }
 
         private void UpdateGroundState()
@@ -248,26 +413,30 @@ namespace PlatformNavigation2D.Samples.Player
 #endif
         }
 
+        private static float ReadVerticalAxis()
+        {
+#if ENABLE_INPUT_SYSTEM
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null)
+            {
+                return 0f;
+            }
+
+            float up = (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) ? 1f : 0f;
+            float down = (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) ? -1f : 0f;
+            return up + down;
+#else
+            return Input.GetAxisRaw("Vertical");
+#endif
+        }
+
         private static bool ReadJumpPressed()
         {
 #if ENABLE_INPUT_SYSTEM
             Keyboard keyboard = Keyboard.current;
-            return keyboard != null
-                && (keyboard.spaceKey.wasPressedThisFrame
-                    || keyboard.wKey.wasPressedThisFrame
-                    || keyboard.upArrowKey.wasPressedThisFrame);
+            return keyboard != null && keyboard.spaceKey.wasPressedThisFrame;
 #else
-            return Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
-#endif
-        }
-
-        private static bool ReadDownHeld()
-        {
-#if ENABLE_INPUT_SYSTEM
-            Keyboard keyboard = Keyboard.current;
-            return keyboard != null && (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed);
-#else
-            return Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
+            return Input.GetKeyDown(KeyCode.Space);
 #endif
         }
 
@@ -288,6 +457,16 @@ namespace PlatformNavigation2D.Samples.Player
             return keyboard != null && keyboard.fKey.wasPressedThisFrame;
 #else
             return Input.GetKeyDown(KeyCode.F);
+#endif
+        }
+
+        private static bool ReadToggleCameraPressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            Keyboard keyboard = Keyboard.current;
+            return keyboard != null && keyboard.cKey.wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(KeyCode.C);
 #endif
         }
 
