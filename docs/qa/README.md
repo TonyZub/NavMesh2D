@@ -1,0 +1,30 @@
+# QA & Verification — Platform Navigation 2D
+
+Документация по тестированию, инвариантам качества и бенчмаркингу UPM-пакета `com.platformnavigation2d`.
+
+## Документы
+
+- [BenchmarkMethodology.md](BenchmarkMethodology.md) — регламент замеров производительности и памяти для вех **M0–M5** (warmup, `median`/`p95`/`p99`, `GC bytes`, условия среды).
+- Связанные спецификации:
+  - [PlatformNavigation2D_Development_Plan.md](../PlatformNavigation2D_Development_Plan.md) (разд. 10, 13, 14, 16)
+  - [CodingStandards.md](../architecture/CodingStandards.md) (разд. 9 — стандарты тестов и бенчмарков)
+  - [AssemblyLayout.md](../architecture/AssemblyLayout.md) (разд. 4.4–4.5 — тестовые `.asmdef`)
+  - [ADR-001](../adr/ADR-001-coordinate-spaces.md), [ADR-002](../adr/ADR-002-surface-graph-and-spans.md), [ADR-003](../adr/ADR-003-agent-orientation-and-gravity.md)
+
+## Тестовые сборки пакета
+
+| Сборка | Путь | Назначение |
+|---|---|---|
+| `PlatformNavigation2D.Tests.EditMode` | `NavMesh2D/Packages/com.platformnavigation2d/Tests/EditMode/` | Быстрые детерминированные тесты без запуска PlayMode: границы слоёв, нормализация геометрии, инварианты графа, A* vs Dijkstra-оракул, fuzz/property-based тесты, валидация Editor. |
+| `PlatformNavigation2D.Tests.PlayMode` | `NavMesh2D/Packages/com.platformnavigation2d/Tests/PlayMode/` | Runtime-сценарии в Unity: lifecycle компонентов, агенты с/без `Rigidbody2D`, traversal state machine, отмена mid-jump, динамические платформы и additive scenes. |
+
+## Запуск тестов в Unity 6
+
+- **Внутри репозитория разработки:** пакет встроен в `NavMesh2D/Packages/com.platformnavigation2d/` (embedded package), поэтому Unity Test Framework (`1.6.0`) автоматически обнаруживает сборки `PlatformNavigation2D.Tests.EditMode` и `PlatformNavigation2D.Tests.PlayMode` без изменений `Packages/manifest.json`.
+- **Во внешнем проекте-потребителе:** для включения пакетных тестов в Test Runner добавить в `Packages/manifest.json` проекта:
+  ```json
+  "testables": [
+    "com.platformnavigation2d"
+  ]
+  ```
+- **Критерий приёмки QA:** любой тестовый прогон считается подтверждённым только после фактического выполнения в Unity (`Test Runner` / `unityEditorMCP`) с проверкой `read_console` (`0 errors`, `0 warnings`).
