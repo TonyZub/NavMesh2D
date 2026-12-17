@@ -194,7 +194,7 @@ MonoBehaviour:
   _areaMask: -1
   _maxProjectionDistance: 5
   _allowPartialPath: 0
-  _minRepathIntervalSeconds: 0.15
+  _minRepathIntervalSeconds: 0.25
   _destinationChangeThreshold: 0.25
   _deferRepathDuringTraversal: 1
   _pathPriority: 1

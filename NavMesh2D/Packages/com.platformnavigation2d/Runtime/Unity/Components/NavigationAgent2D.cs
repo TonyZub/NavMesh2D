@@ -586,12 +586,24 @@ namespace PlatformNavigation2D.Unity.Components
                 return;
             }
 
-            PathInvalidated?.Invoke(this);
+            if (hasUsablePath)
+            {
+                PathInvalidated?.Invoke(this);
 
+                if (_repathScheduler.HasDestination)
+                {
+                    _hasPendingForceFlag = true;
+                    _repathScheduler.ForceRepath();
+                }
+
+                return;
+            }
+
+            // Waiting for unblock without an active path: do not raise PathInvalidated,
+            // and debounce rapid topology changes (such as moving platforms) via MinRepathIntervalSeconds.
             if (_repathScheduler.HasDestination)
             {
-                _hasPendingForceFlag = true;
-                _repathScheduler.ForceRepath();
+                _repathScheduler.RequestDebouncedRepath();
             }
         }
 
