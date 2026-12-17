@@ -12,8 +12,10 @@
 
 ---
 
-## Очередь задач Спринта 8 (`#54–#57`)
-- **#54 `[core]`** — Исправить обход `MinRepathIntervalSeconds` при `hasValidPath == false` в `RepathScheduler.ShouldRepathNow`.
-- **#55 `[editor]`** — Закэшировать `IsBakeStale` и строки UI во вкладке `Surfaces & Baking` окна `Navigation2DWindow` (исключить пересчёт `ComputeCurrentSourceHash` и аллокации строк на каждый `OnGUI`).
-- **#56 `[unity]`** — Синхронизировать `SampleShowcaseCamera2D` (`Mathf.Min(Time.deltaTime, 0.05f)`), настроить `vSyncCount = 1` и полное качество текстур в `QualitySettings.asset`, перевести спрайты `InteractiveShowcase` и префабов с `Sprite-Lit-Default` на Unlit (+ синхронизировать `Samples~`).
-- **#57 `[qa]`** — Юнит-тесты дебаунса `RepathScheduler` для `Unreachable`/`InvalidGoal`, повторный замер `Before / After` в живом PlayMode Unity 6 (`Showcase_FPS_Drops_Investigation.md`) и полный прогон всех EditMode/PlayMode тестов.
+## Очередь задач Спринта 8 (`#54–#59`) — ЗАВЕРШЕН (`134/134` тестов зелёные)
+- [x] **#54 `[core]` (`Done`, `adbdbf6`)** — Исправить обход `MinRepathIntervalSeconds` при `hasValidPath == false` в `RepathScheduler.ShouldRepathNow`.
+- [x] **#55 `[editor]` (`Done`, `281351a`)** — Закэшировать `IsBakeStale` и строки UI во вкладке `Surfaces & Baking` окна `Navigation2DWindow` (`0.137 µs/call`, `0 B GC`).
+- [x] **#56 `[unity]` (`Done`, `8a6b98f`)** — Синхронизировать `SampleShowcaseCamera2D` (`Mathf.Min(Time.deltaTime, 0.05f)`), настроить `vSyncCount = 1` и пресет `High` (`globalTextureMipmapLimit = 0`) в `QualitySettings.asset`, перевести все `45` спрайтов сцены и `8` спрайтов префабов на Unlit `Sprites-Default` (`-48%` батчей, `-43%` GC/кадр, `0` спайков `GC.Collect`).
+- [x] **#58 `[core]` (`Done`, `d013d3c`)** — Добавить `RepathScheduler.RequestDebouncedRepath()` для дебаунснутых проверок разблокировки без сброса при стационарном `SetDestination`.
+- [x] **#59 `[unity]` (`Done`, `9c5297b`)** — Перевести ветку `waitingForUnblock` в `NavigationAgent2D.CheckGraphInvalidation` с `ForceRepath()` на `RequestDebouncedRepath()` без ложного `PathInvalidated` и выровнять `_minRepathIntervalSeconds = 0.25` у NPC витрины.
+- [x] **#57 `[qa]` (`Done`, `e1d4a4b`)** — 4 регрессионных автотеста + живой замер `Before / After` в PlayMode Unity 6 (`305–370 → 35–40` A\* за `2.5 с`, макс. кадр `11.08 → 2.05 мс`, `134/134` PASS). Отчёт: [Showcase_FPS_Drops_Investigation.md](file:///C:/Unity/Projects/NavMesh2D/NavMesh2D/docs/qa/Showcase_FPS_Drops_Investigation.md).
