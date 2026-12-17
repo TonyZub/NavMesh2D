@@ -16,6 +16,7 @@ namespace PlatformNavigation2D.Core.Traversal
         private bool _hasDestination;
         private bool _hasLastPlanned;
         private bool _hasPendingRepath;
+        private bool _hasDebouncedTrigger;
         private bool _isForced;
         private Vector2 _requestedDestination;
         private Vector2 _lastPlannedDestination;
@@ -100,11 +101,27 @@ namespace PlatformNavigation2D.Core.Traversal
                 _hasPendingRepath = true;
                 _consecutiveFailureCount = 0;
             }
-            else if (!_isForced)
+            else if (!_isForced && !_hasDebouncedTrigger)
             {
                 // Destination moved back within threshold of the already-planned path; drop stale pending repath.
                 _hasPendingRepath = false;
             }
+        }
+
+        /// <summary>
+        /// Schedules a repath on the next eligible tick permitted by <see cref="RepathPolicy.MinRepathIntervalSeconds"/>
+        /// without bypassing debounce or clearing failure cooldowns, preserving the pending trigger even when
+        /// <see cref="RequestDestination"/> is subsequently called with the same destination.
+        /// </summary>
+        public void RequestDebouncedRepath()
+        {
+            if (!_hasDestination)
+            {
+                return;
+            }
+
+            _hasPendingRepath = true;
+            _hasDebouncedTrigger = true;
         }
 
         /// <summary>
@@ -158,6 +175,7 @@ namespace PlatformNavigation2D.Core.Traversal
             _lastPlannedDestination = plannedDestination;
             _hasLastPlanned = true;
             _hasPendingRepath = false;
+            _hasDebouncedTrigger = false;
             _isForced = false;
             _timeSinceLastRepath = 0f;
 
@@ -175,6 +193,7 @@ namespace PlatformNavigation2D.Core.Traversal
             _hasDestination = false;
             _hasLastPlanned = false;
             _hasPendingRepath = false;
+            _hasDebouncedTrigger = false;
             _isForced = false;
             _requestedDestination = Vector2.zero;
             _lastPlannedDestination = Vector2.zero;
@@ -241,6 +260,7 @@ namespace PlatformNavigation2D.Core.Traversal
             }
 
             _hasPendingRepath = false;
+            _hasDebouncedTrigger = false;
             _isForced = false;
             _timeSinceLastRepath = 0f;
             targetDestination = _requestedDestination;
