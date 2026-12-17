@@ -10,6 +10,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using PlatformNavigation2D.Core.Geometry;
 using PlatformNavigation2D.Core.Graph;
+using PlatformNavigation2D.Core.Profiles;
 using PlatformNavigation2D.Core.Search;
 using PlatformNavigation2D.Core.Serialization;
 using PlatformNavigation2D.Editor.Baking;
@@ -57,6 +58,9 @@ namespace PlatformNavigation2D.Editor.Windows
         private const double PlayModeRepaintIntervalSeconds = 0.15;
         private const float BytesPerKilobyte = 1024f;
 
+        private static readonly string HeaderTitleLabel =
+            "Platform Navigation 2D  v" + NavigationEditorInfo.PackageVersion;
+
         private static readonly string[] TabLabels = new string[]
         {
             "Surfaces & Baking",
@@ -83,6 +87,14 @@ namespace PlatformNavigation2D.Editor.Windows
             new List<NavigationWindowDiagnosticEntry>(32);
         private readonly List<GeometryDiagnostic> _geometryDiagnosticScratch = new List<GeometryDiagnostic>(16);
         private readonly List<NavigationSurface2D> _batchSurfaceScratch = new List<NavigationSurface2D>(16);
+        private readonly Dictionary<int, SurfaceRowCacheEntry> _surfaceRowCache =
+            new Dictionary<int, SurfaceRowCacheEntry>(16);
+        private readonly Dictionary<int, AgentTypeRowCacheEntry> _agentTypeRowCache =
+            new Dictionary<int, AgentTypeRowCacheEntry>(16);
+        private readonly Dictionary<int, SettingsRowCacheEntry> _settingsRowCache =
+            new Dictionary<int, SettingsRowCacheEntry>(4);
+        private readonly Dictionary<int, string> _areaCatalogNameCache =
+            new Dictionary<int, string>(4);
 
         private int _selectedTab;
         private Vector2 _scrollPosition;
@@ -93,6 +105,9 @@ namespace PlatformNavigation2D.Editor.Windows
         private int _diagnosticWarnings;
         private int _diagnosticInfos;
         private double _nextPlayModeRepaintTime;
+        private string _projectAssetsSummaryLabel = string.Empty;
+        private string _diagnosticsSummaryLabel = string.Empty;
+        private TelemetryDisplayCache _telemetryCache;
 
         /// <summary>
         /// Active tab index in <c>[TabSurfaces, TabDebugAndTelemetry]</c>.
@@ -160,6 +175,7 @@ namespace PlatformNavigation2D.Editor.Windows
             EditorApplication.hierarchyChanged += HandleSceneChanged;
             EditorSceneManager.sceneOpened += HandleSceneOpened;
             EditorSceneManager.sceneClosed += HandleSceneClosed;
+            EditorApplication.playModeStateChanged += HandlePlayModeStateChanged;
             Undo.undoRedoPerformed += HandleSceneChanged;
             EditorApplication.update += HandleEditorUpdate;
 
@@ -171,6 +187,7 @@ namespace PlatformNavigation2D.Editor.Windows
             EditorApplication.hierarchyChanged -= HandleSceneChanged;
             EditorSceneManager.sceneOpened -= HandleSceneOpened;
             EditorSceneManager.sceneClosed -= HandleSceneClosed;
+            EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
             Undo.undoRedoPerformed -= HandleSceneChanged;
             EditorApplication.update -= HandleEditorUpdate;
         }
@@ -209,6 +226,9 @@ namespace PlatformNavigation2D.Editor.Windows
         {
             _isSceneCacheDirty = true;
             _isProjectAssetCacheDirty = true;
+            InvalidateSurfaceRowCache();
+            InvalidateProjectRowCaches();
+            InvalidateTelemetryCache();
             EnsureSceneCacheUpToDate();
             EnsureProjectAssetCacheUpToDate();
             Repaint();
@@ -221,6 +241,7 @@ namespace PlatformNavigation2D.Editor.Windows
         public int RunSceneDiagnostics()
         {
             EnsureSceneCacheUpToDate();
+            InvalidateSurfaceRowCache();
             _diagnostics.Clear();
             _diagnosticErrors = 0;
             _diagnosticWarnings = 0;
@@ -231,6 +252,10 @@ namespace PlatformNavigation2D.Editor.Windows
             ValidateSceneLinks();
             ValidateSceneObstacles();
 
+            _diagnosticsSummaryLabel =
+                "Summary — Errors: " + _diagnosticErrors
+                + "  |  Warnings: " + _diagnosticWarnings
+                + "  |  Info: " + _diagnosticInfos;
             _hasRunDiagnostics = true;
             Repaint();
             return _diagnostics.Count;
@@ -240,9 +265,7 @@ namespace PlatformNavigation2D.Editor.Windows
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                GUILayout.Label(
-                    "Platform Navigation 2D  v" + NavigationEditorInfo.PackageVersion,
-                    EditorStyles.miniBoldLabel);
+                GUILayout.Label(HeaderTitleLabel, EditorStyles.miniBoldLabel);
                 GUILayout.FlexibleSpace();
 
                 if (GUILayout.Button("Refresh", EditorStyles.toolbarButton, GUILayout.Width(60f)))
@@ -308,17 +331,13 @@ namespace PlatformNavigation2D.Editor.Windows
 
         private void DrawSurfaceRow(NavigationSurface2D surface)
         {
-            string mobilityTag = surface.IsDynamicIsland ? "DynamicIsland" : "Static";
-            string statusTag = ResolveSurfaceStatusLabel(surface);
-            NavigationBakeAsset2D asset = surface.BakedAsset;
-            int bakedSpans = asset != null && asset.HasData ? asset.SpanCount : 0;
-            int variants = asset != null && asset.HasData ? asset.Data.GraphVariants.Count : 0;
+            SurfaceRowCacheEntry cachedRow = GetOrBuildSurfaceRowCache(surface);
 
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    EditorGUILayout.LabelField(surface.name + "  [" + mobilityTag + "]", EditorStyles.boldLabel);
+                    EditorGUILayout.LabelField(cachedRow.TitleLabel, EditorStyles.boldLabel);
 
                     if (GUILayout.Button("Select", EditorStyles.miniButtonLeft, GUILayout.Width(SmallButtonWidth)))
                     {
@@ -334,15 +353,12 @@ namespace PlatformNavigation2D.Editor.Windows
                     if (GUILayout.Button("Bake", EditorStyles.miniButtonRight, GUILayout.Width(SmallButtonWidth)))
                     {
                         NavigationSurfaceBakeUtility.Bake(surface);
+                        InvalidateSurfaceRowCache();
                         Repaint();
                     }
                 }
 
-                EditorGUILayout.LabelField(
-                    "Status: " + statusTag
-                    + "  |  Baked Spans: " + bakedSpans
-                    + "  |  Variants: " + variants,
-                    EditorStyles.miniLabel);
+                EditorGUILayout.LabelField(cachedRow.StatusLabel, EditorStyles.miniLabel);
             }
         }
 
@@ -352,11 +368,7 @@ namespace PlatformNavigation2D.Editor.Windows
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.LabelField(
-                    "Project Assets (Agent Types: " + _projectAgentTypes.Count
-                    + ", Catalogs: " + _projectAreaCatalogs.Count
-                    + ", Settings: " + _projectSettings.Count + ")",
-                    EditorStyles.miniBoldLabel);
+                EditorGUILayout.LabelField(_projectAssetsSummaryLabel, EditorStyles.miniBoldLabel);
 
                 if (GUILayout.Button("Refresh Assets", EditorStyles.miniButton, GUILayout.Width(100f)))
                 {
@@ -390,14 +402,12 @@ namespace PlatformNavigation2D.Editor.Windows
                     continue;
                 }
 
-                bool isPreviewActive = ReferenceEquals(SurfaceDebugSettings.ActiveAgentType, agentType);
+                AgentTypeRowCacheEntry cachedRow = GetOrBuildAgentTypeRowCache(agentType);
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
                     using (new EditorGUILayout.HorizontalScope())
                     {
-                        EditorGUILayout.LabelField(
-                            agentType.name + (isPreviewActive ? "  (Active Gizmo Profile)" : string.Empty),
-                            EditorStyles.boldLabel);
+                        EditorGUILayout.LabelField(cachedRow.TitleLabel, EditorStyles.boldLabel);
 
                         if (GUILayout.Button("Select", EditorStyles.miniButtonLeft, GUILayout.Width(SmallButtonWidth)))
                         {
@@ -411,13 +421,7 @@ namespace PlatformNavigation2D.Editor.Windows
                         }
                     }
 
-                    EditorGUILayout.LabelField(
-                        "R: " + agentType.Radius.ToString("0.00", CultureInfo.InvariantCulture)
-                        + "  |  H: " + agentType.Height.ToString("0.00", CultureInfo.InvariantCulture)
-                        + "  |  Mode: " + agentType.OrientationMode
-                        + "  |  Slope: " + agentType.MaxGroundSlopeDegrees.ToString("0.#", CultureInfo.InvariantCulture) + "\u00B0"
-                        + "  |  Step: " + agentType.MaxStepHeight.ToString("0.00", CultureInfo.InvariantCulture),
-                        EditorStyles.miniLabel);
+                    EditorGUILayout.LabelField(cachedRow.DetailsLabel, EditorStyles.miniLabel);
                 }
             }
         }
@@ -439,9 +443,10 @@ namespace PlatformNavigation2D.Editor.Windows
                     continue;
                 }
 
+                string catalogName = GetOrCacheAreaCatalogName(catalog);
                 using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
                 {
-                    EditorGUILayout.LabelField(catalog.name, EditorStyles.miniBoldLabel);
+                    EditorGUILayout.LabelField(catalogName, EditorStyles.miniBoldLabel);
                     if (GUILayout.Button("Select", EditorStyles.miniButton, GUILayout.Width(SmallButtonWidth)))
                     {
                         Selection.activeObject = catalog;
@@ -468,13 +473,10 @@ namespace PlatformNavigation2D.Editor.Windows
                     continue;
                 }
 
+                SettingsRowCacheEntry cachedRow = GetOrBuildSettingsRowCache(settings);
                 using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
                 {
-                    EditorGUILayout.LabelField(
-                        settings.name + "  (" + settings.ExecutionMode
-                        + ", MaxReq:" + settings.MaxPathRequestsPerFrame
-                        + ", Budget:" + settings.MaxPathBudgetMillisecondsPerFrame.ToString("0.0", CultureInfo.InvariantCulture) + "ms)",
-                        EditorStyles.miniLabel);
+                    EditorGUILayout.LabelField(cachedRow.DisplayLabel, EditorStyles.miniLabel);
 
                     if (GUILayout.Button("Select", EditorStyles.miniButton, GUILayout.Width(SmallButtonWidth)))
                     {
@@ -504,11 +506,7 @@ namespace PlatformNavigation2D.Editor.Windows
                 return;
             }
 
-            EditorGUILayout.LabelField(
-                "Summary — Errors: " + _diagnosticErrors
-                + "  |  Warnings: " + _diagnosticWarnings
-                + "  |  Info: " + _diagnosticInfos,
-                EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(_diagnosticsSummaryLabel, EditorStyles.boldLabel);
 
             if (_diagnostics.Count == 0)
             {
@@ -526,8 +524,7 @@ namespace PlatformNavigation2D.Editor.Windows
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
             {
-                string tag = "[" + entry.Severity + "] " + entry.Category + ": ";
-                EditorGUILayout.LabelField(tag + entry.Message, EditorStyles.wordWrappedMiniLabel);
+                EditorGUILayout.LabelField(entry.FormattedLabel, EditorStyles.wordWrappedMiniLabel);
 
                 if (entry.ContextObject != null
                     && GUILayout.Button("Select", EditorStyles.miniButtonLeft, GUILayout.Width(SmallButtonWidth)))
@@ -636,7 +633,7 @@ namespace PlatformNavigation2D.Editor.Windows
             }
         }
 
-        private static void DrawLiveTelemetrySection()
+        private void DrawLiveTelemetrySection()
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
@@ -652,48 +649,26 @@ namespace PlatformNavigation2D.Editor.Windows
                 }
 
                 NavigationWorldTelemetrySnapshot snapshot = world.CaptureTelemetrySnapshot();
-                PathSchedulerTelemetry sched = snapshot.Scheduler;
-                float memoryKb = snapshot.EstimatedMemoryBytes / BytesPerKilobyte;
+                UpdateTelemetryCacheIfNeeded(world, snapshot);
 
-                EditorGUILayout.LabelField("World Object", world.name);
-                EditorGUILayout.LabelField("Execution Mode", snapshot.ExecutionMode.ToString());
-                EditorGUILayout.LabelField(
-                    "Active Agents",
-                    snapshot.ActiveAgents.ToString(CultureInfo.InvariantCulture));
-                EditorGUILayout.LabelField(
-                    "Islands / Bridges",
-                    "Islands: " + snapshot.ActiveIslands + "/" + snapshot.Islands
-                    + "  |  Bridges: " + snapshot.Bridges
-                    + "  |  Profile Worlds: " + snapshot.CachedProfileWorlds);
-                EditorGUILayout.LabelField(
-                    "Obstacles / Topology",
-                    "Blocking: " + snapshot.ActiveObstacles + "/" + snapshot.Obstacles
-                    + "  |  Topology v" + snapshot.WorldTopologyVersion);
-                EditorGUILayout.LabelField(
-                    "Estimated Graph Memory",
-                    memoryKb.ToString("0.0", CultureInfo.InvariantCulture) + " KB ("
-                    + snapshot.EstimatedMemoryBytes + " B)");
+                EditorGUILayout.LabelField("World Object", _telemetryCache.WorldName);
+                EditorGUILayout.LabelField("Execution Mode", _telemetryCache.ExecutionModeLabel);
+                EditorGUILayout.LabelField("Active Agents", _telemetryCache.ActiveAgentsLabel);
+                EditorGUILayout.LabelField("Islands / Bridges", _telemetryCache.IslandsAndBridgesLabel);
+                EditorGUILayout.LabelField("Obstacles / Topology", _telemetryCache.ObstaclesAndTopologyLabel);
+                EditorGUILayout.LabelField("Estimated Graph Memory", _telemetryCache.MemoryLabel);
 
                 EditorGUILayout.Space(2f);
                 EditorGUILayout.LabelField("PathRequestScheduler", EditorStyles.miniBoldLabel);
-                EditorGUILayout.LabelField(
-                    "Queue & Batch",
-                    "Pending: " + sched.PendingCount
-                    + "  |  Processed: " + sched.ProcessedInLastBatch
-                    + "  |  LastBatch: "
-                    + sched.LastBatchDurationMilliseconds.ToString("0.000", CultureInfo.InvariantCulture) + " ms");
-                EditorGUILayout.LabelField(
-                    "Lifetime Counters",
-                    "Completed: " + sched.TotalCompletedCount
-                    + "  |  Coalesced: " + sched.CoalescedCount
-                    + "  |  Cancelled: " + sched.CancelledCount
-                    + "  |  Cap: " + sched.Capacity);
+                EditorGUILayout.LabelField("Queue & Batch", _telemetryCache.QueueAndBatchLabel);
+                EditorGUILayout.LabelField("Lifetime Counters", _telemetryCache.LifetimeCountersLabel);
 
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     if (GUILayout.Button("Flush Dynamic Updates", GUILayout.Height(ActionButtonHeight)))
                     {
                         world.FlushDynamicUpdates();
+                        InvalidateTelemetryCache();
                         NavigationSurfaceSceneDrawer.ForceRefreshAll();
                     }
 
@@ -702,6 +677,7 @@ namespace PlatformNavigation2D.Editor.Windows
                         if (GUILayout.Button("Process Queue Now", GUILayout.Height(ActionButtonHeight)))
                         {
                             world.ProcessScheduledRequestsNow();
+                            InvalidateTelemetryCache();
                         }
                     }
                 }
@@ -732,6 +708,7 @@ namespace PlatformNavigation2D.Editor.Windows
             if (_batchSurfaceScratch.Count > 0)
             {
                 NavigationSurfaceBakeUtility.BakeMultiple(_batchSurfaceScratch.ToArray());
+                InvalidateSurfaceRowCache();
                 Repaint();
             }
         }
@@ -742,6 +719,7 @@ namespace PlatformNavigation2D.Editor.Windows
             if (_sceneSurfaces.Count > 0)
             {
                 NavigationSurfaceBakeUtility.ClearMultiple(_sceneSurfaces.ToArray());
+                InvalidateSurfaceRowCache();
                 Repaint();
             }
         }
@@ -995,6 +973,218 @@ namespace PlatformNavigation2D.Editor.Windows
             LoadAssetsOfType("t:NavigationAgentType2D", _projectAgentTypes);
             LoadAssetsOfType("t:NavigationAreaCatalog2D", _projectAreaCatalogs);
             LoadAssetsOfType("t:NavigationSettings2D", _projectSettings);
+            InvalidateProjectRowCaches();
+            _projectAssetsSummaryLabel =
+                "Project Assets (Agent Types: " + _projectAgentTypes.Count
+                + ", Catalogs: " + _projectAreaCatalogs.Count
+                + ", Settings: " + _projectSettings.Count + ")";
+        }
+
+        private SurfaceRowCacheEntry GetOrBuildSurfaceRowCache(NavigationSurface2D surface)
+        {
+            int surfaceId = surface.GetInstanceID();
+            NavigationBakeAsset2D asset = surface.BakedAsset;
+            int assetId = asset != null ? asset.GetInstanceID() : 0;
+            int assetRev = asset != null ? asset.Revision : -1;
+            int geomVersion = NavigationSurfaceSceneDrawer.GeometryVersion;
+            SurfaceMobility mobility = surface.Mobility;
+            bool isPlaying = EditorApplication.isPlaying;
+
+            if (_surfaceRowCache.TryGetValue(surfaceId, out SurfaceRowCacheEntry cached)
+                && cached.GeometryVersion == geomVersion
+                && cached.AssetInstanceId == assetId
+                && cached.AssetRevision == assetRev
+                && cached.Mobility == mobility
+                && cached.IsPlaying == isPlaying)
+            {
+                return cached;
+            }
+
+            string mobilityTag = surface.IsDynamicIsland ? "DynamicIsland" : "Static";
+            string statusTag = ResolveSurfaceStatusLabel(surface, checkStaleHash: !isPlaying);
+            bool hasPayload = HasPopulatedBakePayload(asset);
+            int bakedSpans = hasPayload ? asset.SpanCount : 0;
+            int variants = hasPayload ? asset.Data.GraphVariants.Count : 0;
+
+            var updated = new SurfaceRowCacheEntry
+            {
+                GeometryVersion = geomVersion,
+                AssetInstanceId = assetId,
+                AssetRevision = assetRev,
+                Mobility = mobility,
+                IsPlaying = isPlaying,
+                TitleLabel = surface.name + "  [" + mobilityTag + "]",
+                StatusLabel =
+                    "Status: " + statusTag
+                    + "  |  Baked Spans: " + bakedSpans
+                    + "  |  Variants: " + variants
+            };
+
+            _surfaceRowCache[surfaceId] = updated;
+            return updated;
+        }
+
+        private AgentTypeRowCacheEntry GetOrBuildAgentTypeRowCache(NavigationAgentType2D agentType)
+        {
+            int instanceId = agentType.GetInstanceID();
+            bool isPreviewActive = ReferenceEquals(SurfaceDebugSettings.ActiveAgentType, agentType);
+            float radius = agentType.Radius;
+            float height = agentType.Height;
+            AgentOrientationMode orientationMode = agentType.OrientationMode;
+            float maxSlope = agentType.MaxGroundSlopeDegrees;
+            float maxStep = agentType.MaxStepHeight;
+
+            if (_agentTypeRowCache.TryGetValue(instanceId, out AgentTypeRowCacheEntry cached)
+                && cached.IsPreviewActive == isPreviewActive
+                && cached.Radius.Equals(radius)
+                && cached.Height.Equals(height)
+                && cached.OrientationMode == orientationMode
+                && cached.MaxGroundSlopeDegrees.Equals(maxSlope)
+                && cached.MaxStepHeight.Equals(maxStep))
+            {
+                return cached;
+            }
+
+            var updated = new AgentTypeRowCacheEntry
+            {
+                IsPreviewActive = isPreviewActive,
+                Radius = radius,
+                Height = height,
+                OrientationMode = orientationMode,
+                MaxGroundSlopeDegrees = maxSlope,
+                MaxStepHeight = maxStep,
+                TitleLabel = agentType.name + (isPreviewActive ? "  (Active Gizmo Profile)" : string.Empty),
+                DetailsLabel =
+                    "R: " + radius.ToString("0.00", CultureInfo.InvariantCulture)
+                    + "  |  H: " + height.ToString("0.00", CultureInfo.InvariantCulture)
+                    + "  |  Mode: " + orientationMode
+                    + "  |  Slope: " + maxSlope.ToString("0.#", CultureInfo.InvariantCulture) + "\u00B0"
+                    + "  |  Step: " + maxStep.ToString("0.00", CultureInfo.InvariantCulture)
+            };
+
+            _agentTypeRowCache[instanceId] = updated;
+            return updated;
+        }
+
+        private SettingsRowCacheEntry GetOrBuildSettingsRowCache(NavigationSettings2D settings)
+        {
+            int instanceId = settings.GetInstanceID();
+            PathExecutionMode mode = settings.ExecutionMode;
+            int maxRequests = settings.MaxPathRequestsPerFrame;
+            double maxBudgetMs = settings.MaxPathBudgetMillisecondsPerFrame;
+
+            if (_settingsRowCache.TryGetValue(instanceId, out SettingsRowCacheEntry cached)
+                && cached.ExecutionMode == mode
+                && cached.MaxRequestsPerFrame == maxRequests
+                && cached.MaxBudgetMilliseconds.Equals(maxBudgetMs))
+            {
+                return cached;
+            }
+
+            var updated = new SettingsRowCacheEntry
+            {
+                ExecutionMode = mode,
+                MaxRequestsPerFrame = maxRequests,
+                MaxBudgetMilliseconds = maxBudgetMs,
+                DisplayLabel =
+                    settings.name + "  (" + mode
+                    + ", MaxReq:" + maxRequests
+                    + ", Budget:" + maxBudgetMs.ToString("0.0", CultureInfo.InvariantCulture) + "ms)"
+            };
+
+            _settingsRowCache[instanceId] = updated;
+            return updated;
+        }
+
+        private string GetOrCacheAreaCatalogName(NavigationAreaCatalog2D catalog)
+        {
+            int instanceId = catalog.GetInstanceID();
+            if (_areaCatalogNameCache.TryGetValue(instanceId, out string cachedName))
+            {
+                return cachedName;
+            }
+
+            string catalogName = catalog.name;
+            _areaCatalogNameCache[instanceId] = catalogName;
+            return catalogName;
+        }
+
+        private void UpdateTelemetryCacheIfNeeded(
+            NavigationWorld2D world,
+            in NavigationWorldTelemetrySnapshot snapshot)
+        {
+            int worldId = world.GetInstanceID();
+            if (_telemetryCache.IsValid
+                && _telemetryCache.WorldInstanceId == worldId
+                && _telemetryCache.Snapshot.Equals(snapshot))
+            {
+                return;
+            }
+
+            PathSchedulerTelemetry sched = snapshot.Scheduler;
+            float memoryKb = snapshot.EstimatedMemoryBytes / BytesPerKilobyte;
+            string worldName = _telemetryCache.IsValid && _telemetryCache.WorldInstanceId == worldId
+                ? _telemetryCache.WorldName
+                : world.name;
+
+            _telemetryCache = new TelemetryDisplayCache
+            {
+                IsValid = true,
+                WorldInstanceId = worldId,
+                Snapshot = snapshot,
+                WorldName = worldName,
+                ExecutionModeLabel = snapshot.ExecutionMode.ToString(),
+                ActiveAgentsLabel = snapshot.ActiveAgents.ToString(CultureInfo.InvariantCulture),
+                IslandsAndBridgesLabel =
+                    "Islands: " + snapshot.ActiveIslands + "/" + snapshot.Islands
+                    + "  |  Bridges: " + snapshot.Bridges
+                    + "  |  Profile Worlds: " + snapshot.CachedProfileWorlds,
+                ObstaclesAndTopologyLabel =
+                    "Blocking: " + snapshot.ActiveObstacles + "/" + snapshot.Obstacles
+                    + "  |  Topology v" + snapshot.WorldTopologyVersion,
+                MemoryLabel =
+                    memoryKb.ToString("0.0", CultureInfo.InvariantCulture) + " KB ("
+                    + snapshot.EstimatedMemoryBytes + " B)",
+                QueueAndBatchLabel =
+                    "Pending: " + sched.PendingCount
+                    + "  |  Processed: " + sched.ProcessedInLastBatch
+                    + "  |  LastBatch: "
+                    + sched.LastBatchDurationMilliseconds.ToString("0.000", CultureInfo.InvariantCulture) + " ms",
+                LifetimeCountersLabel =
+                    "Completed: " + sched.TotalCompletedCount
+                    + "  |  Coalesced: " + sched.CoalescedCount
+                    + "  |  Cancelled: " + sched.CancelledCount
+                    + "  |  Cap: " + sched.Capacity
+            };
+        }
+
+        private void InvalidateSurfaceRowCache()
+        {
+            _surfaceRowCache.Clear();
+        }
+
+        private void InvalidateProjectRowCaches()
+        {
+            _agentTypeRowCache.Clear();
+            _settingsRowCache.Clear();
+            _areaCatalogNameCache.Clear();
+        }
+
+        private void InvalidateTelemetryCache()
+        {
+            _telemetryCache.IsValid = false;
+        }
+
+        private static bool HasPopulatedBakePayload(NavigationBakeAsset2D asset)
+        {
+            if (asset == null || !asset.HasData)
+            {
+                return false;
+            }
+
+            return asset.FormatVersion != 0
+                || asset.SpanCount > 0
+                || !asset.ContentHash.IsEmpty;
         }
 
         private static void LoadAssetsOfType<T>(string filter, List<T> destination) where T : Object
@@ -1012,11 +1202,10 @@ namespace PlatformNavigation2D.Editor.Windows
             }
         }
 
-        private static string ResolveSurfaceStatusLabel(NavigationSurface2D surface)
+        private static string ResolveSurfaceStatusLabel(NavigationSurface2D surface, bool checkStaleHash)
         {
             NavigationBakeAsset2D asset = surface.BakedAsset;
-            if (asset == null || !asset.HasData
-                || (asset.FormatVersion == 0 && asset.SpanCount == 0 && asset.ContentHash.IsEmpty))
+            if (!HasPopulatedBakePayload(asset))
             {
                 return "Not Baked";
             }
@@ -1030,6 +1219,11 @@ namespace PlatformNavigation2D.Editor.Windows
             if (asset.IsLocalSpace != surface.IsDynamicIsland)
             {
                 return "Space Mismatch";
+            }
+
+            if (!checkStaleHash)
+            {
+                return "Baked (Play Mode)";
             }
 
             return surface.IsBakeStale ? "Stale" : "Up to date";
@@ -1083,6 +1277,8 @@ namespace PlatformNavigation2D.Editor.Windows
         private void HandleSceneChanged()
         {
             _isSceneCacheDirty = true;
+            InvalidateSurfaceRowCache();
+            InvalidateTelemetryCache();
             Repaint();
         }
 
@@ -1091,12 +1287,23 @@ namespace PlatformNavigation2D.Editor.Windows
             _isSceneCacheDirty = true;
             _hasRunDiagnostics = false;
             _diagnostics.Clear();
+            InvalidateSurfaceRowCache();
+            InvalidateTelemetryCache();
             Repaint();
         }
 
         private void HandleSceneClosed(Scene scene)
         {
             _isSceneCacheDirty = true;
+            InvalidateSurfaceRowCache();
+            InvalidateTelemetryCache();
+            Repaint();
+        }
+
+        private void HandlePlayModeStateChanged(PlayModeStateChange change)
+        {
+            InvalidateSurfaceRowCache();
+            InvalidateTelemetryCache();
             Repaint();
         }
 
@@ -1115,6 +1322,52 @@ namespace PlatformNavigation2D.Editor.Windows
 
             _nextPlayModeRepaintTime = now + PlayModeRepaintIntervalSeconds;
             Repaint();
+        }
+
+        private struct SurfaceRowCacheEntry
+        {
+            public int GeometryVersion;
+            public int AssetInstanceId;
+            public int AssetRevision;
+            public SurfaceMobility Mobility;
+            public bool IsPlaying;
+            public string TitleLabel;
+            public string StatusLabel;
+        }
+
+        private struct AgentTypeRowCacheEntry
+        {
+            public bool IsPreviewActive;
+            public float Radius;
+            public float Height;
+            public AgentOrientationMode OrientationMode;
+            public float MaxGroundSlopeDegrees;
+            public float MaxStepHeight;
+            public string TitleLabel;
+            public string DetailsLabel;
+        }
+
+        private struct SettingsRowCacheEntry
+        {
+            public PathExecutionMode ExecutionMode;
+            public int MaxRequestsPerFrame;
+            public double MaxBudgetMilliseconds;
+            public string DisplayLabel;
+        }
+
+        private struct TelemetryDisplayCache
+        {
+            public bool IsValid;
+            public int WorldInstanceId;
+            public NavigationWorldTelemetrySnapshot Snapshot;
+            public string WorldName;
+            public string ExecutionModeLabel;
+            public string ActiveAgentsLabel;
+            public string IslandsAndBridgesLabel;
+            public string ObstaclesAndTopologyLabel;
+            public string MemoryLabel;
+            public string QueueAndBatchLabel;
+            public string LifetimeCountersLabel;
         }
     }
 }

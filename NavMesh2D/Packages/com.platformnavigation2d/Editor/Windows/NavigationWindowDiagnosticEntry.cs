@@ -27,6 +27,8 @@ namespace PlatformNavigation2D.Editor.Windows
 
         public float PlaneZ { get; }
 
+        public string FormattedLabel { get; }
+
         public NavigationWindowDiagnosticEntry(
             MessageType severity,
             string category,
@@ -43,6 +45,7 @@ namespace PlatformNavigation2D.Editor.Windows
             HasWorldPosition = hasWorldPosition;
             WorldPosition = worldPosition;
             PlaneZ = planeZ;
+            FormattedLabel = "[" + severity + "] " + Category + ": " + Message;
         }
     }
 }

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
 using PlatformNavigation2D.Core.Geometry;
+using PlatformNavigation2D.Core.Graph;
 using PlatformNavigation2D.Core.Serialization;
 using PlatformNavigation2D.Editor.Baking;
 using PlatformNavigation2D.Editor.Debug;
@@ -43,6 +44,8 @@ namespace PlatformNavigation2D.Editor.Inspectors
         private int _cachedGeometryVersion = -1;
         private int _cachedAssetInstanceId;
         private int _cachedAssetRevision = -1;
+        private SurfaceMobility _cachedMobility;
+        private bool _cachedIsPlaying;
         private BakeValidationStatus _cachedAssetStatus;
         private bool _cachedIsStale;
         private bool _cachedZeroGravityFallback;
@@ -434,11 +437,15 @@ namespace PlatformNavigation2D.Editor.Inspectors
             int assetId = asset != null ? asset.GetInstanceID() : 0;
             int assetRev = asset != null ? asset.Revision : -1;
             int geomVersion = NavigationSurfaceSceneDrawer.GeometryVersion;
+            SurfaceMobility mobility = surface.Mobility;
+            bool isPlaying = EditorApplication.isPlaying;
 
             if (_hasCachedStatus
                 && _cachedGeometryVersion == geomVersion
                 && _cachedAssetInstanceId == assetId
-                && _cachedAssetRevision == assetRev)
+                && _cachedAssetRevision == assetRev
+                && _cachedMobility == mobility
+                && _cachedIsPlaying == isPlaying)
             {
                 return;
             }
@@ -447,11 +454,16 @@ namespace PlatformNavigation2D.Editor.Inspectors
             _cachedGeometryVersion = geomVersion;
             _cachedAssetInstanceId = assetId;
             _cachedAssetRevision = assetRev;
+            _cachedMobility = mobility;
+            _cachedIsPlaying = isPlaying;
             _cachedZeroGravityFallback = NavigationSurfaceBakeUtility.IsUsingZeroGravityFallback(surface);
             _cachedAssetStatus = asset != null
                 ? asset.Validate(verifyContentHash: false)
                 : BakeValidationStatus.NullData;
-            _cachedIsStale = _cachedAssetStatus != BakeValidationStatus.Valid || surface.IsBakeStale;
+
+            // Skip full collider-hash recomputation during PlayMode to avoid per-frame Editor overhead.
+            _cachedIsStale = _cachedAssetStatus != BakeValidationStatus.Valid
+                || (!isPlaying && surface.IsBakeStale);
         }
 
         private void InvalidateCachedStatus()
