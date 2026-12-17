@@ -235,7 +235,6 @@ namespace PlatformNavigation2D.Core.Traversal
 
             if (!_isForced
                 && _hasLastPlanned
-                && hasValidPath
                 && _timeSinceLastRepath < _policy.MinRepathIntervalSeconds)
             {
                 return false;
