@@ -107,7 +107,7 @@ namespace PlatformNavigation2D.Samples.Visuals
 
         private void LateUpdate()
         {
-            float deltaTime = Time.unscaledDeltaTime;
+            float deltaTime = Mathf.Min(Time.deltaTime, 0.05f);
             HandleScrollZoom();
             StepCameraTransform(deltaTime);
             UpdateParallaxLayers();
