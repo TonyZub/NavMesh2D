@@ -208,6 +208,108 @@ namespace PlatformNavigation2D.Tests.EditMode.Traversal
         }
 
         [Test]
+        public void RepathScheduler_AfterFailedPlanWithNoValidPath_StrictlyEnforcesMinRepathIntervalAndHonorsForceRepath()
+        {
+            RepathPolicy policy = new RepathPolicy(
+                minRepathIntervalSeconds: 0.25f,
+                destinationChangeThreshold: 0.25f,
+                deferDuringActiveTraversal: true);
+
+            var scheduler = new RepathScheduler(policy);
+
+            // 1. Very first request (!_hasLastPlanned) executes immediately without waiting MinRepathIntervalSeconds.
+            scheduler.RequestDestination(new Vector2(2f, 4f));
+            Assert.That(
+                scheduler.ShouldRepathNow(0.016f, hasValidPath: false, isExecutingTraversal: false, out Vector2 firstTarget),
+                Is.True,
+                "Initial request before any completed plan must execute immediately.");
+            Assert.That(firstTarget, Is.EqualTo(new Vector2(2f, 4f)));
+            scheduler.NotifyRepathCompleted(firstTarget, succeeded: false);
+
+            // 2. Subsequent non-forced updates on every frame while hasValidPath == false (Unreachable/InvalidGoal)
+            //    must strictly obey MinRepathIntervalSeconds (0.25s) and not spam A* every frame (Sprint 8 #54).
+            int earlyRepaths = 0;
+            for (int frame = 1; frame <= 14; frame++)
+            {
+                // 14 * 0.016s = 0.224s < 0.25s
+                scheduler.RequestDestination(new Vector2(2f + frame, 4f));
+                if (scheduler.ShouldRepathNow(0.016f, hasValidPath: false, isExecutingTraversal: false, out Vector2 planned))
+                {
+                    earlyRepaths++;
+                    scheduler.NotifyRepathCompleted(planned, succeeded: false);
+                }
+            }
+
+            Assert.That(
+                earlyRepaths,
+                Is.EqualTo(0),
+                "Non-forced repaths while hasValidPath == false must remain debounced within MinRepathIntervalSeconds.");
+
+            // 3. Once elapsed time crosses MinRepathIntervalSeconds (>= 0.25s), exactly one repath fires.
+            scheduler.RequestDestination(new Vector2(25f, 4f));
+            Assert.That(
+                scheduler.ShouldRepathNow(0.04f, hasValidPath: false, isExecutingTraversal: false, out Vector2 debouncedTarget),
+                Is.True,
+                "Pending destination change must fire once MinRepathIntervalSeconds elapses.");
+            Assert.That(debouncedTarget, Is.EqualTo(new Vector2(25f, 4f)));
+            scheduler.NotifyRepathCompleted(debouncedTarget, succeeded: false);
+
+            // 4. Immediately after that failure, another non-forced move is again debounced,
+            //    while explicit ForceRepath() executes immediately without delay.
+            scheduler.RequestDestination(new Vector2(30f, 4f));
+            Assert.That(
+                scheduler.ShouldRepathNow(0.016f, hasValidPath: false, isExecutingTraversal: false, out _),
+                Is.False,
+                "Cooldown timer must reset after failed repath.");
+
+            scheduler.ForceRepath();
+            Assert.That(
+                scheduler.ShouldRepathNow(0.016f, hasValidPath: false, isExecutingTraversal: false, out Vector2 forcedTarget),
+                Is.True,
+                "Explicit ForceRepath() must bypass MinRepathIntervalSeconds immediately.");
+            Assert.That(forcedTarget, Is.EqualTo(new Vector2(30f, 4f)));
+        }
+
+        [Test]
+        public void RepathScheduler_RequestDebouncedRepath_EnforcesIntervalAndSurvivesStationaryDestinationRequests()
+        {
+            var policy = new RepathPolicy(
+                minRepathIntervalSeconds: 0.25f,
+                destinationChangeThreshold: 0.25f,
+                deferDuringActiveTraversal: true,
+                maxConsecutiveFailureRetries: 3,
+                failureRetryCooldownSeconds: 0.25f);
+            var scheduler = new RepathScheduler(in policy);
+
+            // Initial unreachable plan completes at t = 0.
+            var stationaryGoal = new Vector2(12f, 4f);
+            scheduler.RequestDestination(stationaryGoal);
+            Assert.That(scheduler.ShouldRepathNow(0.016f, hasValidPath: false, isExecutingTraversal: false, out _), Is.True);
+            scheduler.NotifyRepathCompleted(stationaryGoal, succeeded: false);
+
+            // Repeated RequestDebouncedRepath (e.g. moving-platform BridgesChanged) + stationary SetDestination
+            // calls must NOT bypass MinRepathIntervalSeconds, yet must keep the pending trigger alive.
+            for (int frame = 0; frame < 14; frame++)
+            {
+                scheduler.RequestDebouncedRepath();
+                scheduler.RequestDestination(stationaryGoal);
+                Assert.That(
+                    scheduler.ShouldRepathNow(0.016f, hasValidPath: false, isExecutingTraversal: false, out _),
+                    Is.False,
+                    "RequestDebouncedRepath must respect MinRepathIntervalSeconds (frame " + frame + ").");
+            }
+
+            // Once the full 0.25 s interval elapses (14 * 0.016 = 0.224 s; +0.032 s = 0.256 s),
+            // the pending unblock check fires cleanly even though the destination never moved.
+            scheduler.RequestDestination(stationaryGoal);
+            Assert.That(
+                scheduler.ShouldRepathNow(0.032f, hasValidPath: false, isExecutingTraversal: false, out Vector2 retryTarget),
+                Is.True,
+                "Debounced unblock trigger must survive stationary RequestDestination calls and fire after MinRepathIntervalSeconds.");
+            Assert.That(retryTarget, Is.EqualTo(stationaryGoal));
+        }
+
+        [Test]
         public void SurfacePathFollowerAndScheduler_SteadyStateTicks_AllocateZeroBytesGc()
         {
             SurfaceGraph graph = BuildTwoPlatformJumpGraph(out AgentProfile jumper);

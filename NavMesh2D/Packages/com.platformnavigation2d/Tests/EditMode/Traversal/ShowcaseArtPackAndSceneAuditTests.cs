@@ -395,6 +395,41 @@ namespace PlatformNavigation2D.Tests.EditMode.Traversal
             }
         }
 
+        [Test]
+        public void InteractiveShowcaseScene_AllSpriteRenderers_UseValidUnlitMaterialWithoutSpriteLitShader()
+        {
+            EditorSceneManager.OpenScene(ShowcaseScenePath, OpenSceneMode.Single);
+
+            SpriteRenderer[] renderers = UnityEngine.Object.FindObjectsByType<SpriteRenderer>(
+                FindObjectsInactive.Include,
+                FindObjectsSortMode.None);
+            Assert.That(renderers.Length, Is.GreaterThanOrEqualTo(20));
+
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                SpriteRenderer sr = renderers[i];
+                Material mat = sr.sharedMaterial;
+                Assert.That(mat, Is.Not.Null, "Null material on SpriteRenderer: " + GetHierarchyPath(sr.transform));
+                Assert.That(mat.shader, Is.Not.Null, "Null shader on SpriteRenderer: " + GetHierarchyPath(sr.transform));
+
+                string shaderName = mat.shader.name ?? string.Empty;
+                Assert.That(
+                    shaderName.Contains("Error"),
+                    Is.False,
+                    "Broken/Error shader on SpriteRenderer: " + GetHierarchyPath(sr.transform) + " (" + shaderName + ")");
+                Assert.That(
+                    shaderName.Contains("Sprite-Lit"),
+                    Is.False,
+                    "InteractiveShowcase SpriteRenderer must not use Sprite-Lit shader (0 Light2Ds in scene): "
+                    + GetHierarchyPath(sr.transform) + " uses " + shaderName);
+                Assert.That(
+                    shaderName.Contains("Unlit") || string.Equals(shaderName, "Sprites/Default", StringComparison.Ordinal),
+                    Is.True,
+                    "InteractiveShowcase SpriteRenderer must use an Unlit sprite shader: "
+                    + GetHierarchyPath(sr.transform) + " uses " + shaderName);
+            }
+        }
+
         private static bool IsIntentionallyWhiteOrEmissiveAsset(string fileName)
         {
             return string.Equals(fileName, "Char_Spirit_Body_Sheet.png", StringComparison.Ordinal)

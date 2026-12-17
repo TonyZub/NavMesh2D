@@ -12,6 +12,7 @@ using UnityEngine.TestTools;
 using PlatformNavigation2D.Core.Graph;
 using PlatformNavigation2D.Core.Profiles;
 using PlatformNavigation2D.Core.Search;
+using PlatformNavigation2D.Core.Traversal;
 using PlatformNavigation2D.Unity.Adapters;
 using PlatformNavigation2D.Unity.Components;
 using PlatformNavigation2D.Unity.World;
@@ -337,6 +338,71 @@ namespace PlatformNavigation2D.Tests.PlayMode
 
             long toggleGc = Math.Max(0L, GC.GetAllocatedBytesForCurrentThread() - toggleBefore);
             Assert.That(toggleGc, Is.EqualTo(0L), "PlayMode stationary door toggle + FlushDynamicUpdates must allocate 0 B GC.");
+#else
+            Assert.Ignore("EditorSceneManager.LoadSceneAsyncInPlayMode is Editor PlayMode only.");
+            yield break;
+#endif
+        }
+
+        [UnityTest]
+        public IEnumerator Golden08_UnreachableAgent_WaitingForUnblockDuringBridgeChurn_ObeysDebounceWithoutInvalidationStorm()
+        {
+#if UNITY_EDITOR
+            yield return LoadGolden08Scene();
+
+            NavigationWorld2D world = UnityEngine.Object.FindFirstObjectByType<NavigationWorld2D>();
+            GameObject movingPlatform = GameObject.Find("MovingPlatform");
+            Assert.That(world, Is.Not.Null, "Golden_08 must contain NavigationWorld2D.");
+            Assert.That(movingPlatform, Is.Not.Null, "Golden_08 must contain MovingPlatform.");
+
+            Vector3 dockedPosition = movingPlatform.transform.position;
+            Vector3 undockedPosition = new Vector3(dockedPosition.x, -3.5f, dockedPosition.z);
+            movingPlatform.transform.position = undockedPosition;
+            world.FlushDynamicUpdates();
+
+            NavigationAgent2D agent = SpawnKinematicAgent("WaitingUnblockAgent", world, new Vector2(-7.5f, 0f), moveSpeed: 6f);
+            agent.RepathPolicy = new RepathPolicy(
+                minRepathIntervalSeconds: 0.25f,
+                destinationChangeThreshold: 0.25f,
+                deferDuringActiveTraversal: true,
+                maxConsecutiveFailureRetries: 3,
+                failureRetryCooldownSeconds: 0.25f);
+            agent.enabled = false;
+
+            // Target on DistantIsolatedPlatform is permanently unreachable from LeftShore regardless of MovingPlatform.
+            Vector2 unreachableGoal = new Vector2(-19.0f, 0f);
+            agent.SetDestination(unreachableGoal);
+            agent.ManualTick(0.02f);
+            Assert.That(
+                agent.PathStatus,
+                Is.EqualTo(PathStatus.Unreachable),
+                "Agent targeting DistantIsolatedPlatform from LeftShore must start Unreachable.");
+
+            int pathCalculations = 0;
+            int pathInvalidations = 0;
+            agent.PathCalculated += (_, __) => pathCalculations++;
+            agent.PathInvalidated += _ => pathInvalidations++;
+
+            // Churn MovingPlatform bridges every tick for 0.60 s (30 ticks * 0.02 s) while calling SetDestination(sameGoal).
+            // Without debounced waitingForUnblock, BridgesChanged would trigger ~30 ForceRepath() queries.
+            for (int tick = 0; tick < 30; tick++)
+            {
+                movingPlatform.transform.position = (tick & 1) == 0 ? dockedPosition : undockedPosition;
+                world.FlushDynamicUpdates();
+                agent.SetDestination(unreachableGoal);
+                agent.ManualTick(0.02f);
+            }
+
+            Assert.That(
+                pathInvalidations,
+                Is.EqualTo(0),
+                "An already-Unreachable agent waiting for unblock must not spam PathInvalidated on BridgesChanged churn.");
+            Assert.That(
+                pathCalculations,
+                Is.InRange(2, 3),
+                "Waiting-for-unblock bridge churn over 0.60 s with MinRepathIntervalSeconds=0.25 s must execute 2..3 debounced retries, not a per-tick storm.");
+
+            yield return null;
 #else
             Assert.Ignore("EditorSceneManager.LoadSceneAsyncInPlayMode is Editor PlayMode only.");
             yield break;
