@@ -16,6 +16,6 @@
 
 ---
 
-## Очередь задач Спринта 11 (`#71–#72`)
-- [ ] **#71 `[unity]`** — Отрендерить 5 реальных IMGUI-инспекторов и окно `Navigation 2D` из `InteractiveShowcase.unity` оффскрин через `GUIView.GrabPixels` в `NavMesh2D/Recordings/launch-001/inspectors/` + unit-тест в `MediaCaptureSpecsTests.cs`.
-- [ ] **#72 `[media]`** — Инжектить `inspectors/*.png`, собрать `1920×1080` Remotion `Still`-композиции `editor.png` и `inspectors.png`, обновить `README_media_snippet.md`, `qa` и `publish-readme --dry-run` (`<= 20 MiB`).
+## Очередь задач Спринта 11 (`#71–#72`) — 100% Завершено (`Done`)
+- [x] **#71 `[unity]`** (`Done`, `6f063e0`) — Отрендерить 5 реальных IMGUI-инспекторов и окно `Navigation 2D` из `InteractiveShowcase.unity` оффскрин через `GUIView.GrabPixels` в `NavMesh2D/Recordings/launch-001/inspectors/` + unit-тест в `MediaCaptureSpecsTests.cs` (`143/143` тестов Unity 6 зелёные).
+- [x] **#72 `[media]`** (`Done`, `d776243`) — Инжектить `inspectors/*.png`, собрать `1920×1080` Remotion `Still`-композиции `editor.png` и `inspectors.png`, обновить `README_media_snippet.md`, `qa` и `publish-readme --dry-run` (`14` файлов `18.06 MiB <= 20 MiB`, `22/22` Vitest зелёные).
