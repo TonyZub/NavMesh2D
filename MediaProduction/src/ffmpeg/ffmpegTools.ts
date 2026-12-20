@@ -228,48 +228,177 @@ export async function exportTwoPassGif(
   inputPath: string,
   palettePath: string,
   outputPath: string,
-  options: { width?: number; fps?: number; dither?: string } = {},
-): Promise<void> {
-  const width = options.width ?? 800;
-  const fps = options.fps ?? 15;
+  options: {
+    width?: number;
+    fps?: number;
+    dither?: string;
+    startSec?: number;
+    durationSec?: number;
+    maxBytes?: number;
+  } = {},
+): Promise<{ bytes: number; width: number; fps: number }> {
+  const baseWidth = options.width ?? 800;
+  const baseFps = options.fps ?? 15;
   const dither = options.dither ?? "sierra2_4a";
+  const startSec = options.startSec ?? 0;
+  const durationSec = options.durationSec;
+  const maxBytes = options.maxBytes;
 
   fs.mkdirSync(path.dirname(palettePath), { recursive: true });
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
 
-  const pass1Args = [
-    "-hide_banner",
-    "-y",
-    "-i",
-    inputPath,
-    "-vf",
-    `fps=${fps},scale=${width}:-2:flags=lanczos,palettegen=stats_mode=diff`,
-    "-frames:v",
-    "1",
-    palettePath,
+  // Adaptive quality ladder to respect README size budgets without crushing readability
+  const attempts: Array<{ width: number; fps: number; dither: string }> = [
+    { width: baseWidth, fps: baseFps, dither },
+    { width: Math.round((baseWidth * 0.85) / 2) * 2, fps: Math.min(baseFps, 12), dither: "bayer:bayer_scale=3" },
+    { width: Math.round((baseWidth * 0.72) / 2) * 2, fps: Math.min(baseFps, 10), dither: "bayer:bayer_scale=5" },
+    { width: 640, fps: 10, dither: "none" },
   ];
-  const res1 = await runProcess(ffmpegPath, pass1Args);
-  if (res1.exitCode !== 0) {
-    throw new Error(`GIF palettegen failed (code ${res1.exitCode}): ${res1.stderr.trim()}`);
+
+  let lastBytes = 0;
+  let lastWidth = baseWidth;
+  let lastFps = baseFps;
+
+  for (const attempt of attempts) {
+    const trimArgs: string[] = [];
+    if (startSec > 0) {
+      trimArgs.push("-ss", startSec.toFixed(3));
+    }
+    if (durationSec !== undefined && durationSec > 0) {
+      trimArgs.push("-t", durationSec.toFixed(3));
+    }
+
+    const pass1Args = [
+      "-hide_banner",
+      "-y",
+      ...trimArgs,
+      "-i",
+      inputPath,
+      "-vf",
+      `fps=${attempt.fps},scale=${attempt.width}:-2:flags=lanczos,palettegen=stats_mode=diff`,
+      "-frames:v",
+      "1",
+      palettePath,
+    ];
+    const res1 = await runProcess(ffmpegPath, pass1Args);
+    if (res1.exitCode !== 0) {
+      throw new Error(`GIF palettegen failed (code ${res1.exitCode}): ${res1.stderr.trim()}`);
+    }
+
+    const pass2Args = [
+      "-hide_banner",
+      "-y",
+      ...trimArgs,
+      "-i",
+      inputPath,
+      "-i",
+      palettePath,
+      "-filter_complex",
+      `[0:v]fps=${attempt.fps},scale=${attempt.width}:-2:flags=lanczos[v];[v][1:v]paletteuse=dither=${attempt.dither}`,
+      "-loop",
+      "0",
+      outputPath,
+    ];
+    const res2 = await runProcess(ffmpegPath, pass2Args);
+    if (res2.exitCode !== 0) {
+      throw new Error(`GIF paletteuse failed (code ${res2.exitCode}): ${res2.stderr.trim()}`);
+    }
+
+    lastBytes = fs.statSync(outputPath).size;
+    lastWidth = attempt.width;
+    lastFps = attempt.fps;
+
+    if (!maxBytes || lastBytes <= maxBytes) {
+      return { bytes: lastBytes, width: lastWidth, fps: lastFps };
+    }
   }
 
-  const pass2Args = [
-    "-hide_banner",
-    "-y",
-    "-i",
-    inputPath,
-    "-i",
-    palettePath,
-    "-filter_complex",
-    `[0:v]fps=${fps},scale=${width}:-2:flags=lanczos[v];[v][1:v]paletteuse=dither=${dither}`,
-    "-loop",
-    "0",
-    outputPath,
-  ];
-  const res2 = await runProcess(ffmpegPath, pass2Args);
-  if (res2.exitCode !== 0) {
-    throw new Error(`GIF paletteuse failed (code ${res2.exitCode}): ${res2.stderr.trim()}`);
+  return { bytes: lastBytes, width: lastWidth, fps: lastFps };
+}
+
+export async function generateSegmentStripJpg(
+  ffmpegPath: string,
+  inputPath: string,
+  outputPath: string,
+  frameIndices: number[],
+  options: { tileWidth?: number; maxBytes?: number } = {},
+): Promise<{ bytes: number; quality: number }> {
+  const tileWidth = options.tileWidth ?? 480;
+  const maxBytes = options.maxBytes ?? 250 * 1024;
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+
+  const selectExpr = frameIndices.map((f) => `eq(n\\,${f})`).join("+");
+  const cols = frameIndices.length;
+  const qualityLadder = [5, 7, 10, 14, 18];
+  let lastSize = 0;
+
+  for (const q of qualityLadder) {
+    const args = [
+      "-hide_banner",
+      "-y",
+      "-i",
+      inputPath,
+      "-vf",
+      `select='${selectExpr}',scale=${tileWidth}:-2:flags=lanczos,tile=${cols}x1`,
+      "-fps_mode",
+      "vfr",
+      "-frames:v",
+      "1",
+      "-q:v",
+      String(q),
+      outputPath,
+    ];
+    const res = await runProcess(ffmpegPath, args);
+    if (res.exitCode !== 0) {
+      throw new Error(`Segment strip generation failed (code ${res.exitCode}): ${res.stderr.trim()}`);
+    }
+    lastSize = fs.statSync(outputPath).size;
+    if (lastSize <= maxBytes) {
+      return { bytes: lastSize, quality: q };
+    }
   }
+
+  return { bytes: lastSize, quality: 18 };
+}
+
+export async function convertImageToPreviewJpg(
+  ffmpegPath: string,
+  inputPath: string,
+  outputPath: string,
+  options: { maxWidth?: number; maxBytes?: number } = {},
+): Promise<{ bytes: number; quality: number }> {
+  const maxWidth = options.maxWidth ?? 768;
+  const maxBytes = options.maxBytes ?? 220 * 1024;
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+
+  const qualityLadder = [5, 7, 10, 14];
+  let lastSize = 0;
+
+  for (const q of qualityLadder) {
+    const args = [
+      "-hide_banner",
+      "-y",
+      "-i",
+      inputPath,
+      "-vf",
+      `scale='min(${maxWidth},iw)':-2:flags=lanczos`,
+      "-frames:v",
+      "1",
+      "-q:v",
+      String(q),
+      outputPath,
+    ];
+    const res = await runProcess(ffmpegPath, args);
+    if (res.exitCode !== 0) {
+      throw new Error(`Preview JPEG conversion failed (code ${res.exitCode}): ${res.stderr.trim()}`);
+    }
+    lastSize = fs.statSync(outputPath).size;
+    if (lastSize <= maxBytes) {
+      return { bytes: lastSize, quality: q };
+    }
+  }
+
+  return { bytes: lastSize, quality: 14 };
 }
 
 export async function extractExactFramePng(

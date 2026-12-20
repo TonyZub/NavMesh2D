@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "id": "launch.en",
+  "language": "en-US",
+  "cues": {
+    "hook": {
+      "text": "I built a navigation framework for 2D platformers in Unity.",
+      "lines": [
+        "I built a navigation framework",
+        "for 2D platformers in Unity."
+      ]
+    },
+    "geometry": {
+      "text": "It turns collider geometry into a baked navigation graph, with a familiar editor workflow.",
+      "lines": [
+        "It turns collider geometry into a baked navigation graph,",
+        "with a familiar editor workflow."
+      ]
+    },
+    "profiles": {
+      "text": "Agent profiles account for size, clearance and slopes, so different agents can take different routes.",
+      "lines": [
+        "Agent profiles account for size, clearance and slopes,",
+        "so different agents can take different routes."
+      ]
+    },
+    "crawler": {
+      "text": "Navigation is not limited to the ground. Crawlers can follow walls and ceilings, too.",
+      "lines": [
+        "Navigation is not limited to the ground.",
+        "Crawlers can follow walls and ceilings, too."
+      ]
+    },
+    "traversal": {
+      "text": "Custom traversal links connect surfaces through jumps, drops and other movement actions.",
+      "lines": [
+        "Custom traversal links connect surfaces through",
+        "jumps, drops and other movement actions."
+      ]
+    },
+    "dynamic-door": {
+      "text": "Doors and obstacles update the navigation world without requiring a full rebake.",
+      "lines": [
+        "Doors and obstacles update the navigation world",
+        "without requiring a full rebake."
+      ]
+    },
+    "moving-platform": {
+      "text": "Moving platforms dock dynamically, connecting surfaces on the fly without a rebake.",
+      "lines": [
+        "Moving platforms dock dynamically,",
+        "connecting surfaces on the fly without a rebake."
+      ]
+    },
+    "benchmark": {
+      "text": "In the release benchmark, updating 1,000 agents took 0.73 ms per frame, with zero steady-state GC allocations.",
+      "lines": [
+        "In the release benchmark, updating 1,000 agents took 0.73 ms/frame,",
+        "with zero steady-state GC allocations."
+      ]
+    },
+    "cta": {
+      "text": "The first version is open source on GitHub. Feedback is welcome.",
+      "lines": [
+        "The first version is open source on GitHub.",
+        "Feedback is welcome."
+      ]
+    }
+  }
+}

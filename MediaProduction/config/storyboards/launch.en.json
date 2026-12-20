@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "id": "launch.en",
+  "language": "en-US",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "voiceModeDefault": "none",
+  "segments": [
+    {
+      "id": "hook",
+      "demoId": "hook",
+      "sourceRange": {
+        "startFrame": 0,
+        "durationSeconds": 4.0
+      },
+      "timelineFrames": 120,
+      "title": "Platform Navigation 2D",
+      "narrationId": "hook",
+      "evidenceIds": [],
+      "layout": "full-bleed",
+      "captionPosition": "bottom",
+      "speed": 1.0,
+      "speedLabel": "",
+      "holdEndFrames": 0
+    },
+    {
+      "id": "geometry",
+      "demoId": "geometry",
+      "sourceRange": {
+        "startFrame": 0,
+        "durationSeconds": 7.0
+      },
+      "timelineFrames": 210,
+      "title": "Collider-based navigation",
+      "narrationId": "geometry",
+      "evidenceIds": [],
+      "layout": "editor-inset",
+      "captionPosition": "bottom",
+      "speed": 1.0,
+      "speedLabel": "",
+      "holdEndFrames": 0
+    },
+    {
+      "id": "profiles",
+      "demoId": "profiles",
+      "sourceRange": {
+        "startEvent": "path-calculated",
+        "offsetFrames": 0,
+        "durationSeconds": 8.0
+      },
+      "timelineFrames": 240,
+      "title": "Agent-specific clearance",
+      "narrationId": "profiles",
+      "evidenceIds": [],
+      "layout": "full-bleed",
+      "captionPosition": "bottom",
+      "speed": 1.0,
+      "speedLabel": "",
+      "holdEndFrames": 0
+    },
+    {
+      "id": "crawler",
+      "demoId": "crawler",
+      "sourceRange": {
+        "startEvent": "wall-contact",
+        "offsetFrames": -45,
+        "durationSeconds": 7.0
+      },
+      "timelineFrames": 210,
+      "title": "Floor · Wall · Ceiling",
+      "narrationId": "crawler",
+      "evidenceIds": [],
+      "layout": "full-bleed",
+      "captionPosition": "bottom",
+      "speed": 1.0,
+      "speedLabel": "",
+      "holdEndFrames": 0
+    },
+    {
+      "id": "traversal",
+      "demoId": "traversal",
+      "sourceRange": {
+        "startEvent": "traversal-started",
+        "offsetFrames": -45,
+        "durationSeconds": 7.0
+      },
+      "timelineFrames": 210,
+      "title": "Custom traversal links",
+      "narrationId": "traversal",
+      "evidenceIds": [],
+      "layout": "full-bleed",
+      "captionPosition": "bottom",
+      "speed": 1.0,
+      "speedLabel": "",
+      "holdEndFrames": 0
+    },
+    {
+      "id": "dynamic-door",
+      "demoId": "dynamic-door",
+      "sourceRange": {
+        "startEvent": "obstacle-toggled",
+        "offsetFrames": -45,
+        "durationSeconds": 5.0
+      },
+      "timelineFrames": 150,
+      "title": "Dynamic navigation",
+      "narrationId": "dynamic-door",
+      "evidenceIds": [],
+      "layout": "full-bleed",
+      "captionPosition": "bottom",
+      "speed": 1.0,
+      "speedLabel": "",
+      "holdEndFrames": 0
+    },
+    {
+      "id": "moving-platform",
+      "demoId": "moving-platform",
+      "sourceRange": {
+        "startEvent": "platform-docked",
+        "offsetFrames": -60,
+        "durationSeconds": 5.0
+      },
+      "timelineFrames": 150,
+      "title": "Dynamic navigation",
+      "narrationId": "moving-platform",
+      "evidenceIds": [],
+      "layout": "full-bleed",
+      "captionPosition": "bottom",
+      "speed": 1.0,
+      "speedLabel": "",
+      "holdEndFrames": 0
+    },
+    {
+      "id": "scaling",
+      "demoId": "scaling",
+      "sourceRange": {
+        "startFrame": 0,
+        "durationSeconds": 9.0
+      },
+      "timelineFrames": 270,
+      "title": "1,000-agent benchmark",
+      "narrationId": "benchmark",
+      "evidenceIds": ["bench-1000-agents", "qa-automated-tests"],
+      "layout": "benchmark-card",
+      "captionPosition": "bottom",
+      "speed": 1.0,
+      "speedLabel": "",
+      "holdEndFrames": 0
+    },
+    {
+      "id": "outro",
+      "demoId": "hook",
+      "sourceRange": {
+        "startFrame": 60,
+        "durationSeconds": 6.0
+      },
+      "timelineFrames": 180,
+      "title": "Free & open source",
+      "narrationId": "cta",
+      "evidenceIds": [],
+      "layout": "outro-card",
+      "captionPosition": "bottom",
+      "speed": 1.0,
+      "speedLabel": "",
+      "holdEndFrames": 0
+    }
+  ]
+}

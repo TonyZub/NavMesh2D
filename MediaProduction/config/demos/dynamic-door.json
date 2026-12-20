@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "dynamic-door",
+  "sceneAsset": "Assets/Samples/PlatformNavigation2D/Scenes/InteractiveShowcase.unity",
+  "source": "unity-gameview",
+  "seed": 42,
+  "capture": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 480,
+    "warmupFrames": 60,
+    "audio": false,
+    "format": "mp4"
+  },
+  "camera": {
+    "binding": "main-camera",
+    "mode": "fixed",
+    "orthographicSize": 5.5,
+    "disableSampleCamera": true
+  },
+  "actions": [
+    { "atFrame": 0, "type": "setPathVisualizerVisible", "target": "path-visualizer", "visible": true },
+    { "atFrame": 0, "type": "setObstacleBlocking", "target": "lower-gate", "blocking": false },
+    { "atFrame": 0, "type": "setDestination", "actor": "ground-walker", "target": "gate-far-side", "disableNpcBrain": true },
+    { "atFrame": 90, "type": "setObstacleBlocking", "target": "lower-gate", "blocking": true }
+  ],
+  "expectations": [
+    { "id": "door-toggled", "event": "obstacle-toggled", "afterFrame": 60, "beforeFrame": 240, "required": true },
+    { "id": "door-replan", "event": "path-invalidated", "afterFrame": 60, "beforeFrame": 300, "required": true }
+  ],
+  "screenshots": []
+}

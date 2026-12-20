@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "scaling",
+  "sceneAsset": "Assets/MediaProduction/Scenes/ScalingCapture.unity",
+  "source": "unity-gameview",
+  "seed": 20260005,
+  "capture": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 540,
+    "warmupFrames": 60,
+    "audio": false,
+    "format": "mp4"
+  },
+  "camera": {
+    "binding": "main-camera",
+    "mode": "fixed",
+    "orthographicSize": 10.0,
+    "disableSampleCamera": true
+  },
+  "actions": [],
+  "expectations": [
+    { "id": "scaling-active", "event": "path-calculated", "afterFrame": 0, "beforeFrame": 240, "required": true }
+  ],
+  "screenshots": []
+}

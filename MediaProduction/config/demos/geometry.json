@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "geometry",
+  "sceneAsset": "Assets/Samples/PlatformNavigation2D/Scenes/InteractiveShowcase.unity",
+  "source": "unity-editor-capture",
+  "seed": 42,
+  "capture": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 480,
+    "warmupFrames": 30,
+    "audio": false,
+    "format": "mp4"
+  },
+  "camera": {
+    "binding": "main-camera",
+    "mode": "fixed",
+    "orthographicSize": 8.5,
+    "disableSampleCamera": true
+  },
+  "actions": [
+    {
+      "atFrame": 0,
+      "type": "captureEditorView",
+      "editorTarget": "sceneView",
+      "screenshotId": "geometry",
+      "debugDisplayMode": "Geometry",
+      "width": 1920,
+      "height": 1080
+    }
+  ],
+  "expectations": [
+    { "id": "geometry-captured", "event": "editor-view-captured", "afterFrame": 0, "beforeFrame": 480, "required": true }
+  ],
+  "screenshots": [
+    { "id": "geometry", "event": "editor-view-captured", "atFrame": 0, "offsetFrames": 0, "filename": "png/geometry.png" }
+  ]
+}
