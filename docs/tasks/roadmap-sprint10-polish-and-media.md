@@ -11,7 +11,7 @@
 
 ---
 
-## Очередь задач Спринта 10 (`#68–#70`)
-- [ ] **#68 `[unity]`** — Исправить нижнюю геометрию/визуал `Block_CrawlerCeilingLoop` (+ ребейк), реализовать перевозку NPC (`NavigationAgent2D`) и игрока (`SamplePlayerController2D` + `SampleMovingPlatform2D`) на движущейся платформе (+ зеркало `Samples~`), и переснять обновлённые `60 FPS 1080p` клипы и диагностические PNG в `NavMesh2D/Recordings/launch-001/`.
-- [ ] **#69 `[media]`** — Пересобрать `MediaProduction/output/launch-001/` (`NavMesh2D_LinkedIn_EN_Silent.mp4`, `captions.en.srt`, все 13 GIF/PNG с удлинённым `dynamic-door.gif` `5.0 с`) из обновлённых захватов `#68`.
-- [ ] **#70 `[qa]`** — Автотесты совпадения нижней грани `Block_CrawlerCeilingLoop` с артом и перевозки игрока и NPC на движущейся платформе + финальный технический и визуальный QA обновлённого релиза `launch-001`.
+## Очередь задач Спринта 10 (`#68–#70`) — 100% Завершено (`Done`)
+- [x] **#68 `[unity]`** (`Done`, `1008e52`) — Исправить нижнюю геометрию/визуал `Block_CrawlerCeilingLoop` (11-вершинный фигурный `PolygonCollider2D` по своду арки + ребейк), реализовать перевозку NPC (`NavigationAgent2D`) и игрока (`SamplePlayerController2D` + `SampleMovingPlatform2D` + `SampleCharacterAnimator2D`) на движущейся платформе (+ зеркало `Samples~`), и переснять обновлённые `60 FPS 1080p` клипы и диагностические PNG в `NavMesh2D/Recordings/launch-001/`.
+- [x] **#69 `[media]`** (`Done`, `868248c`) — Пересобрать `MediaProduction/output/launch-001/` (`NavMesh2D_LinkedIn_EN_Silent.mp4`, `captions.en.srt`, все 13 GIF/PNG с удлинённым `dynamic-door.gif` `5.4 с` и поездкой верхом в `moving-platform.gif` / `dynamic-platform.png`) из обновлённых захватов `#68`.
+- [x] **#70 `[qa]`** (`Done`, `8a2816c`) — Автотесты совпадения нижней грани `Block_CrawlerCeilingLoop` с артом и перевозки игрока и NPC на движущейся платформе (`142/142` Unity 6 + `20/20` Vitest зелёные) + финальный технический и визуальный QA обновлённого релиза `launch-001` (`0 blocker / 0 major / 0 minor`, `humanApproval: pending`).
