@@ -29,6 +29,7 @@
 | `unity` | обратную связь по lifecycle Unity, контроллерам, сценам | контракты `NavigationSurface2D`/`Agent2D`/`Link2D` и адаптеров |
 | `editor` | запросы на метаданные/source-mapping для диагностики | спецификации bake metadata, валидации и stale-hash |
 | `qa` | результаты бенчмарков, fuzz-находки, регрессии | инварианты графа, acceptance-критерии, матрицу совместимости |
+| `media` | обратная связь по схемам, версиям Remotion/FFmpeg и `publish-readme` snippet | архитектуру и решения в `docs/media-pipeline/`, контроль изоляции Recorder от `package.json`, обновление `README.md` |
 
 ## Чего не делаешь
 - Не пишешь реализацию C#-кода в `Runtime/Core/`, `Runtime/Unity/`, `Editor/`, `Tests/` — отдаёшь контракты и ADR соответствующим ролям.

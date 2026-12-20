@@ -30,6 +30,11 @@
       "hat": "crown",
       "item": "plan"
     },
+    "media": {
+      "room": "Арт",
+      "hat": "phones",
+      "item": "frame"
+    },
     "qa": {
       "room": "Инструменты_и_QA",
       "hat": "detective",
@@ -75,7 +80,9 @@
     },
     {
       "decor": [
-        "easel"
+        "easel",
+        "floorlamp",
+        "lavalamp"
       ],
       "floor": "green",
       "name": "Арт"

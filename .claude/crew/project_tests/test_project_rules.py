@@ -116,7 +116,17 @@ class ProjectRulesTest(unittest.TestCase):
             self.assertIsNone(self.rules.check(FakeReadCtx("read_file", small_jpg)))
             self.assertIsNone(self.rules.check(FakeReadCtx("read_file", big_cs)))
 
-    def test_art_vs_unity_zone_ownership(self):
+            for ext in (".mp4", ".mov", ".webm", ".avi", ".mkv", ".wav", ".mp3", ".ogg", ".flac"):
+                tiny_media = Path(td) / f"clip{ext}"
+                tiny_media.write_bytes(b"0123456789")
+                m_err = self.rules.check(FakeReadCtx("read_file", tiny_media))
+                self.assertIsNotNone(m_err, f"Expected block for {ext}")
+                self.assertIn("ffprobe", m_err)
+                self.assertIn("24 MiB", m_err)
+                m_err_claude = self.rules.check(FakeReadCtx("Read", tiny_media))
+                self.assertIsNotNone(m_err_claude, f"Expected Read block for {ext}")
+
+    def test_art_vs_unity_and_media_zone_ownership(self):
         cfg = crewlib.load_config(ROOT)
         self.assertEqual(
             crewlib.zone_owner(ROOT / "NavMesh2D/Assets/Samples/PlatformNavigation2D/Art/Hero.png", cfg, ROOT),
@@ -137,6 +147,26 @@ class ProjectRulesTest(unittest.TestCase):
         self.assertEqual(
             crewlib.zone_owner(ROOT / "NavMesh2D/Assets/Samples/PlatformNavigation2D/Scenes/InteractiveShowcase.unity", cfg, ROOT),
             "unity",
+        )
+        self.assertEqual(
+            crewlib.zone_owner(ROOT / "NavMesh2D/Assets/MediaProduction/Runtime/ShowcaseDirector.cs", cfg, ROOT),
+            "unity",
+        )
+        self.assertEqual(
+            crewlib.zone_owner(ROOT / "MediaProduction/src/cli.ts", cfg, ROOT),
+            "media",
+        )
+        self.assertEqual(
+            crewlib.zone_owner(ROOT / "docs/media/overview.gif", cfg, ROOT),
+            "media",
+        )
+        self.assertEqual(
+            crewlib.zone_owner(ROOT / "docs/media-pipeline/Decisions.md", cfg, ROOT),
+            "architect",
+        )
+        self.assertEqual(
+            crewlib.zone_owner(ROOT / "NavMesh2D_Automated_Media_Production_Plan.md", cfg, ROOT),
+            "architect",
         )
 
     def test_rules_call_style_is_ctx(self):

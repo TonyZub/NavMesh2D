@@ -76,7 +76,9 @@
       "zones": [
         "docs/adr",
         "docs/architecture",
+        "docs/media-pipeline",
         "docs/PlatformNavigation2D_Development_Plan.md",
+        "NavMesh2D_Automated_Media_Production_Plan.md",
         "README.md",
         "CHANGELOG.md",
         "NavMesh2D/Packages/manifest.json",
@@ -134,6 +136,15 @@
       ],
       "mcp": ["unityEditorMCP"],
       "prompt": [".claude/crew/roles/art.md"],
+      "effort": "high"
+    },
+    "media": {
+      "zones": [
+        "MediaProduction",
+        "docs/media"
+      ],
+      "mcp": [],
+      "prompt": [".claude/crew/roles/media.md"],
       "effort": "high"
     }
   }

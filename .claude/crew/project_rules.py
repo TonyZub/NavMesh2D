@@ -3,8 +3,9 @@
 - Очистка консоли Unity (`read_console` с `action="clear"`) меняет состояние редактора — требует бронь `unity`.
 - Вызовы `unityEditorMCP`, пишущие файлы (скрипты, ассеты, сцены, префабы, ScriptableObjects, текстуры/материалы),
   проверяются по зонам ролей.
-- Защита от лимита 24 MiB inline media в `agy` (опыт MagicCards): `read_file` / `Read` блокируется для изображений
-  тяжелее 350 КБ с подсказкой создать уменьшенное JPEG-превью через `.claude/crew/tools/art_preview.py`.
+- Защита от лимита 24 MiB inline media в `agy` (опыт MagicCards): `read_file` / `Read` блокируется для видео/аудио
+  файлов любого размера (`.mp4`, `.mov`, `.webm`, `.avi`, `.mkv`, `.wav`, `.mp3`, `.ogg`, `.flac`) и для изображений
+  тяжелее 350 КБ с подсказкой использовать `ffprobe` / уменьшенные JPEG-превью через `.claude/crew/tools/art_preview.py`.
 """
 from pathlib import Path
 
@@ -15,6 +16,7 @@ _SO_READ_ACTIONS = {"get", "read", "inspect"}
 _GENERIC_READ_ACTIONS = {"get", "read", "inspect", "list", "info", "search", "get_info", "get_properties"}
 
 IMAGE_READ_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tga", ".tif", ".tiff", ".gif"}
+MEDIA_BLOCKED_EXTS = {".mp4", ".mov", ".webm", ".avi", ".mkv", ".wav", ".mp3", ".ogg", ".flac"}
 MAX_INLINE_IMAGE_BYTES = 350 * 1024  # 350 KB — protects against Antigravity 24 MiB session media budget
 
 
@@ -40,7 +42,15 @@ def _check_large_image_read(ctx) -> str | None:
     if not p.is_absolute():
         base = getattr(ctx, "cwd", None) or getattr(ctx, "root", None) or Path(".")
         p = (Path(base) / p).resolve()
-    if p.suffix.casefold() not in IMAGE_READ_EXTS:
+    suffix = p.suffix.casefold()
+    if suffix in MEDIA_BLOCKED_EXTS:
+        return (
+            f"Чтение видео/аудио ({suffix}) через read_file запрещено независимо от размера: "
+            f"в agy действует жёсткий лимит 24 MiB inline media на сессию (переполнение ломает даже /compact). "
+            f"Проверяй метаданные и кадры через ffprobe, а для визуального просмотра извлекай уменьшенные "
+            f"JPEG-кадры/контакт-листы (<= 350 КБ) через ffmpeg или python .claude/crew/tools/art_preview.py preview."
+        )
+    if suffix not in IMAGE_READ_EXTS:
         return None
     try:
         size = p.stat().st_size

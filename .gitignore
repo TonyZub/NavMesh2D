@@ -160,6 +160,14 @@ crashlytics-build.properties
 /NavMesh2D/[Aa]ssets/_Recovery.meta
 /NavMesh2D/[Aa]ssets/Plugins/Editor/JetBrains*
 
+# Media production pipeline (generated work/output, local paths, Node/Remotion cache)
+/MediaProduction/node_modules/
+/MediaProduction/work/
+/MediaProduction/output/
+/MediaProduction/media.local.json
+/MediaProduction/.remotion/
+/MediaProduction/remotion/public/_staging/
+
 # ai-crew machine-local & runtime state
 .claude/crew/local.json
 .claude/crew/local.agy.json

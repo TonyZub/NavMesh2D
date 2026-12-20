@@ -32,6 +32,7 @@
 | `editor` | запросы на сериализуемые поля и debug-хуки компонентов | стабильные `SerializedProperty`, события и данные для Gizmos |
 | `qa` | PlayMode-баги, сценарии регрессии, требования к golden scenes | воспроизводимые golden/demo-сцены и фиксы runtime-слоя |
 | `art` | готовые нарезанные спрайты, тайлы и материалы в `Art/` (синхронизированные в `Samples~/InteractiveShowcase/Art/`) | требования к размерам/pivot/коллайдерам, слоям сортировки и кадрам анимаций; сборка префабов и `InteractiveShowcase.unity` |
+| `media` | спецификацию JSON-схемы capture-манифестов/event markers и запросы на framing/тайминги | capture-only fixtures и `ShowcaseDirector` в `NavMesh2D/Assets/MediaProduction/`, реальные raw clips и манифесты |
 
 ## Чего не делаешь
 - Не переносишь алгоритмы геометрии, графа и поиска пути в `MonoBehaviour` — алгоритмы принадлежат `core`.
