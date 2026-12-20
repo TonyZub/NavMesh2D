@@ -716,6 +716,284 @@ namespace PlatformNavigation2D.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator InteractiveShowcaseScene_PlayerIdleOnMovingPlatform_RidesFromDockAToDockBWithoutSlipping()
+        {
+#if UNITY_EDITOR
+            yield return LoadSceneAsync(ShowcaseScenePath);
+
+            GameObject playerObj = GameObject.Find("Player");
+            GameObject platformObj = GameObject.Find("MovingPlatform_DynamicIsland");
+            Assert.That(playerObj, Is.Not.Null, "InteractiveShowcase must contain Player.");
+            Assert.That(platformObj, Is.Not.Null, "InteractiveShowcase must contain MovingPlatform_DynamicIsland.");
+
+            Component controller = FindComponentByTypeName(playerObj, "SamplePlayerController2D");
+            Component shuttle = FindComponentByTypeName(platformObj, "SampleMovingPlatform2D");
+            Rigidbody2D playerBody = playerObj.GetComponent<Rigidbody2D>();
+            Collider2D platformCollider = platformObj.GetComponent<Collider2D>();
+
+            Assert.That(controller, Is.Not.Null, "Player must have SamplePlayerController2D.");
+            Assert.That(shuttle, Is.Not.Null, "MovingPlatform_DynamicIsland must have SampleMovingPlatform2D.");
+            Assert.That(playerBody, Is.Not.Null, "Player must have Rigidbody2D.");
+            Assert.That(platformCollider, Is.Not.Null, "MovingPlatform_DynamicIsland must have Collider2D.");
+
+            // Snap shuttle to Dock A with a brief dwell so transit begins deterministically.
+            Type shuttleType = shuttle.GetType();
+            FieldInfo dockAField = shuttleType.GetField("_dockPositionA", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo dockBField = shuttleType.GetField("_dockPositionB", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo speedField = shuttleType.GetField("_moveSpeed", BindingFlags.Instance | BindingFlags.NonPublic);
+            MethodInfo configureMethod = shuttleType.GetMethod("Configure", BindingFlags.Instance | BindingFlags.Public);
+            MethodInfo snapMethod = shuttleType.GetMethod("SnapToDock", BindingFlags.Instance | BindingFlags.Public);
+            Assert.That(dockAField, Is.Not.Null);
+            Assert.That(dockBField, Is.Not.Null);
+            Assert.That(speedField, Is.Not.Null);
+            Assert.That(configureMethod, Is.Not.Null);
+            Assert.That(snapMethod, Is.Not.Null);
+
+            Vector2 dockA = (Vector2)dockAField.GetValue(shuttle);
+            Vector2 dockB = (Vector2)dockBField.GetValue(shuttle);
+            float moveSpeed = (float)speedField.GetValue(shuttle);
+            configureMethod.Invoke(shuttle, new object[] { dockA, dockB, moveSpeed, 0.15f });
+            snapMethod.Invoke(shuttle, new object[] { true });
+            Physics2D.SyncTransforms();
+
+            Type ctrlType = controller.GetType();
+            PropertyInfo isGroundedProp = ctrlType.GetProperty("IsGrounded", BindingFlags.Instance | BindingFlags.Public);
+            FieldInfo horizField = ctrlType.GetField("_horizontalInput", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo vertField = ctrlType.GetField("_verticalInput", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(isGroundedProp, Is.Not.Null);
+            Assert.That(horizField, Is.Not.Null);
+
+            // Place Player idle on top of MovingPlatform_DynamicIsland at Dock A.
+            Bounds platBounds = platformCollider.bounds;
+            TeleportPlayer(playerObj, playerBody, new Vector2(platBounds.center.x, platBounds.max.y + 0.04f));
+            horizField.SetValue(controller, 0f);
+            if (vertField != null)
+            {
+                vertField.SetValue(controller, 0f);
+            }
+
+            // Let Player settle on the platform while still docked.
+            yield return WaitFixedSteps(8);
+
+            Assert.That((bool)isGroundedProp.GetValue(controller), Is.True, "Player must be grounded on MovingPlatform_DynamicIsland at Dock A.");
+            float startPlatformX = platformObj.transform.position.x;
+            float initialRelativeOffsetX = playerObj.transform.position.x - startPlatformX;
+            float maxRelativeDriftX = 0f;
+            int ungroundedFrames = 0;
+
+            float elapsed = 0f;
+            while (elapsed < 4.0f)
+            {
+                horizField.SetValue(controller, 0f);
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+
+                float currentPlatformX = platformObj.transform.position.x;
+                float currentRelativeX = playerObj.transform.position.x - currentPlatformX;
+                float driftX = Mathf.Abs(currentRelativeX - initialRelativeOffsetX);
+                if (driftX > maxRelativeDriftX)
+                {
+                    maxRelativeDriftX = driftX;
+                }
+
+                if (!(bool)isGroundedProp.GetValue(controller))
+                {
+                    ungroundedFrames++;
+                }
+
+                if (Mathf.Abs(currentPlatformX - startPlatformX) >= 1.5f)
+                {
+                    break;
+                }
+            }
+
+            float platformTravelX = Mathf.Abs(platformObj.transform.position.x - startPlatformX);
+            Assert.That(
+                platformTravelX,
+                Is.GreaterThan(1.2f),
+                "MovingPlatform_DynamicIsland must travel > 1.2m toward Dock B (traveled " + platformTravelX.ToString("F2") + "m).");
+            Assert.That(
+                maxRelativeDriftX,
+                Is.LessThanOrEqualTo(0.15f),
+                "Idle Player must ride MovingPlatform_DynamicIsland without slipping (max X drift=" + maxRelativeDriftX.ToString("F3") + "m).");
+            Assert.That(
+                ungroundedFrames,
+                Is.EqualTo(0),
+                "Idle Player riding MovingPlatform_DynamicIsland must remain IsGrounded == true throughout transit.");
+#else
+            Assert.Ignore("EditorSceneManager.LoadSceneAsyncInPlayMode is Editor PlayMode only.");
+            yield break;
+#endif
+        }
+
+        [UnityTest]
+        public IEnumerator InteractiveShowcaseScene_NavigationAgentOnMovingPlatform_RidesZeroGcAndExitsAtDockB()
+        {
+#if UNITY_EDITOR
+            yield return LoadSceneAsync(ShowcaseScenePath);
+
+            NavigationWorld2D world = UnityEngine.Object.FindFirstObjectByType<NavigationWorld2D>();
+            GameObject platformObj = GameObject.Find("MovingPlatform_DynamicIsland");
+            GameObject dockRightObj = GameObject.Find("DockLedge_Right");
+            GameObject walkerObj = GameObject.Find("NPC_GroundWalker");
+
+            Assert.That(world, Is.Not.Null, "InteractiveShowcase must contain NavigationWorld2D.");
+            Assert.That(platformObj, Is.Not.Null, "InteractiveShowcase must contain MovingPlatform_DynamicIsland.");
+            Assert.That(dockRightObj, Is.Not.Null, "InteractiveShowcase must contain DockLedge_Right.");
+            Assert.That(walkerObj, Is.Not.Null, "InteractiveShowcase must contain NPC_GroundWalker.");
+
+            NavigationSurface2D platformSurface = platformObj.GetComponent<NavigationSurface2D>();
+            Collider2D platformCollider = platformObj.GetComponent<Collider2D>();
+            Collider2D dockRightCollider = dockRightObj.GetComponent<Collider2D>();
+            NavigationAgent2D agent = walkerObj.GetComponent<NavigationAgent2D>();
+            Component shuttle = FindComponentByTypeName(platformObj, "SampleMovingPlatform2D");
+            Component brain = FindComponentByTypeName(walkerObj, "SampleNpcBrain2D");
+
+            Assert.That(platformSurface, Is.Not.Null);
+            Assert.That(platformSurface.IsDynamicIsland, Is.True);
+            Assert.That(platformCollider, Is.Not.Null);
+            Assert.That(dockRightCollider, Is.Not.Null);
+            Assert.That(agent, Is.Not.Null);
+            Assert.That(shuttle, Is.Not.Null);
+
+            if (brain is Behaviour brainBehaviour)
+            {
+                brainBehaviour.enabled = false;
+            }
+
+            // Configure shuttle with short dwell from Dock A to Dock B.
+            Type shuttleType = shuttle.GetType();
+            FieldInfo dockAField = shuttleType.GetField("_dockPositionA", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo dockBField = shuttleType.GetField("_dockPositionB", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo speedField = shuttleType.GetField("_moveSpeed", BindingFlags.Instance | BindingFlags.NonPublic);
+            MethodInfo configureMethod = shuttleType.GetMethod("Configure", BindingFlags.Instance | BindingFlags.Public);
+            MethodInfo snapMethod = shuttleType.GetMethod("SnapToDock", BindingFlags.Instance | BindingFlags.Public);
+            PropertyInfo isDockedProp = shuttleType.GetProperty("IsDocked", BindingFlags.Instance | BindingFlags.Public);
+
+            Vector2 dockA = (Vector2)dockAField.GetValue(shuttle);
+            Vector2 dockB = (Vector2)dockBField.GetValue(shuttle);
+            float moveSpeed = (float)speedField.GetValue(shuttle);
+            configureMethod.Invoke(shuttle, new object[] { dockA, dockB, moveSpeed, 0.12f });
+            snapMethod.Invoke(shuttle, new object[] { true });
+            Physics2D.SyncTransforms();
+            world.FlushDynamicUpdates();
+
+            // Place NPC_GroundWalker on MovingPlatform_DynamicIsland and assign destination on DockLedge_Right.
+            Bounds platBounds = platformCollider.bounds;
+            walkerObj.transform.position = new Vector3(platBounds.center.x, platBounds.max.y, walkerObj.transform.position.z);
+            agent.Stop();
+            agent.Resume();
+
+            Bounds dockRightBounds = dockRightCollider.bounds;
+            Vector2 rightBankGoal = new Vector2(dockRightBounds.center.x, dockRightBounds.max.y);
+            agent.SetDestination(rightBankGoal);
+
+            yield return null;
+            yield return null;
+
+            Assert.That(
+                agent.RidingSurface,
+                Is.EqualTo(platformSurface),
+                "NavigationAgent2D standing on MovingPlatform_DynamicIsland must lock onto its DynamicIsland surface.");
+
+            float startPlatformX = platformObj.transform.position.x;
+            bool observedTransitCarry = false;
+            bool reachedRightBank = false;
+            float elapsed = 0f;
+
+            while (elapsed < 6.0f)
+            {
+                yield return null;
+                elapsed += Time.deltaTime;
+
+                bool docked = (bool)isDockedProp.GetValue(shuttle);
+                float platformTravel = Mathf.Abs(platformObj.transform.position.x - startPlatformX);
+                if (!docked && platformTravel > 0.6f && ReferenceEquals(agent.RidingSurface, platformSurface))
+                {
+                    float offsetFromPlatformCenter = Mathf.Abs(walkerObj.transform.position.x - platformObj.transform.position.x);
+                    if (offsetFromPlatformCenter <= platBounds.extents.x + 0.15f)
+                    {
+                        observedTransitCarry = true;
+                    }
+                }
+
+                if (Vector2.Distance((Vector2)walkerObj.transform.position, rightBankGoal) <= 0.45f)
+                {
+                    reachedRightBank = true;
+                    break;
+                }
+            }
+
+            Assert.That(
+                observedTransitCarry,
+                Is.True,
+                "NavigationAgent2D must be carried along with MovingPlatform_DynamicIsland during transit.");
+            Assert.That(
+                reachedRightBank,
+                Is.True,
+                "NavigationAgent2D must disembark onto DockLedge_Right after docking at Dock B (pos="
+                + walkerObj.transform.position + ", goal=" + rightBankGoal + ", status=" + agent.PathStatus + ").");
+
+            // Part 2: Deterministic 0 B GC audit for DynamicIsland riding ticks after warmup.
+            if (shuttle is Behaviour shuttleBehaviour)
+            {
+                shuttleBehaviour.enabled = false;
+            }
+
+            agent.enabled = false;
+            snapMethod.Invoke(shuttle, new object[] { true });
+            world.FlushDynamicUpdates();
+            Bounds settledBounds = platformCollider.bounds;
+            walkerObj.transform.position = new Vector3(settledBounds.center.x, settledBounds.max.y, walkerObj.transform.position.z);
+            agent.SetDestination(new Vector2(settledBounds.center.x, settledBounds.max.y));
+
+            const float stepDx = 0.03f;
+            for (int i = 0; i < 10; i++)
+            {
+                Vector3 p = platformObj.transform.position;
+                platformObj.transform.position = new Vector3(p.x + stepDx, p.y, p.z);
+                world.FlushDynamicUpdates();
+                agent.ManualTick(0.016f);
+            }
+
+            Assert.That(agent.RidingSurface, Is.EqualTo(platformSurface), "Agent must remain latched to DynamicIsland during warmup ticks.");
+
+            float xBeforeMeasure = walkerObj.transform.position.x;
+            float platBeforeMeasure = platformObj.transform.position.x;
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            long bytesBefore = GC.GetAllocatedBytesForCurrentThread();
+
+            const int measuredTicks = 60;
+            for (int i = 0; i < measuredTicks; i++)
+            {
+                Vector3 p = platformObj.transform.position;
+                platformObj.transform.position = new Vector3(p.x + stepDx, p.y, p.z);
+                world.FlushDynamicUpdates();
+                agent.ManualTick(0.016f);
+            }
+
+            long allocatedBytes = Math.Max(0L, GC.GetAllocatedBytesForCurrentThread() - bytesBefore);
+            float agentTravel = walkerObj.transform.position.x - xBeforeMeasure;
+            float platformTravelMeasured = platformObj.transform.position.x - platBeforeMeasure;
+
+            Assert.That(
+                allocatedBytes,
+                Is.EqualTo(0L),
+                "NavigationAgent2D riding on MovingPlatform_DynamicIsland must allocate 0 B GC after warmup.");
+            Assert.That(
+                Mathf.Abs(agentTravel - platformTravelMeasured),
+                Is.LessThanOrEqualTo(0.01f),
+                "NavigationAgent2D must match DynamicIsland displacement exactly during deterministic riding ticks.");
+#else
+            Assert.Ignore("EditorSceneManager.LoadSceneAsyncInPlayMode is Editor PlayMode only.");
+            yield break;
+#endif
+        }
+
+        [UnityTest]
         public IEnumerator Golden07Scene_InPlayMode_LoadsNavigationWorldWithActiveLinks()
         {
 #if UNITY_EDITOR

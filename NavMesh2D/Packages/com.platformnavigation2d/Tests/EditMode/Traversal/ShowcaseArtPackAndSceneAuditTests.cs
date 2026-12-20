@@ -396,6 +396,136 @@ namespace PlatformNavigation2D.Tests.EditMode.Traversal
         }
 
         [Test]
+        public void InteractiveShowcaseScene_BlockCrawlerCeilingLoop_BottomArchColliderMatchesVisibleArtWithinTolerance()
+        {
+            const float maxAllowedGapWorldUnits = 0.085f;
+            const int sampleColumns = 9;
+            EditorSceneManager.OpenScene(ShowcaseScenePath, OpenSceneMode.Single);
+
+            GameObject crawlerBlock = GameObject.Find("Block_CrawlerCeilingLoop");
+            Assert.That(crawlerBlock, Is.Not.Null, "Missing Block_CrawlerCeilingLoop in InteractiveShowcase.");
+
+            PolygonCollider2D polygon = crawlerBlock.GetComponent<PolygonCollider2D>();
+            Assert.That(polygon, Is.Not.Null, "Block_CrawlerCeilingLoop must use PolygonCollider2D matching its underside arch.");
+
+            SpriteRenderer visual = FindRepresentativePlatformSpriteRenderer(crawlerBlock);
+            Assert.That(visual, Is.Not.Null, "Block_CrawlerCeilingLoop must have a visual SpriteRenderer.");
+            Assert.That(visual.sprite, Is.Not.Null);
+
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            var decodedTextures = new Dictionary<string, Texture2D>(2);
+            try
+            {
+                Texture2D decoded = LoadDecodedSpriteTexture(projectRoot, visual.sprite, decodedTextures);
+                Color32[] pixels = decoded.GetPixels32();
+                int texWidth = decoded.width;
+                Rect rect = visual.sprite.rect;
+                int minY = Mathf.Clamp(Mathf.RoundToInt(rect.y), 0, decoded.height - 1);
+                int maxY = Mathf.Clamp(Mathf.RoundToInt(rect.yMax) - 1, minY, decoded.height - 1);
+
+                // 1. Audit the central arch ceiling apex (45%..55%): per-column |colliderY(x) - visibleArtY(x)|
+                //    median must stay <= 0.085 m (evaluates curved collider at each column's exact worldX to avoid peak bias).
+                int apexMinX = Mathf.Clamp(Mathf.RoundToInt(rect.x + (rect.width * 0.45f)), 0, texWidth - 1);
+                int apexMaxX = Mathf.Clamp(Mathf.RoundToInt(rect.x + (rect.width * 0.55f)), apexMinX, texWidth - 1);
+                var apexDeltas = new List<float>(apexMaxX - apexMinX + 1);
+                for (int x = apexMinX; x <= apexMaxX; x++)
+                {
+                    for (int y = minY; y <= maxY; y++)
+                    {
+                        if (pixels[(y * texWidth) + x].a > 32)
+                        {
+                            float localX = (x - rect.x - visual.sprite.pivot.x) / visual.sprite.pixelsPerUnit;
+                            float localY = (y - rect.y - visual.sprite.pivot.y) / visual.sprite.pixelsPerUnit;
+                            Vector3 worldPoint = visual.transform.TransformPoint(new Vector3(localX, localY, 0f));
+                            float colY = EvaluateColliderBottomWorldYAtX(polygon, worldPoint.x);
+                            apexDeltas.Add(Mathf.Abs(colY - worldPoint.y));
+                            break;
+                        }
+                    }
+                }
+
+                Assert.That(apexDeltas.Count, Is.GreaterThan(0), "Expected opaque pixels in Block_CrawlerCeilingLoop central arch band.");
+                apexDeltas.Sort();
+                float medianApexGap = apexDeltas[apexDeltas.Count / 2];
+                float apexColliderWorldY = EvaluateColliderBottomWorldYAtX(polygon, visual.transform.position.x);
+
+                Assert.That(
+                    medianApexGap,
+                    Is.LessThanOrEqualTo(maxAllowedGapWorldUnits),
+                    "Block_CrawlerCeilingLoop central arch collider median vertical delta (" + medianApexGap.ToString("F3")
+                    + "m) exceeds max tolerance (" + maxAllowedGapWorldUnits.ToString("F3") + "m).");
+
+                // 2. Across the full underside span (15%..85%), ensure the collider never hangs below visible art
+                //    into empty air (<= 0.085 m air gap), while allowing thin decorative crystal tips to protrude downward.
+                float shoulderLeftColliderY = 0f;
+                float shoulderRightColliderY = 0f;
+                int verifiedSamples = 0;
+                for (int i = 0; i < sampleColumns; i++)
+                {
+                    float t = Mathf.Lerp(0.15f, 0.85f, i / (float)(sampleColumns - 1));
+                    int pixelX = Mathf.Clamp(Mathf.RoundToInt(rect.x + (rect.width * t)), 0, texWidth - 1);
+                    float localX = (pixelX - rect.x - visual.sprite.pivot.x) / visual.sprite.pixelsPerUnit;
+                    float worldX = visual.transform.TransformPoint(new Vector3(localX, 0f, 0f)).x;
+
+                    int bottomOpaqueRow = -1;
+                    for (int y = minY; y <= maxY; y++)
+                    {
+                        if (pixels[(y * texWidth) + pixelX].a > 32)
+                        {
+                            bottomOpaqueRow = y;
+                            break;
+                        }
+                    }
+
+                    Assert.That(
+                        bottomOpaqueRow,
+                        Is.GreaterThanOrEqualTo(0),
+                        "Expected opaque pixels in Block_CrawlerCeilingLoop column t=" + t.ToString("F2"));
+
+                    float localBottomY = (bottomOpaqueRow - rect.y - visual.sprite.pivot.y) / visual.sprite.pixelsPerUnit;
+                    float artBottomWorldY = visual.transform.TransformPoint(new Vector3(localX, localBottomY, 0f)).y;
+                    float colliderBottomWorldY = EvaluateColliderBottomWorldYAtX(polygon, worldX);
+                    float airGapBelowArt = artBottomWorldY - colliderBottomWorldY;
+
+                    Assert.That(
+                        airGapBelowArt,
+                        Is.LessThanOrEqualTo(maxAllowedGapWorldUnits),
+                        "Block_CrawlerCeilingLoop collider hangs in empty air below visible underside art at t="
+                        + t.ToString("F2") + " (artY=" + artBottomWorldY.ToString("F3")
+                        + ", colY=" + colliderBottomWorldY.ToString("F3")
+                        + ", airGap=" + airGapBelowArt.ToString("F3") + "m).");
+
+                    if (i == 0)
+                    {
+                        shoulderLeftColliderY = colliderBottomWorldY;
+                    }
+                    else if (i == sampleColumns - 1)
+                    {
+                        shoulderRightColliderY = colliderBottomWorldY;
+                    }
+
+                    verifiedSamples++;
+                }
+
+                Assert.That(verifiedSamples, Is.EqualTo(sampleColumns));
+                Assert.That(
+                    apexColliderWorldY - Mathf.Max(shoulderLeftColliderY, shoulderRightColliderY),
+                    Is.GreaterThanOrEqualTo(0.50f),
+                    "Block_CrawlerCeilingLoop underside collider must follow the curved arch (apex >= 0.50 m above shoulders).");
+            }
+            finally
+            {
+                foreach (KeyValuePair<string, Texture2D> pair in decodedTextures)
+                {
+                    if (pair.Value != null)
+                    {
+                        UnityEngine.Object.DestroyImmediate(pair.Value);
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void InteractiveShowcaseScene_AllSpriteRenderers_UseValidUnlitMaterialWithoutSpriteLitShader()
         {
             EditorSceneManager.OpenScene(ShowcaseScenePath, OpenSceneMode.Single);
@@ -510,12 +640,11 @@ namespace PlatformNavigation2D.Tests.EditMode.Traversal
             return best;
         }
 
-        private static float ComputeVisibleTopArtWorldY(
+        private static Texture2D LoadDecodedSpriteTexture(
             string projectRoot,
-            SpriteRenderer renderer,
+            Sprite sprite,
             Dictionary<string, Texture2D> textureCache)
         {
-            Sprite sprite = renderer.sprite;
             string assetPath = AssetDatabase.GetAssetPath(sprite.texture);
             Assert.That(assetPath, Is.Not.Null.And.Not.Empty, "Missing asset path for sprite " + sprite.name);
 
@@ -526,6 +655,17 @@ namespace PlatformNavigation2D.Tests.EditMode.Traversal
                 Assert.That(decoded.LoadImage(File.ReadAllBytes(fullPath), markNonReadable: false), Is.True);
                 textureCache[assetPath] = decoded;
             }
+
+            return decoded;
+        }
+
+        private static float ComputeVisibleTopArtWorldY(
+            string projectRoot,
+            SpriteRenderer renderer,
+            Dictionary<string, Texture2D> textureCache)
+        {
+            Sprite sprite = renderer.sprite;
+            Texture2D decoded = LoadDecodedSpriteTexture(projectRoot, sprite, textureCache);
 
             Rect rect = sprite.rect;
             int minX = Mathf.Clamp(Mathf.RoundToInt(rect.x + (rect.width * 0.25f)), 0, decoded.width - 1);
@@ -601,6 +741,45 @@ namespace PlatformNavigation2D.Tests.EditMode.Traversal
             }
 
             return collider.bounds.max.y;
+        }
+
+        private static float EvaluateColliderBottomWorldYAtX(PolygonCollider2D polygon, float worldX)
+        {
+            float bestY = float.PositiveInfinity;
+            bool foundIntersection = false;
+            Transform tr = polygon.transform;
+
+            for (int p = 0; p < polygon.pathCount; p++)
+            {
+                Vector2[] pts = polygon.GetPath(p);
+                int n = pts.Length;
+                for (int i = 0; i < n; i++)
+                {
+                    Vector2 a = tr.TransformPoint(pts[i] + polygon.offset);
+                    Vector2 b = tr.TransformPoint(pts[(i + 1) % n] + polygon.offset);
+
+                    float xMin = Mathf.Min(a.x, b.x);
+                    float xMax = Mathf.Max(a.x, b.x);
+                    if (worldX < xMin - 1e-4f || worldX > xMax + 1e-4f)
+                    {
+                        continue;
+                    }
+
+                    float spanX = b.x - a.x;
+                    float yAtX = Mathf.Abs(spanX) > 1e-5f
+                        ? Mathf.Lerp(a.y, b.y, Mathf.Clamp01((worldX - a.x) / spanX))
+                        : Mathf.Min(a.y, b.y);
+
+                    if (yAtX < bestY)
+                    {
+                        bestY = yAtX;
+                        foundIntersection = true;
+                    }
+                }
+            }
+
+            Assert.That(foundIntersection, Is.True, "PolygonCollider2D has no underside edge intersecting worldX=" + worldX.ToString("F2"));
+            return bestY;
         }
 
         private static void AssertMinimumSubSpriteCount(string assetPath, int expectedCount)
