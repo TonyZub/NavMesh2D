@@ -1,0 +1,25 @@
+{
+    "name": "PlatformNavigation2D.MediaProduction.Editor",
+    "rootNamespace": "PlatformNavigation2D.MediaProduction.Editor",
+    "references": [
+        "PlatformNavigation2D.Core",
+        "PlatformNavigation2D.Unity",
+        "PlatformNavigation2D.Samples",
+        "PlatformNavigation2D.Editor",
+        "PlatformNavigation2D.MediaProduction.Runtime",
+        "Unity.Recorder",
+        "Unity.Recorder.Base",
+        "Unity.Recorder.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
