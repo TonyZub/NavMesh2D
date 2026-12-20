@@ -167,7 +167,13 @@ namespace PlatformNavigation2D.Samples.Visuals
 
             if (_player != null)
             {
-                return _player.CurrentVelocity;
+                return _player.RelativeVelocity;
+            }
+
+            if (_agent != null)
+            {
+                Vector2 ridingDelta = _agent.LastRidingDelta;
+                return new Vector2((delta.x - ridingDelta.x) / deltaTime, (delta.y - ridingDelta.y) / deltaTime);
             }
 
             return new Vector2(delta.x / deltaTime, delta.y / deltaTime);

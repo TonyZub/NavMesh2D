@@ -41,7 +41,7 @@ MonoBehaviour:
       _isLocalSpace: 1
     _spans:
     - _id: 0
-      _sourceId: 157390
+      _sourceId: 121340
       _contourIndex: 0
       _segmentIndex: 0
       _start: {x: -1.8, y: -0.3}
@@ -57,7 +57,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 1
-      _sourceId: 157390
+      _sourceId: 121340
       _contourIndex: 0
       _segmentIndex: 1
       _start: {x: 1.8, y: -0.3}
@@ -73,7 +73,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 2
-      _sourceId: 157390
+      _sourceId: 121340
       _contourIndex: 0
       _segmentIndex: 2
       _start: {x: 1.8, y: 0.3}
@@ -89,7 +89,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     - _id: 3
-      _sourceId: 157390
+      _sourceId: 121340
       _contourIndex: 0
       _segmentIndex: 3
       _start: {x: -1.8, y: 0.3}
@@ -105,7 +105,7 @@ MonoBehaviour:
       _areaId: 0
       _flags: 0
     _sources:
-    - _sourceId: 157390
+    - _sourceId: 121340
       _sourceName: MovingPlatform_DynamicIsland
       _kind: 1
       _areaId: 0

@@ -9,7 +9,10 @@ namespace PlatformNavigation2D.Samples.World
     /// <summary>
     /// Deterministic kinematic shuttle moving a <c>DynamicIsland</c> platform between two world-space
     /// docks with configurable dwell pauses so navigation bridges connect and disconnect cleanly (0 B GC).
+    /// Runs before <c>NavigationAgent2D</c> and uses kinematic <see cref="Rigidbody2D.MovePosition"/> when
+    /// attached so interpolated players and riding NPCs stay lockstepped with zero jitter.
     /// </summary>
+    [DefaultExecutionOrder(-50)]
     [DisallowMultipleComponent]
     public sealed class SampleMovingPlatform2D : MonoBehaviour
     {
@@ -33,6 +36,7 @@ namespace PlatformNavigation2D.Samples.World
         [Tooltip("Start paused at Dock A before heading toward Dock B.")]
         [SerializeField] private bool _startAtDockA = true;
 
+        private Rigidbody2D _body;
         private bool _headingToB = true;
         private float _dwellRemaining;
         private bool _isDocked = true;
@@ -54,6 +58,11 @@ namespace PlatformNavigation2D.Samples.World
         public bool IsDocked => _isDocked;
 
         /// <summary>
+        /// Current linear velocity of the platform in world units per second (<see cref="Vector2.zero"/> when docked).
+        /// </summary>
+        public Vector2 CurrentVelocity { get; private set; }
+
+        /// <summary>
         /// Human-readable dock state string displayed in the showcase HUD (zero allocation).
         /// </summary>
         public string DockStatusLabel
@@ -69,14 +78,30 @@ namespace PlatformNavigation2D.Samples.World
             }
         }
 
+        private void Awake()
+        {
+            TryGetComponent(out _body);
+        }
+
         private void Start()
         {
             SnapToDock(_startAtDockA);
         }
 
+        private void FixedUpdate()
+        {
+            if (HasKinematicBody())
+            {
+                StepShuttle(Time.fixedDeltaTime, useKinematicBody: true);
+            }
+        }
+
         private void Update()
         {
-            StepShuttle(Time.deltaTime);
+            if (!HasKinematicBody())
+            {
+                StepShuttle(Time.deltaTime, useKinematicBody: false);
+            }
         }
 
         /// <summary>
@@ -101,16 +126,33 @@ namespace PlatformNavigation2D.Samples.World
         /// <param name="dockA">When <c>true</c>, snaps to Dock A; otherwise snaps to Dock B.</param>
         public void SnapToDock(bool dockA)
         {
+            if (_body == null)
+            {
+                TryGetComponent(out _body);
+            }
+
             Vector2 target = dockA ? _dockPositionA : _dockPositionB;
             Vector3 current = transform.position;
             transform.position = new Vector3(target.x, target.y, current.z);
+            if (_body != null)
+            {
+                _body.position = target;
+                _body.linearVelocity = Vector2.zero;
+            }
+
+            CurrentVelocity = Vector2.zero;
             _atDockA = dockA;
             _headingToB = dockA;
             _isDocked = true;
             _dwellRemaining = _dockDwellSeconds;
         }
 
-        private void StepShuttle(float deltaTime)
+        private bool HasKinematicBody()
+        {
+            return _body != null && _body.bodyType == RigidbodyType2D.Kinematic;
+        }
+
+        private void StepShuttle(float deltaTime, bool useKinematicBody)
         {
             if (deltaTime <= 0f)
             {
@@ -119,6 +161,7 @@ namespace PlatformNavigation2D.Samples.World
 
             if (_isDocked)
             {
+                CurrentVelocity = Vector2.zero;
                 _dwellRemaining -= deltaTime;
                 if (_dwellRemaining > 0f)
                 {
@@ -130,9 +173,18 @@ namespace PlatformNavigation2D.Samples.World
 
             Vector2 target = _headingToB ? _dockPositionB : _dockPositionA;
             Vector3 current = transform.position;
-            Vector2 current2D = new Vector2(current.x, current.y);
+            Vector2 current2D = useKinematicBody ? _body.position : new Vector2(current.x, current.y);
             Vector2 next = Vector2.MoveTowards(current2D, target, _moveSpeed * deltaTime);
-            transform.position = new Vector3(next.x, next.y, current.z);
+            CurrentVelocity = (next - current2D) / deltaTime;
+
+            if (useKinematicBody)
+            {
+                _body.MovePosition(next);
+            }
+            else
+            {
+                transform.position = new Vector3(next.x, next.y, current.z);
+            }
 
             if ((next - target).sqrMagnitude <= ArrivalEpsilonSquared)
             {

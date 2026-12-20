@@ -3399,6 +3399,7 @@ MonoBehaviour:
   _failurePolicy: 0
   _failureReplanCooldownSeconds: 0.25
   _maxConsecutiveFailures: 3
+  _rideDynamicIslands: 1
 --- !u!114 &501161329
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5762,10 +5763,17 @@ PolygonCollider2D:
   m_AutoTiling: 0
   m_Points:
     m_Paths:
-    - - {x: -2.05, y: 0.73}
-      - {x: 2.05, y: 0.73}
-      - {x: 2.05, y: -0.78}
-      - {x: -2.05, y: -0.78}
+    - - {x: -2.05, y: 0.72}
+      - {x: 2.05, y: 0.72}
+      - {x: 2.05, y: -0.52}
+      - {x: 1.72, y: -0.72}
+      - {x: 1.29, y: -0.44}
+      - {x: 0.69, y: -0.06}
+      - {x: 0, y: 0.06}
+      - {x: -0.69, y: -0.06}
+      - {x: -1.29, y: -0.44}
+      - {x: -1.72, y: -0.72}
+      - {x: -2.05, y: -0.52}
   m_UseDelaunayMesh: 1
 --- !u!1 &1158222687
 GameObject:
@@ -5884,8 +5892,8 @@ MonoBehaviour:
   _playerTarget: {fileID: 475171585}
   _targetBeacon: {fileID: 140166619}
   _patrolPoints:
-  - {x: -11.5, y: 3.62}
-  - {x: -11.5, y: 5.13}
+  - {x: -11.5, y: 4.46}
+  - {x: -11.5, y: 5.12}
   _patrolDwellSeconds: 0.6
 --- !u!114 &1176708979
 MonoBehaviour:
@@ -5947,6 +5955,7 @@ MonoBehaviour:
   _failurePolicy: 0
   _failureReplanCooldownSeconds: 0.25
   _maxConsecutiveFailures: 3
+  _rideDynamicIslands: 1
 --- !u!114 &1176708981
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8040,6 +8049,7 @@ MonoBehaviour:
   _failurePolicy: 0
   _failureReplanCooldownSeconds: 0.25
   _maxConsecutiveFailures: 3
+  _rideDynamicIslands: 1
 --- !u!114 &1589005316
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8533,6 +8543,7 @@ GameObject:
   - component: {fileID: 1705115420}
   - component: {fileID: 1705115419}
   - component: {fileID: 1705115418}
+  - component: {fileID: 1705115422}
   m_Layer: 0
   m_Name: MovingPlatform_DynamicIsland
   m_TagString: Untagged
@@ -8656,6 +8667,33 @@ Transform:
   - {fileID: 1831035431}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!50 &1705115422
+Rigidbody2D:
+  serializedVersion: 5
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1705115417}
+  m_BodyType: 1
+  m_Simulated: 1
+  m_UseFullKinematicContacts: 0
+  m_UseAutoMass: 0
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_GravityScale: 0
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_Interpolate: 1
+  m_SleepingMode: 1
+  m_CollisionDetection: 0
+  m_Constraints: 4
 --- !u!1 &1720102982
 GameObject:
   m_ObjectHideFlags: 0
@@ -8967,6 +9005,7 @@ MonoBehaviour:
   _failurePolicy: 0
   _failureReplanCooldownSeconds: 0.25
   _maxConsecutiveFailures: 3
+  _rideDynamicIslands: 1
 --- !u!114 &1744571240
 MonoBehaviour:
   m_ObjectHideFlags: 0

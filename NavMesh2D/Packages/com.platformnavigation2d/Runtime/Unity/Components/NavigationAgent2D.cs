@@ -85,9 +85,15 @@ namespace PlatformNavigation2D.Unity.Components
         [SerializeField] private float _failureReplanCooldownSeconds =
             SurfacePathFollower.DefaultFailureCooldownSeconds;
 
+        private const float RidingSampleMaxDistance = 0.25f;
+        private const float RidingDeltaEpsilonSquared = 1e-12f;
+
         [Tooltip("Maximum consecutive traversal failures before automatic retries stop (0 = unlimited).")]
         [Min(0)]
         [SerializeField] private int _maxConsecutiveFailures = SurfacePathFollower.DefaultMaxConsecutiveFailures;
+
+        [Tooltip("Carry the agent with an underlying DynamicIsland surface when standing or moving on it.")]
+        [SerializeField] private bool _rideDynamicIslands = true;
 
         private NavigationPathBuffer2D _currentPath;
         private NavigationPathBuffer2D _scheduledPathBuffer;
@@ -107,6 +113,9 @@ namespace PlatformNavigation2D.Unity.Components
         private NavigationWorld2D _pendingWorld;
         private Vector2 _pendingDestination;
         private bool _hasPendingForceFlag;
+        private NavigationSurface2D _ridingSurface;
+        private IslandTransform2D _lastRidingIslandTransform;
+        private Vector2 _lastRidingDelta;
 
         /// <summary>
         /// Raised whenever a pathfinding query completes with its resulting <see cref="PathStatus"/>.
@@ -287,6 +296,33 @@ namespace PlatformNavigation2D.Unity.Components
             }
         }
 
+        /// <summary>
+        /// When <c>true</c>, carries the agent smoothly along with an underlying
+        /// <see cref="SurfaceMobility.DynamicIsland"/> surface while standing or moving on it (0 B GC).
+        /// </summary>
+        public bool RideDynamicIslands
+        {
+            get => _rideDynamicIslands;
+            set
+            {
+                _rideDynamicIslands = value;
+                if (!value)
+                {
+                    ClearRidingDynamicIsland();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Currently ridden <see cref="SurfaceMobility.DynamicIsland"/> surface, or <c>null</c> otherwise.
+        /// </summary>
+        public NavigationSurface2D RidingSurface => _ridingSurface;
+
+        /// <summary>
+        /// World-space displacement applied by <see cref="RidingSurface"/> during the latest agent tick.
+        /// </summary>
+        public Vector2 LastRidingDelta => _lastRidingDelta;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticRegistry()
         {
@@ -320,14 +356,17 @@ namespace PlatformNavigation2D.Unity.Components
             }
 
             float deltaTime = Time.deltaTime;
+            ApplyRidingDynamicIslandMotion();
             CheckGraphInvalidation();
             ProcessScheduledRepath(deltaTime);
             StepPathFollowing(deltaTime);
+            RefreshRidingDynamicIsland();
         }
 
         private void OnDisable()
         {
             RegisteredAgents.Remove(this);
+            ClearRidingDynamicIsland();
             CancelPendingPathRequest();
             CancelActiveTraversalInternal(notifyEvent: true);
             _movementAdapter?.StopMovement();
@@ -336,6 +375,7 @@ namespace PlatformNavigation2D.Unity.Components
         private void OnDestroy()
         {
             RegisteredAgents.Remove(this);
+            ClearRidingDynamicIsland();
             CancelPendingPathRequest();
         }
 
@@ -519,14 +559,98 @@ namespace PlatformNavigation2D.Unity.Components
                 return;
             }
 
+            ApplyRidingDynamicIslandMotion();
             CheckGraphInvalidation();
             ProcessScheduledRepath(deltaTime);
             StepPathFollowing(deltaTime);
+            RefreshRidingDynamicIsland();
         }
 
         private bool CanTickAgent()
         {
             return _isInitialized && !_isStopped;
+        }
+
+        private void ApplyRidingDynamicIslandMotion()
+        {
+            _lastRidingDelta = Vector2.zero;
+            if (!_rideDynamicIslands
+                || _ridingSurface == null
+                || !_ridingSurface.isActiveAndEnabled
+                || !_ridingSurface.IsDynamicIsland
+                || (_pathFollower != null && _pathFollower.IsExecutingTraversal))
+            {
+                return;
+            }
+
+            IslandTransform2D currentTransform = _ridingSurface.GetCurrentIslandTransform();
+            Vector2 contactBefore = GetCurrentActorPosition();
+            Vector2 localContact = _lastRidingIslandTransform.WorldToLocalPoint(contactBefore);
+            Vector2 contactAfter = currentTransform.LocalToWorldPoint(localContact);
+            Vector2 delta = contactAfter - contactBefore;
+
+            _lastRidingIslandTransform = currentTransform;
+            if (delta.sqrMagnitude > RidingDeltaEpsilonSquared)
+            {
+                Vector3 pos = transform.position;
+                transform.position = new Vector3(pos.x + delta.x, pos.y + delta.y, pos.z);
+                _lastRidingDelta = delta;
+            }
+        }
+
+        private void RefreshRidingDynamicIsland()
+        {
+            if (!_rideDynamicIslands
+                || (_pathFollower != null && _pathFollower.IsExecutingTraversal))
+            {
+                _ridingSurface = null;
+                return;
+            }
+
+            NavigationWorld2D world = World;
+            if (world == null || !HasAnyActiveDynamicIsland(world))
+            {
+                _ridingSurface = null;
+                return;
+            }
+
+            if (world.TrySamplePosition(
+                GetCurrentActorPosition(),
+                _agentType,
+                RidingSampleMaxDistance,
+                out SurfaceSample2D hit)
+                && hit.IsValid
+                && hit.Surface != null
+                && hit.Surface.isActiveAndEnabled
+                && hit.Surface.IsDynamicIsland)
+            {
+                _ridingSurface = hit.Surface;
+                _lastRidingIslandTransform = hit.Surface.GetCurrentIslandTransform();
+                return;
+            }
+
+            _ridingSurface = null;
+        }
+
+        private void ClearRidingDynamicIsland()
+        {
+            _ridingSurface = null;
+            _lastRidingDelta = Vector2.zero;
+        }
+
+        private static bool HasAnyActiveDynamicIsland(NavigationWorld2D world)
+        {
+            IReadOnlyList<NavigationSurface2D> surfaces = world.RegisteredSurfaces;
+            for (int i = 0; i < surfaces.Count; i++)
+            {
+                NavigationSurface2D surface = surfaces[i];
+                if (surface != null && surface.isActiveAndEnabled && surface.IsDynamicIsland)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void CheckGraphInvalidation()

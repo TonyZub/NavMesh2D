@@ -78,6 +78,8 @@ namespace PlatformNavigation2D.Samples.Player
         private Rigidbody2D _body;
         private Collider2D _playerCollider;
         private Collider2D _ignoredHatchCollider;
+        private Collider2D _cachedGroundCollider;
+        private SampleMovingPlatform2D _groundMovingPlatform;
         private ContactFilter2D _groundFilter;
         private float _defaultGravityScale = 2.6f;
         private float _horizontalInput;
@@ -116,6 +118,17 @@ namespace PlatformNavigation2D.Samples.Player
         /// Current linear velocity of the player physics body.
         /// </summary>
         public Vector2 CurrentVelocity => _body != null ? _body.linearVelocity : Vector2.zero;
+
+        /// <summary>
+        /// World-space linear velocity of the moving platform currently supporting the player, or zero.
+        /// </summary>
+        public Vector2 GroundPlatformVelocity =>
+            (_isGrounded && _groundMovingPlatform != null) ? _groundMovingPlatform.CurrentVelocity : Vector2.zero;
+
+        /// <summary>
+        /// Player linear velocity relative to any supporting moving platform.
+        /// </summary>
+        public Vector2 RelativeVelocity => CurrentVelocity - GroundPlatformVelocity;
 
         /// <summary>
         /// Optional <see cref="NavigationLink2D"/> toggled by the player during the showcase.
@@ -495,6 +508,7 @@ namespace PlatformNavigation2D.Samples.Player
 
             _jumpUngroundedRemaining = Mathf.Max(0f, _jumpUngroundedRemaining - fixedDeltaTime);
             bool foundGround = false;
+            Collider2D bestCollider = null;
             Vector2 bestNormal = Vector2.up;
             float bestDistance = float.MaxValue;
             Vector2 velocity = _body != null ? _body.linearVelocity : Vector2.zero;
@@ -523,14 +537,27 @@ namespace PlatformNavigation2D.Samples.Player
                 if (hit.distance < bestDistance)
                 {
                     bestDistance = hit.distance;
+                    bestCollider = col;
                     bestNormal = hit.normal;
                     foundGround = true;
                 }
             }
 
-            // Evaluate velocity along the surface normal so uphill slope-tangent motion stays grounded,
-            // while jumping upward (high positive normal velocity) detaches cleanly.
-            float normalVel = Vector2.Dot(velocity, bestNormal);
+            if (!ReferenceEquals(bestCollider, _cachedGroundCollider))
+            {
+                _cachedGroundCollider = bestCollider;
+                _groundMovingPlatform = bestCollider != null
+                    ? bestCollider.GetComponentInParent<SampleMovingPlatform2D>()
+                    : null;
+            }
+
+            Vector2 platformVelocity = _groundMovingPlatform != null
+                ? _groundMovingPlatform.CurrentVelocity
+                : Vector2.zero;
+
+            // Evaluate velocity along the surface normal relative to any moving platform so uphill
+            // slope-tangent motion stays grounded while jumping detaches cleanly.
+            float normalVel = Vector2.Dot(velocity - platformVelocity, bestNormal);
             float maxAllowedNormalVel = _isGrounded
                 ? MaxSlopeCrestNormalVelocity
                 : MaxLandingNormalVelocity;
@@ -558,11 +585,14 @@ namespace PlatformNavigation2D.Samples.Player
 
             bool hasHorizontalInput = Mathf.Abs(_horizontalInput) >= InputDeadzone;
             bool canJump = _jumpQueued && (_isGrounded || _groundedGraceRemaining > 0f);
+            Vector2 platformVelocity = GroundPlatformVelocity;
 
             if (canJump)
             {
                 _body.gravityScale = _defaultGravityScale;
-                _body.linearVelocity = new Vector2(_horizontalInput * _moveSpeed, _jumpVelocity);
+                _body.linearVelocity = new Vector2(
+                    (_horizontalInput * _moveSpeed) + platformVelocity.x,
+                    _jumpVelocity + Mathf.Max(0f, platformVelocity.y));
                 _isGrounded = false;
                 _groundedGraceRemaining = 0f;
                 _jumpUngroundedRemaining = JumpUngroundedSeconds;
@@ -572,11 +602,11 @@ namespace PlatformNavigation2D.Samples.Player
 
             _jumpQueued = false;
 
-            // Cancel gravity micro-slide while resting stationary on flat or sloped ground.
+            // Cancel gravity micro-slide while resting stationary on flat, sloped, or moving ground.
             if (_isGrounded && !hasHorizontalInput)
             {
                 _body.gravityScale = 0f;
-                _body.linearVelocity = Vector2.zero;
+                _body.linearVelocity = platformVelocity;
                 return;
             }
 
@@ -593,7 +623,7 @@ namespace PlatformNavigation2D.Samples.Player
 
                 Vector2 slopeVelocity = tangent * (_horizontalInput * _moveSpeed);
                 slopeVelocity -= _groundNormal * 0.65f;
-                _body.linearVelocity = slopeVelocity;
+                _body.linearVelocity = slopeVelocity + platformVelocity;
                 return;
             }
 

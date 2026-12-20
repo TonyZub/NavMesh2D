@@ -272,14 +272,36 @@ namespace PlatformNavigation2D.MediaProduction.Runtime
                 StageAgentPosition("ground-walker", new Vector2(-5.0f, -4.0f));
                 StageAgentPosition("heavy-brute", new Vector2(-6.5f, -4.0f));
             }
+            else if (string.Equals(demoId, "crawler", StringComparison.OrdinalIgnoreCase))
+            {
+                // Keep GroundWalker and AgileJumper well outside the tight crawler close-up frame.
+                ParkAgentAway("ground-walker", new Vector2(9.2f, -4.0f));
+                ParkAgentAway("agile-jumper", new Vector2(8.5f, 3.2f));
+            }
             else if (string.Equals(demoId, "moving-platform", StringComparison.OrdinalIgnoreCase))
             {
-                StageAgentPosition("ground-walker", new Vector2(3.0f, 0.35f));
+                StageAgentPosition("ground-walker", new Vector2(2.6f, 0.35f));
             }
             else if (string.Equals(demoId, "dynamic-door", StringComparison.OrdinalIgnoreCase))
             {
                 StageAgentPosition("ground-walker", new Vector2(0.5f, -4.0f));
             }
+        }
+
+        private void ParkAgentAway(string actorId, Vector2 farPosition)
+        {
+            if (!_bindings.TryGetAgent(actorId, out ShowcaseBindings.AgentBinding binding))
+            {
+                return;
+            }
+
+            if (binding.brain != null)
+            {
+                binding.brain.enabled = false;
+            }
+
+            binding.agent.Stop();
+            StageAgentPosition(actorId, farPosition);
         }
 
         private void StageAgentPosition(string actorId, Vector2 worldPosition)

@@ -693,7 +693,7 @@ namespace PlatformNavigation2D.MediaProduction.Editor
                 sceneAsset = InteractiveShowcaseScene,
                 seed = 103,
                 capture = new CaptureSettingsDto { frames = 570, warmupFrames = 15 },
-                camera = new CaptureCameraDto { mode = "fixed", posX = -1.2f, posY = -1.2f, orthographicSize = 5.4f },
+                camera = new CaptureCameraDto { mode = "fixed", posX = -2.2f, posY = -1.2f, orthographicSize = 5.8f },
                 actions = new[]
                 {
                     new CaptureActionDto { atFrame = 0, type = "setPathVisualizerVisible", visible = true },
@@ -740,7 +740,7 @@ namespace PlatformNavigation2D.MediaProduction.Editor
                 sceneAsset = InteractiveShowcaseScene,
                 seed = 104,
                 capture = new CaptureSettingsDto { frames = 570, warmupFrames = 15 },
-                camera = new CaptureCameraDto { mode = "fixed", posX = -11.5f, posY = 4.1f, orthographicSize = 3.2f },
+                camera = new CaptureCameraDto { mode = "fixed", posX = -11.5f, posY = 4.35f, orthographicSize = 2.75f },
                 actions = new[]
                 {
                     new CaptureActionDto { atFrame = 0, type = "setPathVisualizerVisible", visible = true },
@@ -872,16 +872,20 @@ namespace PlatformNavigation2D.MediaProduction.Editor
                         type = "snapMovingPlatform",
                         target = "moving-platform",
                         dock = "dockA",
-                        moveSpeed = 2.0f,
-                        dockDwellSeconds = 2.2f
+                        moveSpeed = 1.6f,
+                        dockDwellSeconds = 2.0f
                     },
                     new CaptureActionDto
                     {
-                        atFrame = 8, type = "setDestination", actor = "ground-walker", target = "platform-dock-a"
+                        atFrame = 6, type = "setDestination", actor = "ground-walker", target = "platform-dock-a"
                     },
                     new CaptureActionDto
                     {
-                        atFrame = 220, type = "setDestination", actor = "ground-walker", target = "dock-right"
+                        atFrame = 235, type = "setDestination", actor = "ground-walker", target = "dock-right"
+                    },
+                    new CaptureActionDto
+                    {
+                        atFrame = 350, type = "setDestination", actor = "ground-walker", target = "platform-dock-b"
                     }
                 },
                 expectations = new[]
