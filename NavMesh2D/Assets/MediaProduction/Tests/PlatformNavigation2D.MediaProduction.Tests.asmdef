@@ -1,0 +1,28 @@
+{
+    "name": "PlatformNavigation2D.MediaProduction.Tests",
+    "rootNamespace": "PlatformNavigation2D.MediaProduction.Tests",
+    "references": [
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "PlatformNavigation2D.Core",
+        "PlatformNavigation2D.Unity",
+        "PlatformNavigation2D.Samples",
+        "PlatformNavigation2D.MediaProduction.Runtime",
+        "PlatformNavigation2D.MediaProduction.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -32,6 +32,9 @@ namespace PlatformNavigation2D.MediaProduction.Editor
         private static readonly Color CeilingColor = new Color(0.86f, 0.42f, 1.00f, 1.0f);
         private static readonly Color WalkableSubspanColor = new Color(0.14f, 0.94f, 0.54f, 1.0f);
         private static readonly Color BlockedSlopeColor = new Color(0.48f, 0.54f, 0.62f, 0.72f);
+        private static readonly Color ClearanceComfortColor = new Color(0.18f, 0.90f, 0.78f, 0.92f);
+        private static readonly Color ClearanceTightColor = new Color(1.00f, 0.72f, 0.16f, 0.98f);
+        private static readonly Color ClearanceBlockedColor = new Color(1.00f, 0.28f, 0.32f, 0.96f);
         private static readonly Color GraphNodeColor = new Color(0.98f, 0.99f, 1.00f, 1.0f);
         private static readonly Color GraphWalkEdgeColor = new Color(0.24f, 0.76f, 1.00f, 0.96f);
         private static readonly Color GraphStepEdgeColor = new Color(1.00f, 0.84f, 0.18f, 1.0f);
@@ -313,7 +316,8 @@ namespace PlatformNavigation2D.MediaProduction.Editor
                 }
 
                 if (displayMode != SurfaceDebugDisplayMode.Graph
-                    && displayMode != SurfaceDebugDisplayMode.Walkability)
+                    && displayMode != SurfaceDebugDisplayMode.Walkability
+                    && displayMode != SurfaceDebugDisplayMode.Clearance)
                 {
                     continue;
                 }
@@ -326,7 +330,15 @@ namespace PlatformNavigation2D.MediaProduction.Editor
 
                 DirectedSurfaceSpan[] sharedSpans = spanBuffer.ToArray();
                 SurfaceGraph graph = variant.ToSurfaceGraph(sharedSpans, bakedData.Header.GravityDirection);
-                DrawGraphOverlay(graph, isLocal, islandTransform, displayMode, worldUnitsPerPixel, ref drawnEdges);
+                float agentHeight = agentType != null ? agentType.Height : 1.0f;
+                DrawGraphOverlay(
+                    graph,
+                    isLocal,
+                    islandTransform,
+                    displayMode,
+                    agentHeight,
+                    worldUnitsPerPixel,
+                    ref drawnEdges);
             }
         }
 
@@ -335,6 +347,7 @@ namespace PlatformNavigation2D.MediaProduction.Editor
             bool isLocal,
             in IslandTransform2D islandTransform,
             SurfaceDebugDisplayMode displayMode,
+            float agentHeight,
             float worldUnitsPerPixel,
             ref int drawnEdges)
         {
@@ -345,6 +358,12 @@ namespace PlatformNavigation2D.MediaProduction.Editor
 
             float edgeWidth = Mathf.Max(0.048f, worldUnitsPerPixel * 3.2f);
             float nodeRadius = Mathf.Max(0.09f, worldUnitsPerPixel * 5.2f);
+
+            if (displayMode == SurfaceDebugDisplayMode.Clearance)
+            {
+                DrawClearanceOverlay(graph, isLocal, islandTransform, agentHeight, edgeWidth);
+                return;
+            }
 
             if (displayMode == SurfaceDebugDisplayMode.Walkability)
             {
@@ -517,6 +536,100 @@ namespace PlatformNavigation2D.MediaProduction.Editor
             }
 
             return variants[0];
+        }
+
+        private static void DrawClearanceOverlay(
+            SurfaceGraph graph,
+            bool isLocal,
+            in IslandTransform2D islandTransform,
+            float agentHeight,
+            float lineWidth)
+        {
+            float reqHeight = Mathf.Max(0.25f, agentHeight);
+            float tightThreshold = reqHeight * 1.35f;
+            float maxVisualHeight = reqHeight * 1.5f;
+
+            // Mark walkable floor spans with clearance envelopes and blocked floor gaps in vivid red.
+            ReadOnlySpan<DirectedSurfaceSpan> spans = graph.Spans;
+            ReadOnlySpan<WalkableSubspan> subspans = graph.Subspans;
+            bool[] hasSubspan = new bool[spans.Length];
+
+            for (int i = 0; i < subspans.Length; i++)
+            {
+                WalkableSubspan sub = subspans[i];
+                if (sub.SpanId < 0 || sub.SpanId >= spans.Length)
+                {
+                    continue;
+                }
+
+                hasSubspan[sub.SpanId] = true;
+                DirectedSurfaceSpan span = spans[sub.SpanId];
+                Vector2 a = Vector2.Lerp(span.Start, span.End, sub.StartT);
+                Vector2 b = Vector2.Lerp(span.Start, span.End, sub.EndT);
+                Vector2 n = span.OutwardNormal;
+                if (isLocal)
+                {
+                    a = islandTransform.LocalToWorldPoint(a);
+                    b = islandTransform.LocalToWorldPoint(b);
+                    n = islandTransform.LocalToWorldDirection(n);
+                }
+
+                float clearance = float.IsInfinity(sub.MeasuredClearance)
+                    ? maxVisualHeight
+                    : Mathf.Min(sub.MeasuredClearance, maxVisualHeight);
+                Color color = sub.MeasuredClearance < reqHeight
+                    ? ClearanceBlockedColor
+                    : (sub.MeasuredClearance < tightThreshold ? ClearanceTightColor : ClearanceComfortColor);
+
+                DrawThickSegment(a + (n * 0.05f), b + (n * 0.05f), lineWidth * 1.4f, color);
+                DrawThickSegment(a + (n * clearance), b + (n * clearance), lineWidth * 0.75f, color);
+                DrawThickSegment(a, a + (n * clearance), lineWidth * 0.65f, color);
+                DrawThickSegment(b, b + (n * clearance), lineWidth * 0.65f, color);
+            }
+
+            // Highlight floor segments that lost walkability due to insufficient headroom (e.g. 1.0m tunnel).
+            for (int i = 0; i < spans.Length; i++)
+            {
+                DirectedSurfaceSpan span = spans[i];
+                Vector2 a = isLocal ? islandTransform.LocalToWorldPoint(span.Start) : span.Start;
+                Vector2 b = isLocal ? islandTransform.LocalToWorldPoint(span.End) : span.End;
+                Vector2 n = isLocal ? islandTransform.LocalToWorldDirection(span.OutwardNormal) : span.OutwardNormal;
+                if (n.y < 0.7f)
+                {
+                    continue;
+                }
+
+                // Draw blocked gap intervals between subspans on this floor span.
+                List<(float s, float e)> covered = new List<(float, float)>(4);
+                for (int j = 0; j < subspans.Length; j++)
+                {
+                    if (subspans[j].SpanId == i)
+                    {
+                        covered.Add((subspans[j].StartT, subspans[j].EndT));
+                    }
+                }
+
+                covered.Sort((x, y) => x.s.CompareTo(y.s));
+                float cursor = 0f;
+                for (int c = 0; c <= covered.Count; c++)
+                {
+                    float nextStart = c < covered.Count ? covered[c].s : 1f;
+                    if (nextStart - cursor > 0.02f)
+                    {
+                        Vector2 ga = Vector2.Lerp(a, b, cursor);
+                        Vector2 gb = Vector2.Lerp(a, b, nextStart);
+                        DrawThickSegment(ga + (n * 0.06f), gb + (n * 0.06f), lineWidth * 1.8f, ClearanceBlockedColor);
+                        DrawThickSegment(ga + (n * 0.95f), gb + (n * 0.95f), lineWidth * 0.9f, ClearanceBlockedColor);
+                        DrawThickSegment(ga + (n * 0.06f), ga + (n * 0.95f), lineWidth * 0.7f, ClearanceBlockedColor);
+                        DrawThickSegment(gb + (n * 0.06f), gb + (n * 0.95f), lineWidth * 0.7f, ClearanceBlockedColor);
+                    }
+
+                    if (c < covered.Count)
+                    {
+                        cursor = Mathf.Max(cursor, covered[c].e);
+                    }
+                }
+            }
         }
 
         private static Color ResolveSpanColor(

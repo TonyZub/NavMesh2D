@@ -1,0 +1,552 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb853bbbc92f0ba4e8ba052956dba1da, type: 3}
+  m_Name: ScalingCapture_BakeAsset
+  m_EditorClassIdentifier: PlatformNavigation2D.Unity::PlatformNavigation2D.Unity.World.NavigationBakeAsset2D
+  _data:
+    _header:
+      _formatVersion: 1
+      _sourceInputHash:
+        _low: 12023263988405958390
+        _high: 4314483422712424016
+      _contentHash:
+        _low: 11250398962868911175
+        _high: 16166317119869027615
+      _gravityDirection: {x: 0, y: -1}
+      _normalizationOptions:
+        _vertexMergeEpsilon: 0.0001
+        _minEdgeLength: 0.001
+        _minContourArea: 0.000001
+        _maxCollinearDeviation: 0.005
+        _detectSelfIntersections: 1
+      _sourceCount: 4
+      _contourCount: 4
+      _spanCount: 16
+      _diagnosticCount: 0
+      _worldBounds:
+        serializedVersion: 2
+        x: -14
+        y: -3.1200004
+        width: 28
+        height: 8.52
+      _isLocalSpace: 0
+    _spans:
+    - _id: 0
+      _sourceId: -37994
+      _contourIndex: 0
+      _segmentIndex: 0
+      _start: {x: -14, y: -3.1200004}
+      _end: {x: 14, y: -3.1200004}
+      _outwardNormal: {x: 0, y: -1}
+      _length: 28
+      _bounds:
+        serializedVersion: 2
+        x: -14
+        y: -3.1200004
+        width: 28
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 1
+      _sourceId: -37994
+      _contourIndex: 0
+      _segmentIndex: 1
+      _start: {x: 14, y: -3.1200004}
+      _end: {x: 14, y: -2.4}
+      _outwardNormal: {x: 1, y: 0}
+      _length: 0.72000027
+      _bounds:
+        serializedVersion: 2
+        x: 14
+        y: -3.1200004
+        width: 0
+        height: 0.72000027
+      _areaId: 0
+      _flags: 0
+    - _id: 2
+      _sourceId: -37994
+      _contourIndex: 0
+      _segmentIndex: 2
+      _start: {x: 14, y: -2.4}
+      _end: {x: -14, y: -2.4}
+      _outwardNormal: {x: 0, y: 1}
+      _length: 28
+      _bounds:
+        serializedVersion: 2
+        x: -14
+        y: -2.4
+        width: 28
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 3
+      _sourceId: -37994
+      _contourIndex: 0
+      _segmentIndex: 3
+      _start: {x: -14, y: -2.4}
+      _end: {x: -14, y: -3.1200004}
+      _outwardNormal: {x: -1, y: 0}
+      _length: 0.72000027
+      _bounds:
+        serializedVersion: 2
+        x: -14
+        y: -3.1200004
+        width: 0
+        height: 0.72000027
+      _areaId: 0
+      _flags: 0
+    - _id: 4
+      _sourceId: -38006
+      _contourIndex: 1
+      _segmentIndex: 0
+      _start: {x: -14, y: -0.52000004}
+      _end: {x: 14, y: -0.52000004}
+      _outwardNormal: {x: 0, y: -1}
+      _length: 28
+      _bounds:
+        serializedVersion: 2
+        x: -14
+        y: -0.52000004
+        width: 28
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 5
+      _sourceId: -38006
+      _contourIndex: 1
+      _segmentIndex: 1
+      _start: {x: 14, y: -0.52000004}
+      _end: {x: 14, y: 0.2}
+      _outwardNormal: {x: 1, y: 0}
+      _length: 0.72
+      _bounds:
+        serializedVersion: 2
+        x: 14
+        y: -0.52000004
+        width: 0
+        height: 0.72
+      _areaId: 0
+      _flags: 0
+    - _id: 6
+      _sourceId: -38006
+      _contourIndex: 1
+      _segmentIndex: 2
+      _start: {x: 14, y: 0.2}
+      _end: {x: -14, y: 0.2}
+      _outwardNormal: {x: 0, y: 1}
+      _length: 28
+      _bounds:
+        serializedVersion: 2
+        x: -14
+        y: 0.2
+        width: 28
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 7
+      _sourceId: -38006
+      _contourIndex: 1
+      _segmentIndex: 3
+      _start: {x: -14, y: 0.2}
+      _end: {x: -14, y: -0.52000004}
+      _outwardNormal: {x: -1, y: 0}
+      _length: 0.72
+      _bounds:
+        serializedVersion: 2
+        x: -14
+        y: -0.52000004
+        width: 0
+        height: 0.72
+      _areaId: 0
+      _flags: 0
+    - _id: 8
+      _sourceId: -38018
+      _contourIndex: 2
+      _segmentIndex: 0
+      _start: {x: -14, y: 2.08}
+      _end: {x: 14, y: 2.08}
+      _outwardNormal: {x: 0, y: -1}
+      _length: 28
+      _bounds:
+        serializedVersion: 2
+        x: -14
+        y: 2.08
+        width: 28
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 9
+      _sourceId: -38018
+      _contourIndex: 2
+      _segmentIndex: 1
+      _start: {x: 14, y: 2.08}
+      _end: {x: 14, y: 2.8000002}
+      _outwardNormal: {x: 1, y: 0}
+      _length: 0.72000027
+      _bounds:
+        serializedVersion: 2
+        x: 14
+        y: 2.08
+        width: 0
+        height: 0.72000027
+      _areaId: 0
+      _flags: 0
+    - _id: 10
+      _sourceId: -38018
+      _contourIndex: 2
+      _segmentIndex: 2
+      _start: {x: 14, y: 2.8000002}
+      _end: {x: -14, y: 2.8000002}
+      _outwardNormal: {x: 0, y: 1}
+      _length: 28
+      _bounds:
+        serializedVersion: 2
+        x: -14
+        y: 2.8000002
+        width: 28
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 11
+      _sourceId: -38018
+      _contourIndex: 2
+      _segmentIndex: 3
+      _start: {x: -14, y: 2.8000002}
+      _end: {x: -14, y: 2.08}
+      _outwardNormal: {x: -1, y: 0}
+      _length: 0.72000027
+      _bounds:
+        serializedVersion: 2
+        x: -14
+        y: 2.08
+        width: 0
+        height: 0.72000027
+      _areaId: 0
+      _flags: 0
+    - _id: 12
+      _sourceId: -38030
+      _contourIndex: 3
+      _segmentIndex: 0
+      _start: {x: -14, y: 4.68}
+      _end: {x: 14, y: 4.68}
+      _outwardNormal: {x: 0, y: -1}
+      _length: 28
+      _bounds:
+        serializedVersion: 2
+        x: -14
+        y: 4.68
+        width: 28
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 13
+      _sourceId: -38030
+      _contourIndex: 3
+      _segmentIndex: 1
+      _start: {x: 14, y: 4.68}
+      _end: {x: 14, y: 5.4}
+      _outwardNormal: {x: 1, y: 0}
+      _length: 0.72000027
+      _bounds:
+        serializedVersion: 2
+        x: 14
+        y: 4.68
+        width: 0
+        height: 0.72000027
+      _areaId: 0
+      _flags: 0
+    - _id: 14
+      _sourceId: -38030
+      _contourIndex: 3
+      _segmentIndex: 2
+      _start: {x: 14, y: 5.4}
+      _end: {x: -14, y: 5.4}
+      _outwardNormal: {x: 0, y: 1}
+      _length: 28
+      _bounds:
+        serializedVersion: 2
+        x: -14
+        y: 5.4
+        width: 28
+        height: 0
+      _areaId: 0
+      _flags: 0
+    - _id: 15
+      _sourceId: -38030
+      _contourIndex: 3
+      _segmentIndex: 3
+      _start: {x: -14, y: 5.4}
+      _end: {x: -14, y: 4.68}
+      _outwardNormal: {x: -1, y: 0}
+      _length: 0.72000027
+      _bounds:
+        serializedVersion: 2
+        x: -14
+        y: 4.68
+        width: 0
+        height: 0.72000027
+      _areaId: 0
+      _flags: 0
+    _sources:
+    - _sourceId: -37994
+      _sourceName: Terrace_Tier_0
+      _kind: 1
+      _areaId: 0
+      _spanCount: 4
+      _worldBounds:
+        serializedVersion: 2
+        x: -14
+        y: -3.1200004
+        width: 28
+        height: 0.72000027
+    - _sourceId: -38006
+      _sourceName: Terrace_Tier_1
+      _kind: 1
+      _areaId: 0
+      _spanCount: 4
+      _worldBounds:
+        serializedVersion: 2
+        x: -14
+        y: -0.52000004
+        width: 28
+        height: 0.72
+    - _sourceId: -38018
+      _sourceName: Terrace_Tier_2
+      _kind: 1
+      _areaId: 0
+      _spanCount: 4
+      _worldBounds:
+        serializedVersion: 2
+        x: -14
+        y: 2.08
+        width: 28
+        height: 0.72000027
+    - _sourceId: -38030
+      _sourceName: Terrace_Tier_3
+      _kind: 1
+      _areaId: 0
+      _spanCount: 4
+      _worldBounds:
+        serializedVersion: 2
+        x: -14
+        y: 4.68
+        width: 28
+        height: 0.72000027
+    _graphVariants:
+    - _profileHash:
+        _low: 16015344377036347132
+        _high: 18050977531062698716
+      _profileName: Showcase_Agent_GroundWalker
+      _worldBounds:
+        serializedVersion: 2
+        x: -14.01
+        y: -2.41
+        width: 28.02
+        height: 7.8200006
+      _hasNonMetricEdges: 0
+      _subspans:
+      - _id: 0
+        _spanId: 2
+        _startT: 0
+        _endT: 1
+        _startNodeId: 0
+        _endNodeId: 1
+        _measuredClearance: 1.8800001
+        _areaId: 0
+        _flags: 0
+      - _id: 1
+        _spanId: 6
+        _startT: 0
+        _endT: 1
+        _startNodeId: 2
+        _endNodeId: 3
+        _measuredClearance: 1.8799999
+        _areaId: 0
+        _flags: 0
+      - _id: 2
+        _spanId: 10
+        _startT: 0
+        _endT: 1
+        _startNodeId: 4
+        _endNodeId: 5
+        _measuredClearance: 1.8799996
+        _areaId: 0
+        _flags: 0
+      - _id: 3
+        _spanId: 14
+        _startT: 0
+        _endT: 1
+        _startNodeId: 6
+        _endNodeId: 7
+        _measuredClearance: 100
+        _areaId: 0
+        _flags: 0
+      _nodes:
+      - _id: 0
+        _spanId: 2
+        _subspanId: 0
+        _parametricT: 0
+        _position: {x: 14, y: -2.4}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 1
+        _spanId: 2
+        _subspanId: 0
+        _parametricT: 1
+        _position: {x: -14, y: -2.4}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 2
+        _spanId: 6
+        _subspanId: 1
+        _parametricT: 0
+        _position: {x: 14, y: 0.2}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 3
+        _spanId: 6
+        _subspanId: 1
+        _parametricT: 1
+        _position: {x: -14, y: 0.2}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 4
+        _spanId: 10
+        _subspanId: 2
+        _parametricT: 0
+        _position: {x: 14, y: 2.8000002}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 5
+        _spanId: 10
+        _subspanId: 2
+        _parametricT: 1
+        _position: {x: -14, y: 2.8000002}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 6
+        _spanId: 14
+        _subspanId: 3
+        _parametricT: 0
+        _position: {x: 14, y: 5.4}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      - _id: 7
+        _spanId: 14
+        _subspanId: 3
+        _parametricT: 1
+        _position: {x: -14, y: 5.4}
+        _outwardNormal: {x: 0, y: 1}
+        _areaId: 0
+      _nodeEdgeOffsets: 000000000100000002000000030000000400000005000000060000000700000008000000
+      _edges:
+      - _fromNodeId: 0
+        _toNodeId: 1
+        _spanId: 2
+        _baseDistance: 28
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 1
+        _toNodeId: 0
+        _spanId: 2
+        _baseDistance: 28
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 2
+        _toNodeId: 3
+        _spanId: 6
+        _baseDistance: 28
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 3
+        _toNodeId: 2
+        _spanId: 6
+        _baseDistance: 28
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 4
+        _toNodeId: 5
+        _spanId: 10
+        _baseDistance: 28
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 5
+        _toNodeId: 4
+        _spanId: 10
+        _baseDistance: 28
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 6
+        _toNodeId: 7
+        _spanId: 14
+        _baseDistance: 28
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      - _fromNodeId: 7
+        _toNodeId: 6
+        _spanId: 14
+        _baseDistance: 28
+        _costMultiplier: 1
+        _kind: 0
+        _capabilityMask: 0
+        _areaId: 0
+        _isOneWay: 0
+        _isEnabled: 1
+        _linkIndexPlusOne: 0
+      _spatialIndex:
+        _bounds:
+          serializedVersion: 2
+          x: -14.01
+          y: -2.41
+          width: 28.02
+          height: 7.8200006
+        _cellSize: 1.7
+        _columns: 17
+        _rows: 5
+        _cellOffsets: 000000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b0000000c0000000d0000000e0000000f000000100000001100000012000000130000001400000015000000160000001700000018000000190000001a0000001b0000001c0000001d0000001e0000001f0000002000000021000000220000002200000022000000220000002200000022000000220000002200000022000000220000002200000022000000220000002200000022000000220000002200000022000000230000002400000025000000260000002700000028000000290000002a0000002b0000002c0000002d0000002e0000002f000000300000003100000032000000330000003400000035000000360000003700000038000000390000003a0000003b0000003c0000003d0000003e0000003f0000004000000041000000420000004300000044000000
+        _subspanIndices: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000200000002000000020000000300000003000000030000000300000003000000030000000300000003000000030000000300000003000000030000000300000003000000030000000300000003000000
+      _links: []
