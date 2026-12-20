@@ -117,8 +117,7 @@
       "id": "moving-platform",
       "demoId": "moving-platform",
       "sourceRange": {
-        "startEvent": "platform-docked",
-        "offsetFrames": -60,
+        "startFrame": 15,
         "durationSeconds": 5.0
       },
       "timelineFrames": 150,

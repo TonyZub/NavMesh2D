@@ -220,10 +220,10 @@ export async function runExportReadmeStage(options: {
       demoId: "dynamic-door",
       width: 760,
       fps: 15,
-      durationSec: 4.5,
+      durationSec: 5.4,
       maxBytes: 2_400_000,
-      anchorEvents: ["obstacle-toggled", "path-invalidated"],
-      leadSec: 0.75,
+      anchorEvents: ["path-invalidated", "obstacle-toggled"],
+      leadSec: 0.5,
     },
     {
       id: "readme-moving-platform-gif",
@@ -231,10 +231,10 @@ export async function runExportReadmeStage(options: {
       demoId: "moving-platform",
       width: 760,
       fps: 15,
-      durationSec: 5.0,
+      durationSec: 5.5,
       maxBytes: 2_400_000,
-      anchorEvents: ["platform-docked"],
-      leadSec: 1.0,
+      anchorEvents: ["platform-undocked", "platform-docked"],
+      leadSec: 1.85,
     },
   ];
 
@@ -334,9 +334,9 @@ export async function runExportReadmeStage(options: {
       id: "readme-dynamic-platform-png",
       fileName: "dynamic-platform.png",
       demoId: "moving-platform",
-      events: ["platform-docked"],
-      offsetFrames: 20,
-      fallbackRatio: 0.5,
+      events: ["platform-undocked", "platform-docked"],
+      offsetFrames: 35,
+      fallbackRatio: 0.3,
     },
   ];
 

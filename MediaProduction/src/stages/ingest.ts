@@ -6,6 +6,7 @@ import { probeMedia, verifyDecodeIntegrity } from "../ffmpeg/ffmpegTools.js";
 import { buildVerifiedEvidenceManifest } from "../manifest/evidence.js";
 import {
   createOrLoadRunManifest,
+  detectProjectMetadata,
   getRunWorkDir,
   saveRunManifest,
   sha256File,
@@ -115,6 +116,7 @@ export async function runIngest(options: {
     toolchain.ffprobePath,
     mediaRootOverride,
   );
+  manifest.project = await detectProjectMetadata(mediaRootOverride);
 
   // Build & persist verified EvidenceManifest into run work dir
   const evidenceManifest = buildVerifiedEvidenceManifest(mediaRootOverride);
