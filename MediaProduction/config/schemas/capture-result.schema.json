@@ -4,33 +4,82 @@
   "title": "CaptureResult",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "demoId", "status", "source", "width", "height", "fps", "frameCount", "events"],
+  "required": [
+    "schemaVersion",
+    "runId",
+    "demoId",
+    "status",
+    "source",
+    "startedAtUtc",
+    "finishedAtUtc",
+    "unityVersion",
+    "sceneAsset",
+    "gitCommit",
+    "outputPath",
+    "eventsPath",
+    "width",
+    "height",
+    "fps",
+    "warmupFrames",
+    "recordedFrames",
+    "consoleErrorsCount",
+    "screenshots",
+    "expectations",
+    "errorMessage"
+  ],
   "properties": {
     "schemaVersion": { "type": "integer", "const": 1 },
+    "runId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
     "demoId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
     "status": { "type": "string", "enum": ["pass", "failed", "cancelled"] },
-    "source": { "type": "string", "enum": ["unity-recorder", "unity-editor-api", "manual-import", "synthetic-test-fixture"] },
-    "outputPath": { "type": "string", "minLength": 1 },
-    "width": { "type": "integer", "minimum": 1 },
-    "height": { "type": "integer", "minimum": 1 },
-    "fps": { "type": "number", "exclusiveMinimum": 0 },
-    "frameCount": { "type": "integer", "minimum": 0 },
-    "errorMessage": { "type": "string" },
-    "events": {
+    "source": {
+      "type": "string",
+      "enum": ["unity-gameview", "unity-editor-capture", "manual-import", "synthetic-test-fixture"]
+    },
+    "startedAtUtc": { "type": "string", "format": "date-time" },
+    "finishedAtUtc": { "type": "string", "format": "date-time" },
+    "unityVersion": { "type": "string", "minLength": 1 },
+    "recorderVersion": { "type": "string" },
+    "sceneAsset": { "type": "string", "minLength": 1 },
+    "gitCommit": { "type": "string", "minLength": 7, "maxLength": 40 },
+    "outputPath": { "type": "string", "not": { "pattern": "(^|/)\\.\\.(/|$)" } },
+    "eventsPath": { "type": "string", "not": { "pattern": "(^|/)\\.\\.(/|$)" } },
+    "width": { "type": "integer", "minimum": 0 },
+    "height": { "type": "integer", "minimum": 0 },
+    "fps": { "type": "number", "minimum": 0 },
+    "warmupFrames": { "type": "integer", "minimum": 0 },
+    "recordedFrames": { "type": "integer", "minimum": 0 },
+    "consoleErrorsCount": { "type": "integer", "minimum": 0 },
+    "screenshots": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["demoId", "captureFrame", "simulationTime", "type"],
+        "required": ["id", "path", "captureFrame", "width", "height"],
         "properties": {
-          "demoId": { "type": "string", "minLength": 1 },
+          "id": { "type": "string", "minLength": 1 },
+          "path": { "type": "string", "minLength": 1, "not": { "pattern": "(^|/)\\.\\.(/|$)" } },
           "captureFrame": { "type": "integer", "minimum": 0 },
-          "simulationTime": { "type": "number", "minimum": 0 },
-          "actor": { "type": "string" },
-          "type": { "type": "string", "minLength": 1 },
-          "detail": { "type": "string" }
+          "width": { "type": "integer", "minimum": 1 },
+          "height": { "type": "integer", "minimum": 1 }
         }
       }
-    }
+    },
+    "expectations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "event", "passed", "actualFrame", "message"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "event": { "type": "string", "minLength": 1 },
+          "passed": { "type": "boolean" },
+          "actualFrame": { "type": "integer", "minimum": -1 },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "errorMessage": { "type": "string" }
   }
 }

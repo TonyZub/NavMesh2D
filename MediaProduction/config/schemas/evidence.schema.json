@@ -4,35 +4,54 @@
   "title": "EvidenceManifest",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "claims"],
+  "required": ["schemaVersion", "generatedAtUtc", "claims"],
   "properties": {
     "schemaVersion": { "type": "integer", "const": 1 },
+    "generatedAtUtc": { "type": "string", "format": "date-time" },
     "claims": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "summary", "gitCommit", "sourcePath", "verified", "metrics"],
+        "required": [
+          "id",
+          "category",
+          "headline",
+          "sourceReportPath",
+          "sourceCommit",
+          "packageVersion",
+          "unityVersion",
+          "environment",
+          "scenario",
+          "metrics",
+          "verificationStatus"
+        ],
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
-          "summary": { "type": "string", "minLength": 1 },
-          "gitCommit": { "type": "string", "minLength": 7, "maxLength": 40 },
-          "sourcePath": { "type": "string", "minLength": 1 },
-          "environment": { "type": "string" },
-          "verified": { "type": "boolean" },
+          "category": { "type": "string", "enum": ["benchmark", "tests", "feature", "memory"] },
+          "headline": { "type": "string", "minLength": 1 },
+          "sourceReportPath": { "type": "string", "minLength": 1, "not": { "pattern": "(^|/)\\.\\.(/|$)" } },
+          "sourceCommit": { "type": "string", "minLength": 7, "maxLength": 40 },
+          "packageVersion": { "type": "string", "minLength": 1 },
+          "unityVersion": { "type": "string", "minLength": 1 },
+          "environment": { "type": "string", "minLength": 1 },
+          "scenario": { "type": "string", "minLength": 1 },
           "metrics": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["label", "value", "unit"],
+              "required": ["key", "label", "value", "unit"],
               "properties": {
+                "key": { "type": "string", "minLength": 1 },
                 "label": { "type": "string", "minLength": 1 },
-                "value": { "type": "string", "minLength": 1 },
-                "unit": { "type": "string" }
+                "value": { "type": "number" },
+                "unit": { "type": "string" },
+                "qualifier": { "type": "string" }
               }
             }
-          }
+          },
+          "verificationStatus": { "type": "string", "enum": ["verified", "stale", "unverified"] }
         }
       }
     }

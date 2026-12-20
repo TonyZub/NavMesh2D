@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://platformnavigation2d.local/schemas/v1/capture-events.schema.json",
+  "title": "CaptureEventsSidecar",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "runId", "demoId", "sceneAsset", "fps", "warmupFrames", "recordedFrames", "events"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "runId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+    "demoId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+    "sceneAsset": { "type": "string", "minLength": 1 },
+    "fps": { "type": "number", "exclusiveMinimum": 0 },
+    "warmupFrames": { "type": "integer", "minimum": 0 },
+    "recordedFrames": { "type": "integer", "minimum": 0 },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["seq", "event", "captureFrame", "simulationTime"],
+        "properties": {
+          "seq": { "type": "integer", "minimum": 1 },
+          "event": { "type": "string", "minLength": 1 },
+          "captureFrame": { "type": "integer", "minimum": 0 },
+          "simulationTime": { "type": "number", "minimum": 0 },
+          "actor": { "type": "string" },
+          "posX": { "type": "number" },
+          "posY": { "type": "number" },
+          "normalX": { "type": "number" },
+          "normalY": { "type": "number" },
+          "status": { "type": "string" },
+          "detail": { "type": "string" }
+        }
+      }
+    }
+  }
+}

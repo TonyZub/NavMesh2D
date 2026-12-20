@@ -12,6 +12,7 @@
     "fps": { "type": "integer", "enum": [30, 60] },
     "width": { "type": "integer", "minimum": 320, "maximum": 3840 },
     "height": { "type": "integer", "minimum": 180, "maximum": 2160 },
+    "voiceModeDefault": { "type": "string", "enum": ["none", "elevenlabs", "local"] },
     "segments": {
       "type": "array",
       "minItems": 1,
@@ -41,8 +42,12 @@
           },
           "layout": {
             "type": "string",
-            "enum": ["full-bleed", "benchmark-card", "editor-inset", "outro-card"]
-          }
+            "enum": ["full-bleed", "editor-inset", "split-screen", "benchmark-card", "outro-card"]
+          },
+          "captionPosition": { "type": "string", "enum": ["bottom", "top"] },
+          "speed": { "type": "number", "exclusiveMinimum": 0 },
+          "speedLabel": { "type": "string" },
+          "holdEndFrames": { "type": "integer", "minimum": 0 }
         }
       }
     }

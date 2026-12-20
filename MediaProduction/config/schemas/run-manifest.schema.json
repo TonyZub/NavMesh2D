@@ -4,11 +4,24 @@
   "title": "RunManifest",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "runId", "createdUtc", "status", "project", "toolchain", "captures", "outputs", "qa"],
+  "required": [
+    "schemaVersion",
+    "runId",
+    "createdAtUtc",
+    "updatedAtUtc",
+    "status",
+    "project",
+    "toolchain",
+    "captures",
+    "outputs",
+    "qa",
+    "approval"
+  ],
   "properties": {
     "schemaVersion": { "type": "integer", "const": 1 },
     "runId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
-    "createdUtc": { "type": "string", "format": "date-time" },
+    "createdAtUtc": { "type": "string", "format": "date-time" },
+    "updatedAtUtc": { "type": "string", "format": "date-time" },
     "status": {
       "type": "string",
       "enum": [
@@ -27,22 +40,33 @@
     "project": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["gitCommit", "dirty", "unityVersion"],
+      "required": ["gitCommit", "dirty", "packageVersion", "unityVersion"],
       "properties": {
-        "gitCommit": { "type": "string", "minLength": 1 },
+        "gitCommit": { "type": "string", "minLength": 7, "maxLength": 40 },
         "dirty": { "type": "boolean" },
+        "packageVersion": { "type": "string", "minLength": 1 },
         "unityVersion": { "type": "string", "minLength": 1 }
       }
     },
     "toolchain": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["node", "remotion", "ffmpeg"],
+      "required": ["node", "remotion", "ffmpeg", "ffprobe"],
       "properties": {
         "node": { "type": "string", "minLength": 1 },
         "recorder": { "type": "string" },
         "remotion": { "type": "string", "minLength": 1 },
-        "ffmpeg": { "type": "string", "minLength": 1 }
+        "ffmpeg": { "type": "string", "minLength": 1 },
+        "ffprobe": { "type": "string", "minLength": 1 }
+      }
+    },
+    "configHashes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "storyboard": { "type": "string" },
+        "narration": { "type": "string" },
+        "evidence": { "type": "string" }
       }
     },
     "captures": {
@@ -50,40 +74,65 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["demoId", "path", "sha256", "source", "frameCount", "fps", "status"],
+        "required": ["demoId", "path", "sha256", "source", "width", "height", "fps", "frameCount", "status"],
         "properties": {
           "demoId": { "type": "string", "minLength": 1 },
-          "path": { "type": "string", "minLength": 1 },
+          "path": { "type": "string", "minLength": 1, "not": { "pattern": "(^|/)\\.\\.(/|$)" } },
           "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
           "source": { "type": "string", "minLength": 1 },
-          "frameCount": { "type": "integer", "minimum": 0 },
+          "width": { "type": "integer", "minimum": 1 },
+          "height": { "type": "integer", "minimum": 1 },
           "fps": { "type": "number", "exclusiveMinimum": 0 },
-          "eventsPath": { "type": "string" },
+          "frameCount": { "type": "integer", "minimum": 0 },
+          "eventsPath": { "type": "string", "not": { "pattern": "(^|/)\\.\\.(/|$)" } },
+          "resultPath": { "type": "string", "not": { "pattern": "(^|/)\\.\\.(/|$)" } },
           "status": { "type": "string", "enum": ["pass", "failed", "pending"] }
         }
       }
     },
+    "evidencePath": { "type": "string", "not": { "pattern": "(^|/)\\.\\.(/|$)" } },
+    "timelinePath": { "type": "string", "not": { "pattern": "(^|/)\\.\\.(/|$)" } },
     "outputs": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "path", "sha256", "bytes"],
+        "required": ["id", "kind", "root", "path", "sha256", "bytes"],
         "properties": {
+          "id": { "type": "string", "minLength": 1 },
           "kind": { "type": "string", "enum": ["mp4", "srt", "gif", "png", "contact-sheet"] },
-          "path": { "type": "string", "minLength": 1 },
+          "root": { "type": "string", "enum": ["work", "output"] },
+          "path": { "type": "string", "minLength": 1, "not": { "pattern": "(^|/)\\.\\.(/|$)" } },
           "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-          "bytes": { "type": "integer", "minimum": 0 }
+          "bytes": { "type": "integer", "minimum": 0 },
+          "width": { "type": "integer", "minimum": 1 },
+          "height": { "type": "integer", "minimum": 1 },
+          "fps": { "type": "number", "minimum": 0 },
+          "frameCount": { "type": "integer", "minimum": 0 },
+          "durationSec": { "type": "number", "minimum": 0 }
         }
       }
     },
     "qa": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status"],
+      "required": ["status", "root", "reportPath"],
       "properties": {
         "status": { "type": "string", "enum": ["pending", "pass", "fail"] },
-        "humanApproval": { "type": "string", "enum": ["pending", "approved", "rejected"] }
+        "root": { "type": "string", "enum": ["work", "output"] },
+        "reportPath": { "type": "string", "not": { "pattern": "(^|/)\\.\\.(/|$)" } },
+        "contactSheetPath": { "type": "string", "not": { "pattern": "(^|/)\\.\\.(/|$)" } }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reviewer", "approvedAtUtc", "outputsDigestSha256"],
+      "properties": {
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewer": { "type": "string" },
+        "approvedAtUtc": { "type": "string" },
+        "outputsDigestSha256": { "type": "string" }
       }
     }
   }
