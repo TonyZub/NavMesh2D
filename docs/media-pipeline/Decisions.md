@@ -84,13 +84,13 @@
 - **Ограничение URP 2D:** Начиная с `5.1.1`, `CameraInputSettings` (`ActiveCamera` / `TargetedCamera`) в SRP/URP отклоняется. Для записи видео через `MovieRecorderSettings` обязательно использовать **`GameViewInputSettings`**.
 - **Сборки пакета `com.unity.recorder@5.1.8` (проверено по архиву реестра):** `Unity.Recorder.Editor` (`includePlatforms: ["Editor"]`), `Unity.Recorder`, `Unity.Recorder.Base`.
 - **Лицензия:** Unity Companion License (исходный код) / Unity Package Distribution License — исключительно dev tooling, не распространяется в UPM-пакете.
-- **Lockfile:** `NavMesh2D/Packages/packages-lock.json` обновляется Unity Editor при первом разрешении пакетов на этапе `#62`; после проверки компиляции `architect` коммитит обновлённый `packages-lock.json`.
+- **Lockfile:** `NavMesh2D/Packages/packages-lock.json` успешно разрешён Unity `6000.3.10f1` на этапе `#62` (`com.unity.recorder@5.1.8` + транзитивный `com.unity.bindings.openimageio@1.0.2`) и зафиксирован в Git (`0` ошибок консоли, `134/134` тестов PASS).
 
 ### D-02. Remotion: применимость лицензии и фиксация версий
 - **Лицензионный статус:** Remotion — **source-available** (не OSI open-source), распространяется по **Remotion License** (`https://www.remotion.dev/docs/license`).
 - **Применимость к проекту:** **Remotion Free License** полностью покрывает данный проект (индивидуальный разработчик, некоммерческая организация или коммерческая команда **до 3 человек включительно** — без функциональных ограничений и платы).
 - **Граница лицензий:** Лицензия MIT пакета `Platform Navigation 2D` **не** распространяется на Remotion, Chromium и FFmpeg. В `MediaProduction/README` и `Setup.md` явно указать, что коммерческим организациям численностью **4+ человек**, переиспользующим `MediaProduction/`, требуется платная Remotion Company License.
-- **Фиксация версий:** Exact versions всех пакетов `remotion` / `@remotion/*` закрепляются в `MediaProduction/package.json` + `package-lock.json` на этапе `#63` (`media`); запуск через `npx remotion@latest` в конвейере запрещён.
+- **Фиксация версий (подтверждено в `#63`):** в `MediaProduction/package.json` + `package-lock.json` закреплены exact versions без `^`/`latest`: `remotion`, `@remotion/cli`, `@remotion/renderer`, `@remotion/bundler` = **`4.0.550`**, `react` / `react-dom` = `19.1.0`, `ajv` = `8.20.0`, `ajv-formats` = `3.0.1`, `typescript` = `5.9.3`, `tsx` = `4.23.16`, `vitest` = `3.2.4`; запуск через `npx remotion@latest` в конвейере запрещён.
 
 ### D-03. Шрифты (локальные OFL, без CDN)
 - Используются **только локальные файлы шрифтов** под лицензией **SIL Open Font License 1.1 (OFL)** в `MediaProduction/remotion/public/fonts/`:
@@ -104,18 +104,17 @@
 - Ключи TTS (этап P5) передаются **только** через env/secret store и никогда не пишутся в JSON, Unity assets, логи и Git.
 
 ### D-05. Запуск Unity и синхронизация кадровых часов (`captureFrame`)
-- **Режим запуска A (обязательный MVP):** локальный интерактивный Unity Editor Worker (`Tools → Media Production → Run Capture Job`) читает `CaptureDemoConfig` из `MediaProduction/work/<runId>/jobs/`, входит в Play Mode, исполняет сценарий через `ShowcaseDirector` и атомарно записывает `CaptureResult` и `CaptureEventsSidecar`. Состояние очереди переживает domain reload через `SessionState` + временный файл статуса.
+- **Режим запуска A (обязательный MVP):** локальный интерактивный Unity Editor Worker (`Tools → Media Production → Run Capture Job`) читает `CaptureDemoConfig` из `MediaProduction/work/<runId>/jobs/`, входит в Play Mode, исполняет сценарий через `ShowcaseDirector` и атомарно записывает `CaptureResult` и `CaptureEventsSidecar`. **Подтверждено в `#62`:** `RecorderController.PrepareRecording()` и `StartRecording()` требуют активного Play Mode (`Application.isPlaying == true`), поэтому запуск из Edit Mode обязан выполняться через `SessionState` + `[InitializeOnLoad]` + `EditorApplication.playModeStateChanged(EnteredPlayMode)` (переживает domain reload).
 - **Режим запуска B (опционально после спайка P0/P1):** запуск отдельного процесса Unity Editor (`-projectPath ... -executeMethod ... -logFile ...`) допускается только если рабочая копия не открыта другим Editor, **без** `-nographics`, и завершается строго после `StopRecording()` + flush файла.
 - **Кадровые часы (`captureFrame`):**
   - `captureFrame` — целочисленный индекс `0 .. (capture.frames - 1)`, отсчитываемый **строго после завершения `warmupFrames`** и перехода Recorder в активную запись. Raw `Time.frameCount` не используется в контракте.
   - Запись ведётся с `FrameRatePlayback.Constant` (`capture.fps = 60`) и фиксированным шагом физики (`Time.fixedDeltaTime = 0.02f`), чтобы траектории прыжков, дверей и платформ были воспроизводимыми (проверяется в спайке `#62`).
 
 ### D-06. Захват интерфейса Unity Editor (Вариант А + резервный Вариант Б)
-- **Вариант А (основной, спайк `#62`):** программный захват PNG высокого разрешения средствами `PlatformNavigation2D.MediaProduction.Editor`:
-  - Настраивает режим визуализации через публичный `SurfaceDebugSettings` (`IsEnabled = true`, `DisplayMode = Graph | Walkability | Clearance | Geometry | Links | Runtime`, `ActiveAgentType`) и кадрирует `SceneView`.
-  - Открывает и переключает `Navigation2DWindow.OpenWindow()` (`SelectedTab = 0..3`, `RefreshAllData()`).
-  - Сохраняет реальные PNG-снимки (`source: "unity-editor-capture"`) без дорисовывания фейкового Inspector/UI поверх Game View.
-- **Вариант Б (резервный, обязателен в CLI):** `npm run media -- import --run <runId> --demo <id> --file <path>` — валидирует файл через `ffprobe`, копирует в `work/<runId>/captures/` с `source: "manual-import"` и привязкой к `RunManifest`.
+- **Критическая находка спайка `#62` (Windows DX12):** `InternalEditorUtility.ReadScreenPixel` считывает композитный буфер рабочего стола ОС — если Unity Editor не в фокусе (`!isApplicationActive`), захватываются чужие окна ОС (непригодно для фонового рендера и несёт риск утечки экрана), а `SceneView.camera.Render()` в `RenderTexture` не рисует `SceneView.duringSceneGui` `Handles`.
+- **Вариант А (подтверждён для диагностических сцен `Graph` / `Walkability` / `Clearance`):** 100% offscreen `1920×1080` MSAA 4× рендер (`EditorViewCaptureUtility.CaptureSceneWithDebugOverlay`) через ортографическую камеру в `RenderTexture` + прямой `GL` оверлей (`Hidden/Internal-Colored`) поверх **реальных** запечённых данных `NavigationSurface2D.BakedAsset` (`DirectedSurfaceSpan`, `SurfaceGraph`, нормали, `WalkableSubspan`, `NavigationLink2D`, `NavigationObstacle2D`) в палитре `SurfaceDebugPalette`. Работает в фоне без фокуса и без риска утечки окон ОС (`source: "unity-editor-capture"`).
+- **Ограничение для IMGUI-окна `Navigation2DWindow` (`docs/media/editor.png`):** в Unity 6 нет публичного offscreen-API для IMGUI `EditorWindow`. Метод `CaptureNavigation2DWindow` обязан держать жёсткий guard `if (!InternalEditorUtility.isApplicationActive) throw InvalidOperationException(...)` и запускаться либо в интерактивном foreground-режиме (`Tools → Media Production`), либо заменяться **Вариантом Б**.
+- **Вариант Б (резервный, обязателен в CLI):** `npm run media -- import --run <runId> --demo <id> --file <path>` — валидирует файл через `ffprobe`, копирует в `work/<runId>/captures/` с `source: "manual-import"` и привязкой к `RunManifest`. Запрещено дорисовывать фейковый Inspector/UI поверх Game View.
 
 ### D-07. Сериализация JSON на границе Unity ↔ Node
 - Все схемы на границе Unity ↔ Node (`CaptureDemoConfig`, `CaptureEventsSidecar`, `CaptureResult`) обязаны быть **100% совместимы с `UnityEngine.JsonUtility`**:
@@ -479,7 +478,7 @@ NavMesh2D/Assets/MediaProduction/
   "toolchain": {
     "node": "20.17.0",
     "recorder": "5.1.8",
-    "remotion": "<pinned-in-P0.4>",
+    "remotion": "4.0.550",
     "ffmpeg": "9.1",
     "ffprobe": "9.1"
   },
@@ -595,15 +594,15 @@ NavMesh2D/Assets/MediaProduction/
 
 ---
 
-## 5. Следующие шаги этапа `P0` и открытые результаты спайков
+## 5. Подтверждённые результаты спайков этапа `P0` (`#60–#63`, `Gate PASS`)
 
-После утверждения этого документа выполняются параллельные спайки:
-- **`#62` (`unity`):**
-  1. Открыть/обновить проект в Unity `6000.3.10f1` для разрешения `com.unity.recorder@5.1.8`, проверить `0` ошибок консоли и `134/134` зелёных тестов пакета (если изменился `packages-lock.json` — передать `[FYI]` для `architect` на коммит).
-  2. Провести smoke-захват Game View (`120` кадров, `60 FPS`, `1920×1080` MP4 через `GameViewInputSettings`) и проверить синхронизацию `captureFrame` + `ffprobe`.
-  3. Провести спайк **Варианта А** (программный PNG-экспорт `SceneView` с гизмо `SurfaceDebugSettings` + окно `Navigation2DWindow`) в `sandbox/unity/`.
-- **`#63` (`media`):**
-  1. Инициализировать `MediaProduction/` (`package.json`, pinned `typescript`, `remotion`, `ajv`/`zod`, локальные OFL-шрифты `Inter` + `JetBrains Mono`).
-  2. Реализовать JSON Schema v1 файлы по разделу 4 настоящего документа и команду `npm run media -- doctor`.
-  3. Провести smoke-рендер Remotion (`30 FPS`, титры + субтитры + `BenchmarkCard`) + экспорт `FFmpeg` (`MP4`, `GIF` `palettegen`/`paletteuse`, `PNG`, `contact-sheet`) + `ffprobe`.
-- **Дополнение `Decisions.md` по итогам `#62` и `#63`:** зафиксировать фактические подтверждённые версии Remotion, результат спайка Варианта А и параметры `RecorderController` в `6000.3.10f1` перед переходом к этапу `P1`.
+Все технические спайки этапа `P0` выполнены и проверены на реальном оборудовании без изменения навигационного ядра и без изменения `com.platformnavigation2d/package.json`:
+
+| Этап / Issue | Роль | Подтверждённые результаты и технические находки |
+|---|---|---|
+| **`#60` (`09303de`)** | `harness` | Установлен `FFmpeg 9.1` (`libx264`, `palettegen`/`paletteuse`) + `FFprobe 9.1`, создана роль `media`, обновлены `.gitignore` и защита `24 MiB` (`project_rules.py`) против `read_file` на видео/аудио и тяжёлых изображениях (`> 350 КБ`). |
+| **`#61` (`5a3eb91` + lockfile)** | `architect` | ТЗ перенесено в `docs/media-pipeline/`, закреплён `com.unity.recorder@5.1.8` в dev `NavMesh2D/Packages/manifest.json` и `packages-lock.json`, утверждены аудит репозитория, `Evidence Policy` (`M5_Scaling` + `134` теста) и контракты Schema v1. |
+| **`#62` (`In review`)** | `unity` | Созданы изолированные `.asmdef` в `Assets/MediaProduction/{Runtime,Editor}/`. **Game View Smoke:** `RecorderController` (`MovieRecorderSettings` + `GameViewInputSettings`, `CoreEncoderSettings` MP4 High, `CaptureAudio=false`, `FrameRatePlayback.Constant`, `60 FPS`, `0..119`) через `SessionState` + `EnteredPlayMode` записал реальный `1920×1080` `h264`/`yuv420p` CFR `60/1` клип (`120` read frames, `1.999983s`, `1.38 MiB`, без аудио). **Вариант А:** подтверждён 100% offscreen `1920×1080` `RenderTexture` + `GL` (`Graph`: `52` спана / `68` рёбер / `5` линков; `Walkability`: `52` спана) и foreground-guard для `Navigation2DWindow`. **Регрессия:** `134/134` тестов Unity PASS (`109` EditMode + `25` PlayMode), `0` console errors/warnings, `verify_package.py` PASS. |
+| **`#63` (`7e9015b` + sync)** | `media` | Инициализирован `MediaProduction/` (`Node v20.17.0`, pinned `Remotion 4.0.550`, `Ajv 8.20.0`, локальные OFL `Inter` + `JetBrains Mono`), `8` JSON-схем v1 синхронизированы с `Decisions.md` §4, `14/14` unit-тестов (`vitest`), `npm run media -- doctor` PASS (`7/7` checks). **Remotion + FFmpeg 9.1 Smoke:** `P0Smoke16x9` (`1920×1080`, `30 FPS`, `90` кадров) → silent delivery MP4 (`h264`, `yuv420p`, TV-range BT.709, `30 FPS` CFR, `hasAudio=false`), two-pass GIF (`800×450`, `15 FPS`, `palettegen=stats_mode=diff` + `paletteuse=dither=sierra2_4a`), exact-frame PNG и контакт-лист (`108 КБ` JPEG). **Находки FFmpeg 9.1:** устаревший `-vsync 0` удалён → обязательно использовать `-fps_mode vfr` для exact-frame extraction; явный `scale=out_range=tv:out_color_matrix=bt709,format=yuv420p` + `-pix_fmt yuv420p -color_range tv` предотвращает выпуск `yuvj420p`. |
+
+**Статус ворот `P0 → P1`:** все риски `P0` закрыты; команда готова к этапу **`P1` (Vertical Slice `crawler`)** на базе утверждённых контрактов Schema v1 и зафиксированных параметров `RecorderController` / `Remotion 4.0.550` / `FFmpeg 9.1`.
