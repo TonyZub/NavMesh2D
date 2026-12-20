@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://platformnavigation2d.local/schemas/v1/capture-result.schema.json",
+  "title": "CaptureResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "demoId", "status", "source", "width", "height", "fps", "frameCount", "events"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "demoId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+    "status": { "type": "string", "enum": ["pass", "failed", "cancelled"] },
+    "source": { "type": "string", "enum": ["unity-recorder", "unity-editor-api", "manual-import", "synthetic-test-fixture"] },
+    "outputPath": { "type": "string", "minLength": 1 },
+    "width": { "type": "integer", "minimum": 1 },
+    "height": { "type": "integer", "minimum": 1 },
+    "fps": { "type": "number", "exclusiveMinimum": 0 },
+    "frameCount": { "type": "integer", "minimum": 0 },
+    "errorMessage": { "type": "string" },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["demoId", "captureFrame", "simulationTime", "type"],
+        "properties": {
+          "demoId": { "type": "string", "minLength": 1 },
+          "captureFrame": { "type": "integer", "minimum": 0 },
+          "simulationTime": { "type": "number", "minimum": 0 },
+          "actor": { "type": "string" },
+          "type": { "type": "string", "minLength": 1 },
+          "detail": { "type": "string" }
+        }
+      }
+    }
+  }
+}

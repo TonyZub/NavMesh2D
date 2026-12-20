@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://platformnavigation2d.local/schemas/v1/storyboard.schema.json",
+  "title": "StoryboardConfig",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "language", "fps", "width", "height", "segments"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+    "language": { "type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$" },
+    "fps": { "type": "integer", "enum": [30, 60] },
+    "width": { "type": "integer", "minimum": 320, "maximum": 3840 },
+    "height": { "type": "integer", "minimum": 180, "maximum": 2160 },
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "demoId", "timelineFrames", "title", "layout"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+          "demoId": { "type": "string", "minLength": 1 },
+          "sourceRange": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "startFrame": { "type": "integer", "minimum": 0 },
+              "startEvent": { "type": "string", "minLength": 1 },
+              "offsetFrames": { "type": "integer" },
+              "durationSeconds": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          },
+          "timelineFrames": { "type": "integer", "minimum": 1 },
+          "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "narrationId": { "type": "string", "minLength": 1 },
+          "evidenceIds": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "layout": {
+            "type": "string",
+            "enum": ["full-bleed", "benchmark-card", "editor-inset", "outro-card"]
+          }
+        }
+      }
+    }
+  }
+}

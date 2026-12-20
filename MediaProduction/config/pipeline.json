@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "unityProjectRelPath": "../NavMesh2D",
+    "expectedUnityVersion": "6000.3.10f1",
+    "benchmarksRelPath": "../Benchmarks",
+    "readmeMediaRelPath": "../docs/media"
+  },
+  "defaults": {
+    "capture": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "audio": false
+    },
+    "render": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "codec": "h264",
+      "pixelFormat": "yuv420p",
+      "crf": 19,
+      "voiceProvider": "none"
+    },
+    "gif": {
+      "overviewWidth": 960,
+      "featureWidth": 800,
+      "fps": 15,
+      "dither": "sierra2_4a",
+      "maxSingleGifBytes": 4194304,
+      "maxOverviewGifBytes": 6291456,
+      "maxTotalReadmeBytes": 20971520
+    },
+    "doctor": {
+      "minFreeDiskGiB": 5,
+      "requiredFfmpegEncoders": ["libx264"],
+      "requiredFfmpegFilters": ["palettegen", "paletteuse"]
+    }
+  }
+}

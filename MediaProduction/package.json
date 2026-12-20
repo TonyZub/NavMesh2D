@@ -1,0 +1,34 @@
+{
+  "name": "platform-navigation-2d-media-production",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Automated Media Production Pipeline for Platform Navigation 2D (Unity 6 + Remotion + FFmpeg)",
+  "type": "module",
+  "engines": {
+    "node": ">=20.17.0 <21.0.0"
+  },
+  "scripts": {
+    "media": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "remotion:studio": "remotion studio remotion/src/index.ts"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.550",
+    "@remotion/cli": "4.0.550",
+    "@remotion/renderer": "4.0.550",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/node": "20.17.50",
+    "@types/react": "19.1.0",
+    "@types/react-dom": "19.1.0",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

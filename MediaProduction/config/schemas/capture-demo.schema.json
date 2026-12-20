@@ -1,0 +1,93 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://platformnavigation2d.local/schemas/v1/capture-demo.schema.json",
+  "title": "CaptureDemoConfig",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "sceneAsset", "source", "capture", "actions", "expectations"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+    "sceneAsset": { "type": "string", "minLength": 1 },
+    "source": { "type": "string", "enum": ["unity-gameview", "unity-editor-api", "manual-import"] },
+    "seed": { "type": "integer", "minimum": 0 },
+    "capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "fps", "frames", "warmupFrames", "audio"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 320, "maximum": 3840 },
+        "height": { "type": "integer", "minimum": 180, "maximum": 2160 },
+        "fps": { "type": "integer", "enum": [30, 60] },
+        "frames": { "type": "integer", "minimum": 1, "maximum": 36000 },
+        "warmupFrames": { "type": "integer", "minimum": 0, "maximum": 3600 },
+        "audio": { "type": "boolean" }
+      }
+    },
+    "camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["binding", "mode"],
+      "properties": {
+        "binding": { "type": "string", "minLength": 1 },
+        "mode": { "type": "string", "enum": ["fixed", "follow", "pan"] },
+        "orthographicSize": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["atFrame", "type"],
+        "properties": {
+          "atFrame": { "type": "integer", "minimum": 0 },
+          "type": {
+            "type": "string",
+            "enum": [
+              "setDestination",
+              "setLinkEnabled",
+              "setObstacleBlocking",
+              "setCameraPose",
+              "setNpcMode",
+              "setPathVisualizerVisible",
+              "snapMovingPlatform",
+              "captureEditorView"
+            ]
+          },
+          "actor": { "type": "string", "minLength": 1 },
+          "target": { "type": "string", "minLength": 1 },
+          "boolValue": { "type": "boolean" },
+          "stringValue": { "type": "string" },
+          "numberValue": { "type": "number" }
+        }
+      }
+    },
+    "expectations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event", "beforeFrame"],
+        "properties": {
+          "event": { "type": "string", "minLength": 1 },
+          "beforeFrame": { "type": "integer", "minimum": 1 },
+          "actor": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "screenshots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "event", "offsetFrames"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+          "event": { "type": "string", "minLength": 1 },
+          "offsetFrames": { "type": "integer", "minimum": -600, "maximum": 600 }
+        }
+      }
+    }
+  }
+}

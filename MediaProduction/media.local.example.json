@@ -1,0 +1,6 @@
+{
+  "$comment": "Copy to media.local.json (gitignored) and set local absolute paths, or use env vars UNITY_EDITOR_PATH, FFMPEG_PATH, FFPROBE_PATH. Never store TTS API keys here.",
+  "unityEditorPath": "C:\\Program Files\\Unity\\Hub\\Editor\\6000.3.10f1\\Editor\\Unity.exe",
+  "ffmpegPath": "ffmpeg",
+  "ffprobePath": "ffprobe"
+}

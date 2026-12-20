@@ -1,0 +1,90 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://platformnavigation2d.local/schemas/v1/run-manifest.schema.json",
+  "title": "RunManifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "runId", "createdUtc", "status", "project", "toolchain", "captures", "outputs", "qa"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "runId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+    "createdUtc": { "type": "string", "format": "date-time" },
+    "status": {
+      "type": "string",
+      "enum": [
+        "planned",
+        "capturing",
+        "captured",
+        "waiting_for_import",
+        "rendered",
+        "qa_failed",
+        "qa_pending",
+        "approved",
+        "interrupted",
+        "failed"
+      ]
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gitCommit", "dirty", "unityVersion"],
+      "properties": {
+        "gitCommit": { "type": "string", "minLength": 1 },
+        "dirty": { "type": "boolean" },
+        "unityVersion": { "type": "string", "minLength": 1 }
+      }
+    },
+    "toolchain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node", "remotion", "ffmpeg"],
+      "properties": {
+        "node": { "type": "string", "minLength": 1 },
+        "recorder": { "type": "string" },
+        "remotion": { "type": "string", "minLength": 1 },
+        "ffmpeg": { "type": "string", "minLength": 1 }
+      }
+    },
+    "captures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["demoId", "path", "sha256", "source", "frameCount", "fps", "status"],
+        "properties": {
+          "demoId": { "type": "string", "minLength": 1 },
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "source": { "type": "string", "minLength": 1 },
+          "frameCount": { "type": "integer", "minimum": 0 },
+          "fps": { "type": "number", "exclusiveMinimum": 0 },
+          "eventsPath": { "type": "string" },
+          "status": { "type": "string", "enum": ["pass", "failed", "pending"] }
+        }
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "path", "sha256", "bytes"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["mp4", "srt", "gif", "png", "contact-sheet"] },
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "bytes": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "qa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "type": "string", "enum": ["pending", "pass", "fail"] },
+        "humanApproval": { "type": "string", "enum": ["pending", "approved", "rejected"] }
+      }
+    }
+  }
+}
