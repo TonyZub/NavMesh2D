@@ -18,8 +18,8 @@
 
 ---
 
-## Этапы P1 → P4 — Полная реализация конвейера и выпуск материалов `launch-001` (`#64–#67`)
+## Этапы P1 → P4 — Полная реализация конвейера и выпуск материалов `launch-001` (`#64–#67`) — ЗАВЕРШЕНЫ (`139/139` Unity + `20/20` Node тестов зелёные)
 - [x] **#64 `[architect]` (`Done`, `ec253ec`, `db07707`)** — Закоммичен `packages-lock.json`, дополнен `Decisions.md` результатами спайков `P0`, созданы `docs/media-pipeline/Setup.md` и `CaptureGuide.md`.
 - [x] **#65 `[unity]` (`Done`, `ac01c8c`)** — Реализованы `ShowcaseDirector`, `ShowcaseBindings`, `ShowcaseActionExecutor`, `ShowcaseEventProbe`, `ShowcaseCameraRig`, стресс-сцена `ScalingCapture` (`360` реальных агентов), `MediaCaptureBatchRunner` + 5 тестов (`139/139` PASS) и отсняты все 8 живых `60 FPS 1080p` клипов + 4 диагностических PNG прогона `launch-001` в `NavMesh2D/Recordings/launch-001/`.
 - [x] **#66 `[media]` (`Done`, `392620d`)** — Реализован полный CLI (`plan`, `ingest`/`import`, `voice --provider none`, `timeline`, `render`, `export`, `qa`, `build`, `approve`, `publish-readme --dry-run`), `EvidenceReader`, 58-секундная композиция `Remotion` (`Launch16x9` + `BenchmarkStill`), 20 unit/E2E тестов и собран релизный кандидат `MediaProduction/output/launch-001/` (`NavMesh2D_LinkedIn_EN_Silent.mp4` `19.41 MiB`, `captions.en.srt`, 13 GIF/PNG `16.95 MiB`).
-- [ ] **#67 `[qa]`** — Независимый машинный (`ffprobe`, декодирование, SRT, бюджеты GIF/PNG, сверка `evidence`) и визуальный (11 пунктов раздела 15.2 по JPEG-превью `<= 300 КБ`) QA Gate релиза `launch-001` + отчёт `docs/qa/MediaPipeline_Launch001_QA_Report.md` (`humanApproval: pending`).
+- [x] **#67 `[qa]` (`Done`, `90d80e4`)** — Независимый машинный и визуальный QA Gate релиза `launch-001` (`0 blocker`, `0 major`, `11/11` visual checks PASS, `humanApproval: pending`). Отчёт: [MediaPipeline_Launch001_QA_Report.md](file:///C:/Unity/Projects/NavMesh2D/NavMesh2D/docs/qa/MediaPipeline_Launch001_QA_Report.md).
