@@ -161,6 +161,7 @@ async function main(): Promise<number> {
         console.log(`Ingest '${runId}' from ${report.sourceDir}`);
         console.log(`  Ingested demos (${report.ingestedDemos.length}): ${report.ingestedDemos.join(", ") || "none"}`);
         console.log(`  Diagnostic PNGs (${report.ingestedPngs.length}): ${report.ingestedPngs.join(", ") || "none"}`);
+        console.log(`  Inspector PNGs (${report.ingestedInspectors.length}): ${report.ingestedInspectors.join(", ") || "none"}`);
         if (report.missingDemos.length > 0) {
           console.log(`  WAITING FOR IMPORT — missing demos: ${report.missingDemos.join(", ")}`);
         }

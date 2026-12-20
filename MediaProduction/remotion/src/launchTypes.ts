@@ -77,3 +77,30 @@ export type BenchmarkStillProps = {
   title: string;
   subtitle: string;
 };
+
+export type EditorWorkflowStillProps = {
+  schemaVersion: 1;
+  title: string;
+  subtitle: string;
+  unityBadge: string;
+  sceneGraphPublicPath: string;
+  sceneCaption: string;
+  navigationWindowPublicPath: string;
+  surfaceInspectorPublicPath: string;
+};
+
+export type InspectorColumnProp = {
+  badge: string;
+  title: string;
+  subtitle: string;
+  accentColor: string;
+  imagePublicPath: string;
+};
+
+export type InspectorShowcaseStillProps = {
+  schemaVersion: 1;
+  title: string;
+  subtitle: string;
+  unityBadge: string;
+  columns: InspectorColumnProp[];
+};

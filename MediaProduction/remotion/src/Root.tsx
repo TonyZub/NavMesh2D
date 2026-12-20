@@ -1,9 +1,16 @@
 import React from "react";
 import { Composition, Still } from "remotion";
 import { BenchmarkStill } from "./compositions/BenchmarkStill";
+import { EditorWorkflowStill } from "./compositions/EditorWorkflowStill";
+import { InspectorShowcaseStill } from "./compositions/InspectorShowcaseStill";
 import { Launch16x9 } from "./compositions/Launch16x9";
 import { P0SmokeComposition } from "./compositions/P0SmokeComposition";
-import type { BenchmarkStillProps, LaunchRenderProps } from "./launchTypes";
+import type {
+  BenchmarkStillProps,
+  EditorWorkflowStillProps,
+  InspectorShowcaseStillProps,
+  LaunchRenderProps,
+} from "./launchTypes";
 import type { SmokeRenderProps } from "./types";
 
 const DEFAULT_SMOKE_PROPS: SmokeRenderProps = {
@@ -70,6 +77,47 @@ const DEFAULT_BENCHMARK_STILL_PROPS: BenchmarkStillProps = {
   subtitle: "Steady-state agent scaling & scheduled burst throughput",
 };
 
+const DEFAULT_EDITOR_WORKFLOW_PROPS: EditorWorkflowStillProps = {
+  schemaVersion: 1,
+  title: "Platform Navigation 2D — Unity 6 Editor Workflow",
+  subtitle: "Collider-to-graph baking, validation & live Scene View diagnostics",
+  unityBadge: "Unity 6 (6000.3.10f1) · Dark Skin",
+  sceneGraphPublicPath: "",
+  sceneCaption: "Scene View — Baked CSR SurfaceGraph & Links",
+  navigationWindowPublicPath: "",
+  surfaceInspectorPublicPath: "",
+};
+
+const DEFAULT_INSPECTOR_SHOWCASE_PROPS: InspectorShowcaseStillProps = {
+  schemaVersion: 1,
+  title: "Platform Navigation 2D — Unity 6 Custom Inspectors",
+  subtitle: "Agent profiles, runtime path following & explicit traversal links",
+  unityBadge: "Unity 6 (6000.3.10f1) · UPM Package",
+  columns: [
+    {
+      badge: "01 · AGENT PROFILE",
+      title: "NavigationAgentType2D",
+      subtitle: "Clearance, slopes & FullSurfaceWrap (0°..180°)",
+      accentColor: "#38BDF8",
+      imagePublicPath: "",
+    },
+    {
+      badge: "02 · RUNTIME AGENT",
+      title: "NavigationAgent2D",
+      subtitle: "Profile binding, repath & Ride Dynamic Islands",
+      accentColor: "#34D399",
+      imagePublicPath: "",
+    },
+    {
+      badge: "03 · TRAVERSAL LINK",
+      title: "NavigationLink2D",
+      subtitle: "Jump / Drop / Ladder links & cost modifiers",
+      accentColor: "#FBBF24",
+      imagePublicPath: "",
+    },
+  ],
+};
+
 export const RemotionRoot: React.FC = () => {
   return (
     <>
@@ -111,6 +159,22 @@ export const RemotionRoot: React.FC = () => {
         width={1920}
         height={1080}
         defaultProps={DEFAULT_BENCHMARK_STILL_PROPS}
+      />
+
+      <Still
+        id="EditorWorkflowStill"
+        component={EditorWorkflowStill}
+        width={1920}
+        height={1080}
+        defaultProps={DEFAULT_EDITOR_WORKFLOW_PROPS}
+      />
+
+      <Still
+        id="InspectorShowcaseStill"
+        component={InspectorShowcaseStill}
+        width={1920}
+        height={1080}
+        defaultProps={DEFAULT_INSPECTOR_SHOWCASE_PROPS}
       />
     </>
   );

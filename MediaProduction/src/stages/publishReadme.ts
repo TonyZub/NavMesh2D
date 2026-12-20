@@ -26,6 +26,9 @@ export interface PublishReadmeReport {
   targetMediaDir: string;
   readmePath: string;
   filesPlanned: Array<{ fileName: string; src: string; dst: string; bytes: number; sha256: string }>;
+  allCandidatesCount: number;
+  allCandidatesBytes: number;
+  allCandidatesMiB: number;
   totalBytes: number;
   totalMiB: number;
   within20MiBBudget: boolean;
@@ -121,11 +124,12 @@ export function runPublishReadme(options: {
 
   const filesPlanned: PublishReadmeReport["filesPlanned"] = [];
   let totalBytes = 0;
+  let allCandidatesCount = 0;
+  let allCandidatesBytes = 0;
 
   if (!fs.existsSync(readmeDir)) {
     errors.push(`Missing README candidate directory: ${readmeDir}`);
   } else {
-    // Only publish files actually referenced in README_media_snippet.md, or all validated gif/png candidates
     const referencedFiles = new Set<string>();
     for (const match of snippetContent.matchAll(/docs\/media\/([A-Za-z0-9._-]+)/g)) {
       if (match[1]) {
@@ -133,39 +137,46 @@ export function runPublishReadme(options: {
       }
     }
 
-    const candidates = fs
+    const allMediaFiles = fs
       .readdirSync(readmeDir)
       .filter((f) => {
         const ext = path.extname(f).toLowerCase();
-        return (ext === ".gif" || ext === ".png") && (referencedFiles.size === 0 || referencedFiles.has(f));
+        return ext === ".gif" || ext === ".png";
       })
       .sort();
+
+    // Verify integrity of ALL readme/ candidates against run-manifest.json
+    for (const fileName of allMediaFiles) {
+      const src = path.join(readmeDir, fileName);
+      const bytes = fs.statSync(src).size;
+      const sha = sha256File(src);
+      allCandidatesCount++;
+      allCandidatesBytes += bytes;
+
+      const manifestRec = manifest.outputs.find((o) => o.path === `readme/${fileName}`);
+      if (manifestRec && manifestRec.sha256 !== sha) {
+        errors.push(`SHA-256 drift detected on readme/${fileName} vs run-manifest.json`);
+      }
+
+      if (referencedFiles.size === 0 || referencedFiles.has(fileName)) {
+        const dst = path.join(targetMediaDir, fileName);
+        totalBytes += bytes;
+        filesPlanned.push({ fileName, src, dst, bytes, sha256: sha });
+      }
+    }
 
     for (const ref of referencedFiles) {
       if (!fs.existsSync(path.join(readmeDir, ref))) {
         errors.push(`README_media_snippet.md references missing file 'docs/media/${ref}'`);
       }
     }
-
-    for (const fileName of candidates) {
-      const src = path.join(readmeDir, fileName);
-      const dst = path.join(targetMediaDir, fileName);
-      const bytes = fs.statSync(src).size;
-      const sha = sha256File(src);
-      totalBytes += bytes;
-      filesPlanned.push({ fileName, src, dst, bytes, sha256: sha });
-
-      const manifestRec = manifest.outputs.find((o) => o.path === `readme/${fileName}`);
-      if (manifestRec && manifestRec.sha256 !== sha) {
-        errors.push(`SHA-256 drift detected on readme/${fileName} vs run-manifest.json`);
-      }
-    }
   }
 
   const totalMiB = Number((totalBytes / (1024 * 1024)).toFixed(2));
-  const within20MiBBudget = totalBytes <= 20 * 1024 * 1024;
+  const allCandidatesMiB = Number((allCandidatesBytes / (1024 * 1024)).toFixed(2));
+  const within20MiBBudget = allCandidatesBytes <= 20 * 1024 * 1024 && totalBytes <= 20 * 1024 * 1024;
   if (!within20MiBBudget) {
-    errors.push(`Planned docs/media/ payload (${totalMiB} MiB) exceeds 20 MiB budget.`);
+    errors.push(`README media payload (all=${allCandidatesMiB} MiB, snippet=${totalMiB} MiB) exceeds 20 MiB budget.`);
   }
 
   const readmeText = fs.existsSync(readmePath) ? fs.readFileSync(readmePath, "utf-8") : "";
@@ -189,6 +200,9 @@ export function runPublishReadme(options: {
     targetMediaDir,
     readmePath,
     filesPlanned,
+    allCandidatesCount,
+    allCandidatesBytes,
+    allCandidatesMiB,
     totalBytes,
     totalMiB,
     within20MiBBudget,
@@ -196,9 +210,9 @@ export function runPublishReadme(options: {
     readmeHasMarkers,
     errors,
     message: dryRun
-      ? `Dry-run complete: ${filesPlanned.length} files (${totalMiB} MiB) verified for docs/media/; README.md untouched (architect review required).`
+      ? `Dry-run complete: ${filesPlanned.length} snippet files (${totalMiB} MiB) & ${allCandidatesCount} total readme/ candidates (${allCandidatesMiB} MiB <= 20 MiB) verified; README.md untouched (architect review required).`
       : ok
-        ? `Copied ${filesPlanned.length} approved media files (${totalMiB} MiB) into docs/media/. README.md untouched (hand off README_media_snippet.md to architect).`
+        ? `Copied ${filesPlanned.length} approved media files (${totalMiB} MiB) into docs/media/ (${allCandidatesCount} total candidates verified). README.md untouched (hand off README_media_snippet.md to architect).`
         : "publish-readme blocked due to validation/approval errors.",
   };
 }

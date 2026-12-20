@@ -2,9 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { bundle } from "@remotion/bundler";
 import { renderStill, selectComposition } from "@remotion/renderer";
-import type { BenchmarkStillProps } from "../../remotion/src/launchTypes.js";
+import type {
+  BenchmarkStillProps,
+  EditorWorkflowStillProps,
+  InspectorShowcaseStillProps,
+} from "../../remotion/src/launchTypes.js";
 import { loadLocalToolchainConfig } from "../config/localConfig.js";
-import { getProjectPaths } from "../config/paths.js";
+import { getProjectPaths, toPosixPath } from "../config/paths.js";
 import { exportTwoPassGif, extractExactFramePng, probeMedia } from "../ffmpeg/ffmpegTools.js";
 import {
   getRunOutputDir,
@@ -72,7 +76,35 @@ function computeGifWindowSec(
   return { startSec, durationSec };
 }
 
-function buildReadmeMediaSnippet(): string {
+function stagePngForRemotion(
+  absSourcePath: string,
+  runStagingDir: string,
+  remotionPublicDir: string,
+  targetSubPath: string,
+): string {
+  const destAbs = path.join(runStagingDir, targetSubPath);
+  fs.mkdirSync(path.dirname(destAbs), { recursive: true });
+  fs.copyFileSync(absSourcePath, destAbs);
+  return toPosixPath(path.relative(remotionPublicDir, destAbs));
+}
+
+export function buildReadmeMediaSnippet(includeInspectors = true): string {
+  const editorSection = includeInspectors
+    ? `### Collider-to-graph editor workflow
+
+| Navigation 2D window & Surface Inspector | Custom Unity 6 Component Inspectors |
+| --- | --- |
+| ![Unity 6 Editor workflow: baked CSR SurfaceGraph, Navigation 2D window, and NavigationSurface2D Inspector](docs/media/editor.png) | ![Unity 6 Custom Inspectors for NavigationAgentType2D, NavigationAgent2D, and NavigationLink2D](docs/media/inspectors.png) |
+
+### Verified 1,000-agent scaling (v0.1.0)
+
+![Verified v0.1.0 steady-state 1,000-agent benchmark: 0.73 ms/frame p50, 0 B GC/frame](docs/media/benchmark.png)`
+    : `### Collider-to-graph editor workflow & scaling
+
+| Navigation 2D editor diagnostics | 1,000-agent scaling benchmark (v0.1.0) |
+| --- | --- |
+| ![Baked walkability, clearance, and CSR SurfaceGraph overlay in InteractiveShowcase](docs/media/editor.png) | ![Verified v0.1.0 steady-state 1,000-agent benchmark: 0.73 ms/frame p50, 0 B GC/frame](docs/media/benchmark.png) |`;
+
   return `<!-- media-pipeline:start -->
 ## Platform Navigation 2D
 
@@ -90,19 +122,15 @@ Open-source surface-based navigation for 2D platformers in Unity 6.
 | --- | --- |
 | ![AgileJumper executing a NavigationLink2D parabolic jump across upper platforms](docs/media/traversal.gif) | ![Moving platform docking dynamically to bridge navigation islands without rebaking](docs/media/moving-platform.gif) |
 
-### Collider-to-graph editor workflow & scaling
-
-| Navigation 2D editor diagnostics | 1,000-agent scaling benchmark (v0.1.0) |
-| --- | --- |
-| ![Baked walkability, clearance, and CSR SurfaceGraph overlay in InteractiveShowcase](docs/media/editor.png) | ![Verified v0.1.0 steady-state 1,000-agent benchmark: 0.73 ms/frame p50, 0 B GC/frame](docs/media/benchmark.png) |
+${editorSection}
 <!-- media-pipeline:end -->
 `;
 }
 
 /**
  * Exports README GIFs and 1080p PNGs directly from original 60 FPS captures and offscreen 1080p PNGs
- * (never from the re-encoded LinkedIn MP4), renders BenchmarkStill via Remotion, and writes
- * README_media_snippet.md + provenance.json.
+ * (never from the re-encoded LinkedIn MP4), renders Remotion Stills (EditorWorkflowStill,
+ * InspectorShowcaseStill, BenchmarkStill), and writes README_media_snippet.md + provenance.json.
  */
 export async function runExportReadmeStage(options: {
   runId: string;
@@ -115,8 +143,10 @@ export async function runExportReadmeStage(options: {
   const outputDir = getRunOutputDir(runId, mediaRootOverride);
   const readmeDir = path.join(outputDir, "readme");
   const palettesDir = path.join(workDir, "palettes");
+  const runStagingDir = path.join(paths.remotionStagingDir, runId);
   fs.mkdirSync(readmeDir, { recursive: true });
   fs.mkdirSync(palettesDir, { recursive: true });
+  fs.mkdirSync(runStagingDir, { recursive: true });
 
   const manifest = loadRunManifest(runId, mediaRootOverride);
   if (!manifest) {
@@ -130,6 +160,18 @@ export async function runExportReadmeStage(options: {
 
   const items: ReadmeExportItem[] = [];
   const newOutputs: RunManifestOutputEntry[] = [];
+
+  // Lazy-initialized Remotion bundle reused across all Still renders
+  let cachedServeUrl: string | null = null;
+  const getServeUrl = async (): Promise<string> => {
+    if (!cachedServeUrl) {
+      cachedServeUrl = await bundle({
+        entryPoint: paths.remotionEntry,
+        publicDir: paths.remotionPublicDir,
+      });
+    }
+    return cachedServeUrl;
+  };
 
   const registerItem = async (
     id: string,
@@ -177,7 +219,7 @@ export async function runExportReadmeStage(options: {
       width: 960,
       fps: 15,
       durationSec: 8.0,
-      maxBytes: 4_800_000, // Keep comfortable margin under 6 MB cap & 20 MB total budget
+      maxBytes: 4_800_000,
       anchorEvents: ["path-calculated"],
       leadSec: 0.25,
     },
@@ -260,7 +302,7 @@ export async function runExportReadmeStage(options: {
     await registerItem(spec.id, spec.fileName, "gif", outGif, spec.demoId);
   }
 
-  // 2. Export crisp 1080p diagnostic PNGs (geometry.png, editor.png) from Variant A captures
+  // 2. Export geometry.png from Variant A diagnostic capture
   const geometrySrcPng = path.join(workDir, "png", "geometry.png");
   const geometryOutPng = path.join(readmeDir, "geometry.png");
   if (fs.existsSync(geometrySrcPng)) {
@@ -279,25 +321,134 @@ export async function runExportReadmeStage(options: {
     }
   }
 
+  // Pre-stage all diagnostic and inspector PNGs into remotion/public/_staging/<runId>/ BEFORE calling bundle(),
+  // because Remotion snapshots publicDir at bundle() time!
+  const inspectorsDir = path.join(workDir, "png", "inspectors");
   const editorGraphPng = path.join(workDir, "png", "editor-graph.png");
   const editorWalkPng = path.join(workDir, "png", "editor-walkability.png");
-  const editorOutPng = path.join(readmeDir, "editor.png");
-  const chosenEditorSrc = fs.existsSync(editorGraphPng)
+  const chosenSceneGraphSrc = fs.existsSync(editorGraphPng)
     ? editorGraphPng
     : fs.existsSync(editorWalkPng)
       ? editorWalkPng
       : fs.existsSync(geometrySrcPng)
         ? geometrySrcPng
-        : null;
-  if (chosenEditorSrc) {
-    fs.copyFileSync(chosenEditorSrc, editorOutPng);
+        : fs.existsSync(geometryOutPng)
+          ? geometryOutPng
+          : null;
+
+  const stagedSceneGraphPublicPath = chosenSceneGraphSrc
+    ? stagePngForRemotion(chosenSceneGraphSrc, runStagingDir, paths.remotionPublicDir, "png/editor-graph.png")
+    : "";
+
+  const stagedInspectorPaths = new Map<string, string>();
+  if (fs.existsSync(inspectorsDir) && fs.statSync(inspectorsDir).isDirectory()) {
+    for (const file of fs.readdirSync(inspectorsDir).sort()) {
+      if (!file.toLowerCase().endsWith(".png")) continue;
+      const abs = path.join(inspectorsDir, file);
+      if (!fs.statSync(abs).isFile()) continue;
+      stagedInspectorPaths.set(
+        file,
+        stagePngForRemotion(abs, runStagingDir, paths.remotionPublicDir, `png/inspectors/${file}`),
+      );
+    }
+  }
+
+  // 3. Export editor.png (Remotion EditorWorkflowStill if Unity inspector captures exist, else fallback to editor-graph.png)
+  const navWindowPublic = stagedInspectorPaths.get("window-navigation2d.png");
+  const surfaceInspectorPublic = stagedInspectorPaths.get("inspector-surface.png");
+  const editorOutPng = path.join(readmeDir, "editor.png");
+
+  if (stagedSceneGraphPublicPath && navWindowPublic && surfaceInspectorPublic) {
+    const editorWorkflowProps: EditorWorkflowStillProps = {
+      schemaVersion: 1,
+      title: "Platform Navigation 2D — Unity 6 Editor Workflow",
+      subtitle: "Collider-to-graph baking, validation & live Scene View diagnostics",
+      unityBadge: `Unity ${manifest.project.unityVersion} · Dark Skin`,
+      sceneGraphPublicPath: stagedSceneGraphPublicPath,
+      sceneCaption: "Scene View — Baked CSR SurfaceGraph & Links",
+      navigationWindowPublicPath: navWindowPublic,
+      surfaceInspectorPublicPath: surfaceInspectorPublic,
+    };
+
+    writeJsonAtomic(path.join(workDir, "editor-workflow-still-props.json"), editorWorkflowProps);
+    const serveUrl = await getServeUrl();
+    const comp = await selectComposition({
+      serveUrl,
+      id: "EditorWorkflowStill",
+      inputProps: editorWorkflowProps as unknown as Record<string, unknown>,
+    });
+    await renderStill({
+      composition: comp,
+      serveUrl,
+      output: editorOutPng,
+      inputProps: editorWorkflowProps as unknown as Record<string, unknown>,
+      imageFormat: "png",
+      overwrite: true,
+    });
     await registerItem("readme-editor-png", "editor.png", "png", editorOutPng, "geometry");
-  } else if (fs.existsSync(geometryOutPng)) {
-    fs.copyFileSync(geometryOutPng, editorOutPng);
+  } else if (chosenSceneGraphSrc) {
+    fs.copyFileSync(chosenSceneGraphSrc, editorOutPng);
     await registerItem("readme-editor-png", "editor.png", "png", editorOutPng, "geometry");
   }
 
-  // 3. Export exact-frame 1080p action PNGs from original 60 FPS clips
+  // 4. Export inspectors.png (3-column InspectorShowcaseStill when inspector captures exist)
+  const agentTypePublic = stagedInspectorPaths.get("inspector-agent-type.png");
+  const agentPublic = stagedInspectorPaths.get("inspector-agent.png");
+  const linkPublic = stagedInspectorPaths.get("inspector-link.png");
+  let exportedInspectors = false;
+
+  if (agentTypePublic && agentPublic && linkPublic) {
+    const inspectorShowcaseProps: InspectorShowcaseStillProps = {
+      schemaVersion: 1,
+      title: "Platform Navigation 2D — Unity 6 Custom Inspectors",
+      subtitle: "Agent profiles, runtime path following & explicit traversal links",
+      unityBadge: `Unity ${manifest.project.unityVersion} · UPM Package`,
+      columns: [
+        {
+          badge: "01 · AGENT PROFILE",
+          title: "NavigationAgentType2D",
+          subtitle: "Clearance, slopes & FullSurfaceWrap (0°..180°)",
+          accentColor: "#38BDF8",
+          imagePublicPath: agentTypePublic,
+        },
+        {
+          badge: "02 · RUNTIME AGENT",
+          title: "NavigationAgent2D",
+          subtitle: "Profile binding, repath & Ride Dynamic Islands",
+          accentColor: "#34D399",
+          imagePublicPath: agentPublic,
+        },
+        {
+          badge: "03 · TRAVERSAL LINK",
+          title: "NavigationLink2D",
+          subtitle: "Jump / Drop / Ladder links & cost modifiers",
+          accentColor: "#FBBF24",
+          imagePublicPath: linkPublic,
+        },
+      ],
+    };
+
+    const inspectorsOutPng = path.join(readmeDir, "inspectors.png");
+    writeJsonAtomic(path.join(workDir, "inspector-showcase-still-props.json"), inspectorShowcaseProps);
+    const serveUrl = await getServeUrl();
+    const comp = await selectComposition({
+      serveUrl,
+      id: "InspectorShowcaseStill",
+      inputProps: inspectorShowcaseProps as unknown as Record<string, unknown>,
+    });
+    await renderStill({
+      composition: comp,
+      serveUrl,
+      output: inspectorsOutPng,
+      inputProps: inspectorShowcaseProps as unknown as Record<string, unknown>,
+      imageFormat: "png",
+      overwrite: true,
+    });
+    await registerItem("readme-inspectors-png", "inspectors.png", "png", inspectorsOutPng, "geometry");
+    exportedInspectors = true;
+  }
+
+  // 5. Export exact-frame 1080p action PNGs from original 60 FPS clips
   const pngSpecs: Array<{
     id: string;
     fileName: string;
@@ -351,16 +502,13 @@ export async function runExportReadmeStage(options: {
     await registerItem(spec.id, spec.fileName, "png", outPng, spec.demoId);
   }
 
-  // 4. Render crisp 1080p BenchmarkStill PNG via Remotion Still composition
+  // 6. Render crisp 1080p BenchmarkStill PNG via Remotion Still composition
   const benchmarkStillPropsPath = path.join(workDir, "benchmark-still-props.json");
   if (fs.existsSync(benchmarkStillPropsPath)) {
     const stillProps = JSON.parse(fs.readFileSync(benchmarkStillPropsPath, "utf-8")) as BenchmarkStillProps;
     const benchmarkOutPng = path.join(readmeDir, "benchmark.png");
 
-    const serveUrl = await bundle({
-      entryPoint: paths.remotionEntry,
-      publicDir: paths.remotionPublicDir,
-    });
+    const serveUrl = await getServeUrl();
     const comp = await selectComposition({
       serveUrl,
       id: "BenchmarkStill",
@@ -378,11 +526,11 @@ export async function runExportReadmeStage(options: {
     await registerItem("readme-benchmark-png", "benchmark.png", "png", benchmarkOutPng, "scaling");
   }
 
-  // 5. Write README_media_snippet.md
+  // 7. Write README_media_snippet.md
   const snippetPath = path.join(outputDir, "README_media_snippet.md");
-  fs.writeFileSync(snippetPath, buildReadmeMediaSnippet(), "utf-8");
+  fs.writeFileSync(snippetPath, buildReadmeMediaSnippet(exportedInspectors), "utf-8");
 
-  // 6. Update run-manifest.json with README outputs & write provenance.json
+  // 8. Update run-manifest.json with README outputs (preserving linkedin-silent MP4 & captions.en.srt!)
   const newIds = new Set(newOutputs.map((o) => o.id));
   manifest.outputs = manifest.outputs.filter((o) => !newIds.has(o.id));
   manifest.outputs.push(...newOutputs);

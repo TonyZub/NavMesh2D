@@ -23,6 +23,7 @@ export interface IngestReport {
   workDir: string;
   ingestedDemos: string[];
   ingestedPngs: string[];
+  ingestedInspectors: string[];
   missingDemos: string[];
   errors: string[];
   manifestPath: string;
@@ -136,6 +137,7 @@ export async function runIngest(options: {
   const errors: string[] = [];
   const ingestedDemos: string[] = [];
   const ingestedPngs: string[] = [];
+  const ingestedInspectors: string[] = [];
   const missingDemos: string[] = [];
 
   // Copy capture-summary.json if present for provenance
@@ -167,6 +169,30 @@ export async function runIngest(options: {
       } else {
         seenPngNames.add(file);
         ingestedPngs.push(file);
+      }
+    }
+  }
+
+  // Ingest Unity Editor inspector captures from sourceDir/inspectors/*.png -> work/<runId>/png/inspectors/
+  const inspectorsSrcDir = path.join(sourceDir, "inspectors");
+  const workInspectorsDir = path.join(workPngDir, "inspectors");
+  if (fs.existsSync(inspectorsSrcDir) && fs.statSync(inspectorsSrcDir).isDirectory()) {
+    fs.mkdirSync(workInspectorsDir, { recursive: true });
+    for (const file of fs.readdirSync(inspectorsSrcDir).sort()) {
+      if (!file.toLowerCase().endsWith(".png")) {
+        continue;
+      }
+      const srcPng = path.join(inspectorsSrcDir, file);
+      if (!fs.statSync(srcPng).isFile()) {
+        continue;
+      }
+      const dstPng = path.join(workInspectorsDir, file);
+      fs.copyFileSync(srcPng, dstPng);
+      const dec = await verifyDecodeIntegrity(toolchain.ffmpegPath, dstPng);
+      if (!dec.ok) {
+        errors.push(`Inspector PNG 'inspectors/${file}' failed decode integrity: ${dec.stderr}`);
+      } else {
+        ingestedInspectors.push(file);
       }
     }
   }
@@ -312,6 +338,7 @@ export async function runIngest(options: {
     workDir,
     ingestedDemos,
     ingestedPngs,
+    ingestedInspectors,
     missingDemos,
     errors,
     manifestPath,
