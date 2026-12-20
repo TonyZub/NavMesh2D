@@ -5,8 +5,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using UnityEditor;
-using UnityEditorInternal;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using PlatformNavigation2D.Core.Geometry;
 using PlatformNavigation2D.Core.Graph;
@@ -20,13 +21,25 @@ namespace PlatformNavigation2D.MediaProduction.Editor
 {
     /// <summary>
     /// Programmatic high-resolution PNG capture helpers for Variant A Editor/Diagnostic shots.
-    /// <see cref="CaptureSceneWithDebugOverlay"/> renders 100% offscreen into a <see cref="RenderTexture"/>
-    /// (immune to OS desktop occlusion) using live baked <see cref="NavigationSurface2D"/> data, while
-    /// <see cref="CaptureNavigation2DWindow"/> guards <see cref="InternalEditorUtility.ReadScreenPixel"/>
-    /// behind an active-focus check so background windows are never leaked.
+    /// <see cref="CaptureSceneWithDebugOverlay"/> renders 100% offscreen into a <see cref="RenderTexture"/>,
+    /// and <see cref="CaptureEditorWindowOffscreen"/> / <see cref="CaptureObjectInspector"/> render real Unity
+    /// IMGUI windows and custom inspectors 100% offscreen via <c>GUIView.GrabPixels</c> (immune to OS occlusion).
     /// </summary>
     public static class EditorViewCaptureUtility
     {
+        private const string InteractiveShowcaseScenePath =
+            "Assets/Samples/PlatformNavigation2D/Scenes/InteractiveShowcase.unity";
+        private const string CrawlerAgentTypeAssetPath =
+            "Assets/Settings/Navigation/Agent_WallCeilingCrawler.asset";
+        private const string FallbackCrawlerAgentTypeAssetPath =
+            "Assets/Samples/PlatformNavigation2D/Settings/Showcase_Agent_WallCeilingCrawler.asset";
+        private const int BottomCropPaddingPixels = 16;
+
+        private static readonly BindingFlags InternalInstanceFlags =
+            BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+        private static readonly FieldInfo WindowParentField =
+            typeof(EditorWindow).GetField("m_Parent", InternalInstanceFlags);
         private static readonly Color FloorColor = new Color(0.18f, 0.90f, 0.54f, 1.0f);
         private static readonly Color WallColor = new Color(1.00f, 0.68f, 0.20f, 1.0f);
         private static readonly Color CeilingColor = new Color(0.86f, 0.42f, 1.00f, 1.0f);
@@ -203,55 +216,390 @@ namespace PlatformNavigation2D.MediaProduction.Editor
         }
 
         /// <summary>
-        /// Opens <see cref="Navigation2DWindow"/> on <paramref name="tabIndex"/> and captures its screen rectangle
-        /// via <see cref="InternalEditorUtility.ReadScreenPixel"/>. Requires Unity Editor to be the active
-        /// foreground OS window so background desktop windows are never accidentally captured.
+        /// Menu entry capturing all 5 offscreen Variant A inspector and <see cref="Navigation2DWindow"/> PNGs
+        /// for <c>launch-001</c> into <c>NavMesh2D/Recordings/launch-001/inspectors/</c>.
         /// </summary>
-        /// <param name="outputPngPath">Destination PNG file path.</param>
-        /// <param name="tabIndex">Window tab index (0..3).</param>
-        /// <returns>Summary of saved window dimensions.</returns>
-        /// <exception cref="InvalidOperationException">
-        /// Thrown when Unity Editor is not the foreground OS window.
-        /// </exception>
-        public static CaptureSummary CaptureNavigation2DWindow(
-            string outputPngPath,
-            int tabIndex = Navigation2DWindow.TabSurfaces)
+        [MenuItem("Tools/Platform Navigation 2D/Media Production/Capture Launch-001 Inspectors (Offscreen)")]
+        public static void CaptureLaunch001InspectorsMenu()
         {
-            if (!InternalEditorUtility.isApplicationActive)
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            string outputDir = Path.Combine(projectRoot, "Recordings", "launch-001", "inspectors");
+            CaptureAllLaunch001Inspectors(outputDir);
+        }
+
+        /// <summary>
+        /// Captures all 5 genuine Unity 6 offscreen PNGs (<c>window-navigation2d.png</c>,
+        /// <c>inspector-surface.png</c>, <c>inspector-agent-type.png</c>, <c>inspector-agent.png</c>,
+        /// <c>inspector-link.png</c>) from <c>InteractiveShowcase.unity</c> into <paramref name="outputDir"/>.
+        /// </summary>
+        /// <param name="outputDir">Destination directory for the 5 PNG files.</param>
+        /// <returns>Array of 5 <see cref="CaptureSummary"/> entries in deterministic order.</returns>
+        public static CaptureSummary[] CaptureAllLaunch001Inspectors(string outputDir)
+        {
+            if (string.IsNullOrWhiteSpace(outputDir))
             {
-                throw new InvalidOperationException(
-                    "CaptureNavigation2DWindow requires Unity Editor to be the active foreground window "
-                    + "because ReadScreenPixel reads the OS compositor surface.");
+                throw new ArgumentException("Output directory is required.", nameof(outputDir));
             }
 
-            Navigation2DWindow.OpenWindow();
-            Navigation2DWindow window = EditorWindow.GetWindow<Navigation2DWindow>();
-            window.SelectedTab = tabIndex;
-            window.RefreshAllData();
-            window.Focus();
-            window.Repaint();
-            InternalEditorUtility.RepaintAllViews();
+            Directory.CreateDirectory(outputDir);
+            string previousScenePath = EditorSceneManager.GetActiveScene().path;
+            bool openedShowcase = !string.Equals(
+                previousScenePath,
+                InteractiveShowcaseScenePath,
+                StringComparison.OrdinalIgnoreCase);
 
-            string fullPath = PrepareOutputPath(outputPngPath);
-            float dpiScale = EditorGUIUtility.pixelsPerPoint;
-            Rect pos = window.position;
-            int rawWidth = Mathf.Max(1, Mathf.RoundToInt(pos.width * dpiScale));
-            int rawHeight = Mathf.Max(1, Mathf.RoundToInt(pos.height * dpiScale));
-            Vector2 screenPos = new Vector2(Mathf.Round(pos.x * dpiScale), Mathf.Round(pos.y * dpiScale));
-
-            Color[] rawPixels = InternalEditorUtility.ReadScreenPixel(screenPos, rawWidth, rawHeight);
-            Texture2D rawTex = new Texture2D(rawWidth, rawHeight, TextureFormat.RGB24, false);
             try
             {
-                rawTex.SetPixels(rawPixels);
-                rawTex.Apply(false, false);
-                File.WriteAllBytes(fullPath, rawTex.EncodeToPNG());
-                return new CaptureSummary(fullPath, rawWidth, rawHeight, 0, 0, 0);
+                if (openedShowcase)
+                {
+                    EditorSceneManager.OpenScene(InteractiveShowcaseScenePath, OpenSceneMode.Single);
+                }
+
+                GameObject surfaceObj = GameObject.Find("NavigationSurfaceRoot");
+                NavigationSurface2D staticSurface = surfaceObj != null
+                    ? surfaceObj.GetComponent<NavigationSurface2D>()
+                    : UnityEngine.Object.FindFirstObjectByType<NavigationSurface2D>();
+
+                NavigationAgentType2D crawlerType =
+                    AssetDatabase.LoadAssetAtPath<NavigationAgentType2D>(CrawlerAgentTypeAssetPath)
+                    ?? AssetDatabase.LoadAssetAtPath<NavigationAgentType2D>(FallbackCrawlerAgentTypeAssetPath);
+
+                GameObject agentObj = GameObject.Find("NPC_AgileJumper") ?? GameObject.Find("NPC_GroundWalker");
+                NavigationAgent2D agent = agentObj != null
+                    ? agentObj.GetComponent<NavigationAgent2D>()
+                    : UnityEngine.Object.FindFirstObjectByType<NavigationAgent2D>();
+
+                GameObject linkObj = GameObject.Find("Link_Jump_LeftToCenter_Toggleable")
+                    ?? GameObject.Find("Link_JumpGap");
+                NavigationLink2D link = linkObj != null
+                    ? linkObj.GetComponentInChildren<NavigationLink2D>()
+                    : UnityEngine.Object.FindFirstObjectByType<NavigationLink2D>();
+
+                CaptureSummary[] results = new CaptureSummary[5];
+                results[0] = CaptureNavigation2DWindow(
+                    Path.Combine(outputDir, "window-navigation2d.png"),
+                    Navigation2DWindow.TabSurfaces,
+                    540,
+                    620);
+                results[1] = CaptureObjectInspector(
+                    staticSurface,
+                    Path.Combine(outputDir, "inspector-surface.png"),
+                    540,
+                    1120);
+                results[2] = CaptureObjectInspector(
+                    crawlerType,
+                    Path.Combine(outputDir, "inspector-agent-type.png"),
+                    460,
+                    720);
+                results[3] = CaptureObjectInspector(
+                    agent,
+                    Path.Combine(outputDir, "inspector-agent.png"),
+                    480,
+                    760);
+                results[4] = CaptureObjectInspector(
+                    link,
+                    Path.Combine(outputDir, "inspector-link.png"),
+                    450,
+                    560);
+
+                return results;
             }
             finally
             {
+                if (openedShowcase
+                    && !string.IsNullOrEmpty(previousScenePath)
+                    && File.Exists(Path.GetFullPath(previousScenePath)))
+                {
+                    EditorSceneManager.OpenScene(previousScenePath, OpenSceneMode.Single);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Opens a temporary <see cref="Navigation2DWindow"/> on <paramref name="tabIndex"/>, refreshes its data,
+        /// and captures it 100% offscreen via <c>GUIView.GrabPixels</c> (immune to OS window occlusion).
+        /// </summary>
+        /// <param name="outputPngPath">Destination PNG file path.</param>
+        /// <param name="tabIndex">Window tab index (0..3).</param>
+        /// <param name="widthPt">Window width in logical points.</param>
+        /// <param name="heightPt">Window height in logical points.</param>
+        /// <returns>Summary of saved window dimensions.</returns>
+        public static CaptureSummary CaptureNavigation2DWindow(
+            string outputPngPath,
+            int tabIndex = Navigation2DWindow.TabSurfaces,
+            int widthPt = 540,
+            int heightPt = 620)
+        {
+            Navigation2DWindow window = ScriptableObject.CreateInstance<Navigation2DWindow>();
+            try
+            {
+                window.titleContent = new GUIContent("Navigation 2D");
+                window.minSize = new Vector2(widthPt, heightPt);
+                window.maxSize = new Vector2(widthPt, heightPt);
+                window.position = new Rect(60f, 60f, widthPt, heightPt);
+                window.ShowUtility();
+                window.SelectedTab = tabIndex;
+                window.RefreshAllData();
+
+                return CaptureEditorWindowOffscreen(window, outputPngPath, autoCropBottom: true);
+            }
+            finally
+            {
+                window.Close();
+                UnityEngine.Object.DestroyImmediate(window);
+            }
+        }
+
+        /// <summary>
+        /// Renders the genuine Unity custom or default Inspector for <paramref name="target"/> inside a temporary
+        /// utility <see cref="InspectorCaptureHostWindow"/> and captures it 100% offscreen via
+        /// <c>GUIView.GrabPixels</c>.
+        /// </summary>
+        /// <param name="target">Unity component or ScriptableObject to inspect.</param>
+        /// <param name="outputPngPath">Destination PNG file path.</param>
+        /// <param name="widthPt">Inspector width in logical points.</param>
+        /// <param name="heightPt">Initial window height in logical points (trimmed to content when cropped).</param>
+        /// <param name="autoCropBottom">When <c>true</c>, crops trailing empty background rows below content.</param>
+        /// <returns>Summary of saved PNG dimensions.</returns>
+        public static CaptureSummary CaptureObjectInspector(
+            UnityEngine.Object target,
+            string outputPngPath,
+            int widthPt = 450,
+            int heightPt = 760,
+            bool autoCropBottom = true)
+        {
+            if (target == null)
+            {
+                throw new ArgumentNullException(nameof(target));
+            }
+
+            InspectorCaptureHostWindow host = ScriptableObject.CreateInstance<InspectorCaptureHostWindow>();
+            try
+            {
+                host.titleContent = new GUIContent("Inspector");
+                host.SetTarget(target);
+                host.minSize = new Vector2(widthPt, 240f);
+                host.maxSize = new Vector2(widthPt, 1600f);
+                host.position = new Rect(60f, 60f, widthPt, heightPt);
+                host.ShowUtility();
+
+                // Run two immediate layout/repaint passes so GUILayout resolves final content height.
+                InvokeGuiViewRepaintImmediately(host);
+                InvokeGuiViewRepaintImmediately(host);
+
+                if (autoCropBottom && host.MeasuredContentHeight > 64f)
+                {
+                    float tightHeight = Mathf.Clamp(
+                        Mathf.Ceil(host.MeasuredContentHeight + BottomCropPaddingPixels),
+                        240f,
+                        1400f);
+                    host.position = new Rect(60f, 60f, widthPt, tightHeight);
+                    InvokeGuiViewRepaintImmediately(host);
+                }
+
+                return CaptureEditorWindowOffscreen(host, outputPngPath, autoCropBottom);
+            }
+            finally
+            {
+                host.Close();
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
+        /// <summary>
+        /// Captures any <see cref="EditorWindow"/> 100% offscreen via internal <c>GUIView.GrabPixels</c>,
+        /// correcting DX12 vertical UV orientation and optionally trimming trailing blank background rows.
+        /// </summary>
+        /// <param name="window">Initialized EditorWindow instance.</param>
+        /// <param name="outputPngPath">Destination PNG file path.</param>
+        /// <param name="autoCropBottom">When <c>true</c>, trims uniform empty background rows from the bottom.</param>
+        /// <returns>Summary of saved PNG dimensions.</returns>
+        public static CaptureSummary CaptureEditorWindowOffscreen(
+            EditorWindow window,
+            string outputPngPath,
+            bool autoCropBottom = true)
+        {
+            if (window == null)
+            {
+                throw new ArgumentNullException(nameof(window));
+            }
+
+            object guiView = WindowParentField != null ? WindowParentField.GetValue(window) : null;
+            if (guiView == null)
+            {
+                throw new InvalidOperationException(
+                    "EditorWindow m_Parent (GUIView) is null; ensure window is shown.");
+            }
+
+            Type guiViewType = guiView.GetType();
+            MethodInfo repaintImmediate = FindMethodInHierarchy(guiViewType, "RepaintImmediately", Type.EmptyTypes);
+            MethodInfo grabPixels = FindMethodInHierarchy(
+                guiViewType,
+                "GrabPixels",
+                new[] { typeof(RenderTexture), typeof(Rect) });
+
+            if (grabPixels == null)
+            {
+                throw new InvalidOperationException(
+                    "GUIView.GrabPixels(RenderTexture, Rect) not found in Unity Editor.");
+            }
+
+            repaintImmediate?.Invoke(guiView, null);
+            repaintImmediate?.Invoke(guiView, null);
+
+            float dpi = Mathf.Max(1f, EditorGUIUtility.pixelsPerPoint);
+            int pxWidth = Mathf.Max(1, Mathf.RoundToInt(window.position.width * dpi));
+            int pxHeight = Mathf.Max(1, Mathf.RoundToInt(window.position.height * dpi));
+
+            RenderTextureDescriptor desc = new RenderTextureDescriptor(pxWidth, pxHeight, RenderTextureFormat.ARGB32, 0)
+            {
+                sRGB = true
+            };
+            RenderTexture rt = RenderTexture.GetTemporary(desc);
+            RenderTexture prevActive = RenderTexture.active;
+            Texture2D rawTex = new Texture2D(pxWidth, pxHeight, TextureFormat.RGB24, false);
+
+            try
+            {
+                grabPixels.Invoke(guiView, new object[] { rt, new Rect(0f, 0f, pxWidth, pxHeight) });
+                RenderTexture.active = rt;
+                rawTex.ReadPixels(new Rect(0f, 0f, pxWidth, pxHeight), 0, 0);
+                rawTex.Apply(false, false);
+
+                Color32[] pixels = rawTex.GetPixels32();
+                if (SystemInfo.graphicsUVStartsAtTop)
+                {
+                    FlipPixelsVertically(pixels, pxWidth, pxHeight);
+                }
+
+                int savedHeight = pxHeight;
+                if (autoCropBottom)
+                {
+                    savedHeight = ComputeCroppedHeight(pixels, pxWidth, pxHeight, BottomCropPaddingPixels);
+                }
+
+                string fullPath = PrepareOutputPath(outputPngPath);
+                Texture2D finalTex = new Texture2D(pxWidth, savedHeight, TextureFormat.RGB24, false);
+                try
+                {
+                    // In Texture2D (row 0 = bottom), cropping empty bottom rows keeps the top savedHeight rows.
+                    int rowOffset = pxHeight - savedHeight;
+                    if (rowOffset == 0)
+                    {
+                        finalTex.SetPixels32(pixels);
+                    }
+                    else
+                    {
+                        Color32[] cropped = new Color32[pxWidth * savedHeight];
+                        Array.Copy(pixels, rowOffset * pxWidth, cropped, 0, cropped.Length);
+                        finalTex.SetPixels32(cropped);
+                    }
+
+                    finalTex.Apply(false, false);
+                    File.WriteAllBytes(fullPath, finalTex.EncodeToPNG());
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(finalTex);
+                }
+
+                return new CaptureSummary(fullPath, pxWidth, savedHeight, 0, 0, 0);
+            }
+            finally
+            {
+                RenderTexture.active = prevActive;
+                RenderTexture.ReleaseTemporary(rt);
                 UnityEngine.Object.DestroyImmediate(rawTex);
             }
+        }
+
+        private static void InvokeGuiViewRepaintImmediately(EditorWindow window)
+        {
+            object guiView = WindowParentField != null ? WindowParentField.GetValue(window) : null;
+            if (guiView == null)
+            {
+                return;
+            }
+
+            MethodInfo repaintImmediate = FindMethodInHierarchy(
+                guiView.GetType(),
+                "RepaintImmediately",
+                Type.EmptyTypes);
+            repaintImmediate?.Invoke(guiView, null);
+        }
+
+        private static MethodInfo FindMethodInHierarchy(Type startType, string name, Type[] parameterTypes)
+        {
+            for (Type t = startType; t != null && t != typeof(object); t = t.BaseType)
+            {
+                MethodInfo method = t.GetMethod(
+                    name,
+                    InternalInstanceFlags | BindingFlags.DeclaredOnly,
+                    null,
+                    parameterTypes,
+                    null);
+                if (method != null)
+                {
+                    return method;
+                }
+            }
+
+            return null;
+        }
+
+        private static void FlipPixelsVertically(Color32[] pixels, int width, int height)
+        {
+            int halfHeight = height / 2;
+            Color32[] rowBuffer = new Color32[width];
+            for (int y = 0; y < halfHeight; y++)
+            {
+                int topOffset = (height - 1 - y) * width;
+                int bottomOffset = y * width;
+                Array.Copy(pixels, bottomOffset, rowBuffer, 0, width);
+                Array.Copy(pixels, topOffset, pixels, bottomOffset, width);
+                Array.Copy(rowBuffer, 0, pixels, topOffset, width);
+            }
+        }
+
+        private static int ComputeCroppedHeight(Color32[] pixels, int width, int height, int padding)
+        {
+            if (height <= 64 || width <= 8)
+            {
+                return height;
+            }
+
+            // Sample bottom-row background reference color and scan upward from y = 0 (Texture2D bottom).
+            Color32 bg = pixels[width / 2];
+            int firstContentRowFromBottom = 0;
+            bool foundContent = false;
+
+            for (int y = 0; y < height; y++)
+            {
+                int rowStart = y * width;
+                for (int x = 4; x < width - 4; x++)
+                {
+                    Color32 c = pixels[rowStart + x];
+                    if (Math.Abs(c.r - bg.r) > 6 || Math.Abs(c.g - bg.g) > 6 || Math.Abs(c.b - bg.b) > 6)
+                    {
+                        firstContentRowFromBottom = y;
+                        foundContent = true;
+                        break;
+                    }
+                }
+
+                if (foundContent)
+                {
+                    break;
+                }
+            }
+
+            if (!foundContent)
+            {
+                return height;
+            }
+
+            int trimmedBottomRows = Mathf.Max(0, firstContentRowFromBottom - padding);
+            return Mathf.Clamp(height - trimmedBottomRows, 120, height);
         }
 
         private static void DrawAllSurfaceOverlays(
