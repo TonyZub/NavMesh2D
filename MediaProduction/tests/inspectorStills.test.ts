@@ -57,12 +57,23 @@ describe("Inspector Stills (EditorWorkflowStill & InspectorShowcaseStill)", () =
     fs.rmSync(path.join(paths.remotionStagingDir, TEST_RUN_ID), { recursive: true, force: true });
   });
 
-  it("generates README snippet with inspectors.png and full-width benchmark.png when enabled, and falls back cleanly", () => {
+  it("generates README snippet with YouTube link, all 9 media files, and falls back cleanly", () => {
     const withInspectors = buildReadmeMediaSnippet(true);
-    expect(withInspectors).toContain("docs/media/editor.png");
-    expect(withInspectors).toContain("docs/media/inspectors.png");
+    expect(withInspectors).toContain("https://www.youtube.com/watch?v=K8b09WHN63s");
+    for (const file of [
+      "overview.gif",
+      "profiles.gif",
+      "crawler.gif",
+      "traversal.gif",
+      "dynamic-door.gif",
+      "moving-platform.gif",
+      "editor.png",
+      "inspectors.png",
+      "benchmark.png",
+    ]) {
+      expect(withInspectors).toContain(`docs/media/${file}`);
+    }
     expect(withInspectors).toContain("### Verified 1,000-agent scaling (v0.1.0)");
-    expect(withInspectors).toContain("docs/media/benchmark.png");
 
     const withoutInspectors = buildReadmeMediaSnippet(false);
     expect(withoutInspectors).toContain("docs/media/editor.png");

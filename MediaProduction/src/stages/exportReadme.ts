@@ -88,6 +88,8 @@ function stagePngForRemotion(
   return toPosixPath(path.relative(remotionPublicDir, destAbs));
 }
 
+export const LAUNCH_YOUTUBE_URL = "https://www.youtube.com/watch?v=K8b09WHN63s";
+
 export function buildReadmeMediaSnippet(includeInspectors = true): string {
   const editorSection = includeInspectors
     ? `### Collider-to-graph editor workflow
@@ -110,7 +112,9 @@ export function buildReadmeMediaSnippet(includeInspectors = true): string {
 
 Open-source surface-based navigation for 2D platformers in Unity 6.
 
-![Agents navigating platforms, slopes, walls, ceilings, and dynamic surfaces in InteractiveShowcase](docs/media/overview.gif)
+[![Agents navigating platforms, slopes, walls, ceilings, and dynamic surfaces in InteractiveShowcase](docs/media/overview.gif)](${LAUNCH_YOUTUBE_URL})
+
+> ▶ **[Watch the Full 1080p Showcase Video on YouTube (0:58)](${LAUNCH_YOUTUBE_URL})**
 
 ### Features in action
 
@@ -118,9 +122,13 @@ Open-source surface-based navigation for 2D platformers in Unity 6.
 | --- | --- |
 | ![Small GroundWalker taking a narrow tunnel while HeavyBrute takes an alternate route](docs/media/profiles.gif) | ![WallCeilingCrawler smoothly transitioning across floor, vertical wall, and ceiling](docs/media/crawler.gif) |
 
-| Custom traversal links | Dynamic doors & moving platforms |
+| Dynamic doors & instant replanning | Dynamic moving platforms (docking & rider carrying) |
 | --- | --- |
-| ![AgileJumper executing a NavigationLink2D parabolic jump across upper platforms](docs/media/traversal.gif) | ![Moving platform docking dynamically to bridge navigation islands without rebaking](docs/media/moving-platform.gif) |
+| ![Runic gate blocking and reopening a route with instant zero-rebake path replanning](docs/media/dynamic-door.gif) | ![GroundWalker riding a moving platform that dynamically bridges navigation islands without rebaking](docs/media/moving-platform.gif) |
+
+#### Custom traversal links (Jump / Drop / Ladder)
+
+![AgileJumper executing a NavigationLink2D parabolic jump across upper platforms](docs/media/traversal.gif)
 
 ${editorSection}
 <!-- media-pipeline:end -->
