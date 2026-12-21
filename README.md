@@ -2,8 +2,24 @@
 
 A production-oriented Unity Package Manager (UPM) package for **2D surface-based navigation in platformers** targeting **Unity 6 (`6000.3.10f1`)**.
 
-> **Release:** **`v0.1.0`** — Complete **M0–M5** implementation certified with **`120/120` EditMode + PlayMode tests passing**, **`0` console errors/warnings**, **`0 B GC`** across steady-state extraction, A\*, dynamic doors, and **`1000` simultaneous agents**, and **zero third-party runtime dependencies**.  
-> See [Release Candidate `v0.1.0` Verification Certificate](docs/qa/ReleaseCandidate_0.1.0_Report.md).
+> **Release:** **`v0.1.0`** — Complete **M0–M5** implementation certified with **`120/120` tests** at `v0.1.0` RC (expanded on `main` to **`137/137` package tests** — `110` EditMode + `27` PlayMode — plus `6` MediaProduction capture tests = **`143/143` automated Unity tests**), **`0` console errors/warnings**, **`0 B GC`** across steady-state extraction, A\*, dynamic doors, and **`1000` simultaneous agents**, and **zero third-party runtime dependencies**.  
+> See [Release Candidate `v0.1.0` Verification Certificate](docs/qa/ReleaseCandidate_0.1.0_Report.md) and [Launch Media QA Report](docs/qa/MediaPipeline_Launch001_QA_Report.md).
+
+<!-- media-pipeline:start -->
+[![Agents navigating platforms, slopes, walls, ceilings, and dynamic surfaces in InteractiveShowcase](docs/media/overview.gif)](https://www.youtube.com/watch?v=K8b09WHN63s)
+
+> ▶ **[Watch the Full 1080p Showcase Video on YouTube (0:58)](https://www.youtube.com/watch?v=K8b09WHN63s)**
+
+### Features in Action
+
+| Agent-specific clearance | Wall & ceiling crawlers (`0°..180°`) |
+| --- | --- |
+| ![Small GroundWalker taking a narrow tunnel while HeavyBrute takes an alternate route](docs/media/profiles.gif) | ![WallCeilingCrawler smoothly transitioning across floor, vertical wall, and ceiling](docs/media/crawler.gif) |
+
+| Custom traversal links (jumps & drops) | Moving platforms & rider transport |
+| --- | --- |
+| ![AgileJumper executing a NavigationLink2D parabolic jump across upper platforms](docs/media/traversal.gif) | ![GroundWalker riding a moving platform that dynamically bridges navigation islands without rebaking](docs/media/moving-platform.gif) |
+<!-- media-pipeline:end -->
 
 ---
 
@@ -24,6 +40,8 @@ Standard 3D NavMesh tools map poorly to 2D platformers with thin edges, concave 
 ## Verified Benchmarks (`v0.1.0`)
 
 Measured on **Unity `6000.3.10f1`** (`WindowsEditor`, `Mono`, Intel Core i7-14700KF / 31.9 GB RAM). Full protocols and raw Unity Test Runner output: [M5 Scaling & RC Report](Benchmarks/results/M5_Scaling_2026-12-16.md).
+
+![Verified v0.1.0 steady-state 1,000-agent benchmark: 0.73 ms/frame p50, 0 B GC/frame](docs/media/benchmark.png)
 
 ### 1. Steady-State Agent Scaling (`10 / 100 / 500 / 1000` Concurrent Agents)
 
@@ -93,14 +111,16 @@ Full walkthrough: [Documentation~/index.md](NavMesh2D/Packages/com.platformnavig
 
 ## Interactive Example Showcase
 
-An isolated, playable demo lives in `NavMesh2D/Assets/Samples/PlatformNavigation2D/` and is packaged as a UPM sample at `NavMesh2D/Packages/com.platformnavigation2d/Samples~/InteractiveShowcase/` (**Window → Package Manager → Platform Navigation 2D → Samples → Interactive Showcase → Import**).
+An isolated, playable demo lives in `NavMesh2D/Assets/Samples/PlatformNavigation2D/` and is packaged as a UPM sample at `NavMesh2D/Packages/com.platformnavigation2d/Samples~/InteractiveShowcase/` (**Window → Package Manager → Platform Navigation 2D → Samples → Interactive Showcase → Import**). Watch all mechanics in action in the **[Full 1080p Showcase Video on YouTube (0:58)](https://www.youtube.com/watch?v=K8b09WHN63s)**.
+
+![Dynamic doors and obstacles updating navigation at 0 B GC without rebaking](docs/media/dynamic-door.gif)
 
 Open **`InteractiveShowcase.unity`** and press **Play**:
-- **Controls:** `A` / `D` move · `Space` jump (`S` fast-fall) · `E` toggle the Jump Bridge `NavigationLink2D` (`PathInvalidated` + live replan) · `F` toggle the Gate Door `NavigationObstacle2D` (`0 B GC` edge blocking/unblocking) · `Tab` switch NPCs between `Patrol` and `ChasePlayer` · `V` toggle runtime path lines (all controls and live dynamic platform dock state are also displayed on the HUD).
-- **Dynamic World Elements:** interactive gate door (`SampleDoorController2D` + `NavigationObstacle2D`) and kinematic moving platform shuttle (`SampleMovingPlatform2D` + `SurfaceMobility.DynamicIsland`) with automatic bridge docking and selective invalidation.
+- **Controls:** `A` / `D` move · `Space` jump · `W` / `S` modular ladder climb (`S` fast-fall) · `Right-Click` Click-to-Move `TargetBeacon` · `E` toggle the Jump Bridge `NavigationLink2D` (`PathInvalidated` + live replan) · `F` toggle the Gate Door `NavigationObstacle2D` (`0 B GC` edge blocking/unblocking) · `C` camera mode (`Overview` / `Follow`) + `Scroll` zoom · `Tab` switch NPCs between `Patrol`, `ChasePlayer`, and `MoveToBeacon` · `V` toggle runtime path lines (all controls and live dynamic platform dock state are also displayed on the uGUI HUD).
+- **Dynamic World Elements:** interactive gate door (`SampleDoorController2D` + `NavigationObstacle2D`) and kinematic moving platform shuttle (`SampleMovingPlatform2D` + `SurfaceMobility.DynamicIsland`) with automatic bridge docking, selective invalidation, and zero-GC rider transport carrying both the player and NPCs (`NavigationAgent2D.RideDynamicIslands`).
 - **4 Distinct NPC Archetypes:**
-  - **Ground Walker** (`Height 0.85`, `45°` slope, no jump) — traverses slopes and passes through the `1.0`-tall narrow tunnel.
-  - **Agile Jumper** (`Jump | Drop` capabilities) — leaps across gaps and drops down one-way ledges using `NavigationLink2D` and `SamplePhysicsJumpAdapter2D`.
+  - **Ground Walker** (`Height 0.85`, `45°` slope, ladder-capable, no jump) — traverses slopes, climbs the modular ladder, rides the moving platform, and passes through the `1.0`-tall narrow tunnel.
+  - **Agile Jumper** (`Jump | Drop | Ladder` capabilities) — leaps across gaps, climbs ladders, and drops down one-way ledges using `NavigationLink2D` and `SamplePhysicsJumpAdapter2D`.
   - **Heavy Brute** (`Radius 0.55`, `Height 1.80`, `30°` slope) — blocked by clearance in the `1.0`-tall tunnel and automatically takes the wide alternate route.
   - **Wall / Ceiling Crawler** (`FullSurfaceWrap`, `0°..180°`) — wraps continuously across floors, walls (`90°`), and ceilings (`180°`) via `SampleCrawlerMovementAdapter2D`.
 
@@ -109,6 +129,10 @@ See [Documentation~/InteractiveShowcase.md](NavMesh2D/Packages/com.platformnavig
 ---
 
 ## Editor UX (`Navigation 2D` Window, Inspectors & Scene View Gizmos)
+
+| Unity 6 Editor Workflow — Baked `SurfaceGraph`, `Navigation 2D` Window & Surface Inspector | Custom Unity 6 Inspectors — Agent Profiles, Runtime Agent & Traversal Links |
+| --- | --- |
+| ![Unity 6 Editor Workflow — Baked SurfaceGraph, Navigation 2D Window & Surface Inspector](docs/media/editor.png) | ![Custom Unity 6 Inspectors — Agent Profiles, Runtime Agent & Traversal Links](docs/media/inspectors.png) |
 
 - **Main Editor Window (`Window → AI → Navigation 2D` / `Tools → Platform Navigation 2D → Navigation 2D Window`):** 4 tabs (`Surfaces & Baking` with batch `Bake All Static`/`Bake All`/`Validate All`/`Clear All`, `Agent Types & Areas`, `Diagnostics`, and `Debug & Telemetry`).
 - **Custom Inspectors:** `NavigationSurface2DEditor` (`Static` & `DynamicIsland` Prefab Mode bake, `Stale Bake` banner, `Undo`), `NavigationLink2DEditor` (Scene View anchor `Handles` + snap preview), `NavigationObstacle2DEditor` (OBB `Handles` + PlayMode `IsBlocking` toggle), `NavigationAgent2DEditor` (live PlayMode diagnostics & controls), and `NavigationWorld2DEditor` (settings, telemetry, manual `Flush Dynamic Updates`).
@@ -134,6 +158,7 @@ See [Documentation~/InteractiveShowcase.md](NavMesh2D/Packages/com.platformnavig
 ```text
 NavMesh2D/                                 # Unity 6 project root (6000.3.10f1)
 ├── Assets/
+│   ├── MediaProduction/                   # Dev-only capture tooling & 6 EditMode capture tests (excluded from UPM)
 │   ├── Scenes/Golden/                     # Golden regression scenes (Golden_01..08)
 │   ├── Settings/Navigation/               # 4 reference NavigationAgentType2D presets & AreaCatalog
 │   └── Samples/PlatformNavigation2D/      # Interactive Showcase dev copy (PlatformNavigation2D.Samples)
@@ -144,18 +169,21 @@ NavMesh2D/                                 # Unity 6 project root (6000.3.10f1)
         │   ├── Core/                      # Geometry, Profiles, Graph, Search, Traversal, Serialization
         │   └── Unity/                     # Components, Adapters, World
         ├── Editor/                        # Navigation2DWindow, Custom Inspectors, Baking, Debug Gizmos
-        ├── Tests/
-        │   ├── EditMode/                  # 100 tests: geometry, Dijkstra oracle, scheduler, dynamic world, window
-        │   └── PlayMode/                  # 20 tests: world, agents, scheduled mode, dynamic world, showcase
+        ├── Tests/                         # 137 package tests (143 total incl. 6 MediaProduction capture tests)
+        │   ├── EditMode/                  # 110 tests: geometry, Dijkstra oracle, scheduler, dynamic world, window, showcase audits
+        │   └── PlayMode/                  # 27 tests: world, agents, scheduled mode, dynamic world, showcase & island riding
         ├── Samples~/InteractiveShowcase/  # Exported UPM sample package
         └── Documentation~/                # UPM package Quick Start & Showcase guides
 .github/                                   # CI workflow & UPM package verifier script
 Benchmarks/                                # Reproducible M0–M5 benchmark scenarios & results
+MediaProduction/                           # Automated Node/TypeScript CLI, Remotion & FFmpeg media pipeline (dev-only)
 docs/
 ├── PlatformNavigation2D_Development_Plan.md
-├── architecture/                          # AssemblyLayout.md, CodingStandards.md
+├── architecture/                          # AssemblyLayout.md, CodingStandards.md, ShowcaseArtAndUxSpec.md
 ├── adr/                                   # ADR-001 through ADR-008
-└── qa/                                    # Sprint 1–4 reports & ReleaseCandidate_0.1.0_Report.md
+├── media/                                 # Approved README showcase GIFs & 1080p PNG cards (14.47 MiB)
+├── media-pipeline/                        # Decisions.md, Setup.md, CaptureGuide.md & pipeline plan
+└── qa/                                    # Sprint verification reports, RC v0.1.0 & launch-001 QA reports
 ```
 
 ---
@@ -164,7 +192,9 @@ docs/
 
 | Document | Scope |
 |---|---|
-| [Release Candidate `v0.1.0` Report](docs/qa/ReleaseCandidate_0.1.0_Report.md) | Final certification (`120/120` tests, `verify_package.py` PASS, `M0–M5` benchmarks) |
+| [Release Candidate `v0.1.0` Report](docs/qa/ReleaseCandidate_0.1.0_Report.md) | Historical `v0.1.0` RC certification (`120/120` tests, `verify_package.py` PASS, `M0–M5` benchmarks) |
+| [Launch Media QA Report](docs/qa/MediaPipeline_Launch001_QA_Report.md) | Current `main` automated media & regression QA (`137/137` package tests, `launch-001` video/GIF/PNG audit) |
+| [Media Pipeline Decisions & Guides](docs/media-pipeline/Decisions.md) | Automated capture/render architecture, Schema v1 contracts, [Setup.md](docs/media-pipeline/Setup.md), and [CaptureGuide.md](docs/media-pipeline/CaptureGuide.md) |
 | [Package Quick Start](NavMesh2D/Packages/com.platformnavigation2d/Documentation~/index.md) | UPM Quick Start, Dynamic World, `PathRequestScheduler`, Editor tools & benchmarks |
 | [Interactive Showcase Guide](NavMesh2D/Packages/com.platformnavigation2d/Documentation~/InteractiveShowcase.md) | Importing/running `InteractiveShowcase.unity`, controls, dynamic elements & 4 NPC archetypes |
 | [Development Plan](docs/PlatformNavigation2D_Development_Plan.md) | Vision, requirements, architecture layers, risks, M0–M6 roadmap (all 10 ADR questions closed) |
