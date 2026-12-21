@@ -9,6 +9,6 @@
 
 ---
 
-## Очередь задач Спринта 12 (`#73–#74`)
-- [ ] **#73 `[media]`** — Обновить `buildReadmeMediaSnippet()` YouTube-ссылкой (`https://www.youtube.com/watch?v=K8b09WHN63s`), выполнить `approve` и `publish-readme --apply` для 9 файлов в `docs/media/` (`<= 20 MiB`).
-- [ ] **#74 `[architect]`** — Встроить утверждённую медиа-витрину `docs/media/*` и YouTube-ссылку в `README.md`, актуализировать структуру репозитория и проверить все ссылки (`0` битых ссылок).
+## Очередь задач Спринта 12 (`#73–#74`) — 100% Завершено (`Done`)
+- [x] **#73 `[media]`** (`Done`, `0f4d242`) — Обновить `buildReadmeMediaSnippet()` YouTube-ссылкой (`https://www.youtube.com/watch?v=K8b09WHN63s`), выполнить `approve` (`TonyZub`) и `publish-readme --apply` для 9 файлов в `docs/media/` (`14.47 MiB <= 20 MiB`).
+- [x] **#74 `[architect]`** (`Done`, `fe32a1b`) — Встроить утверждённую медиа-витрину `docs/media/*` и YouTube-ссылку в `README.md`, актуализировать структуру репозитория и проверить все 33 локальные ссылки (`0` битых ссылок).
